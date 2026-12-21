@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 BUILD = Path('app/build.gradle.kts')
-VERSION = re.compile(r'\d+\.\d+\.\d+(?:-beta[1-9]\d*)?')
+VERSION = re.compile(r'\d+\.\d+\.\d+(?:\.\d+)?(?:-beta[1-9]\d*)?')
 
 
 def read_version(source):
@@ -26,7 +26,7 @@ def main():
     if args.prepare_beta:
         requested = args.prepare_beta
         # A beta (1.7.4-beta15) or, for an official release, a plain version (1.8.0)
-        if not re.fullmatch(r'\d+\.\d+\.\d+(?:-beta[1-9]\d*)?', requested):
+        if not VERSION.fullmatch(requested):
             raise SystemExit('Expected a version such as 1.7.4-beta15 or 1.8.0')
         if requested != name:
             parts = lambda v: tuple(map(int, re.findall(r'\d+', v)))

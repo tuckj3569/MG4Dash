@@ -50,14 +50,10 @@ class SimpleHeader(private val a: Activity) {
             isClickable = true; isLongClickable = true
             contentDescription = a.getString(R.string.cabin_temp_title)
             setOnClickListener {
-                if (Prefs(a).cabinTempSource == CabinTempRepo.Source.NONE.id) {
-                    app.mg4dash.settings.CabinTempWindow.show(a)
-                } else {
-                    CabinTempRepo.refreshNow(a)
-                }
+                app.mg4dash.settings.CabinTempWindow.show(a) { render() }
             }
             setOnLongClickListener {
-                app.mg4dash.settings.CabinTempWindow.show(a)
+                app.mg4dash.settings.CabinTempWindow.show(a) { render() }
                 true
             }
             addView(icon, LinearLayout.LayoutParams(kit.dp(50), kit.dp(50)))
@@ -79,15 +75,40 @@ class SimpleHeader(private val a: Activity) {
         }
     }
 
-    /** Real cabin temperature only — never falls back to outdoor temperature or weather forecast. */
-    fun render(cabin: CabinTempRepo.Reading?) {
+    /** Shows configured temperature (cabin, outside, or weather) with optional fallback to outside / weather. */
+    fun render(
+        cabin: CabinTempRepo.Reading? = CabinTempRepo.shown.value,
+        outsideC: Float? = app.mg4dash.car.CarBridge.state.value.outsideTemp,
+        weatherC: Int? = WeatherRepo.shown.value?.tempC,
+    ) {
+        val prefs = Prefs(a)
+        val src = CabinTempRepo.Source.of(prefs.cabinTempSource)
+        val fallback = prefs.cabinTempFallback
+        val validOutside = outsideC?.takeIf { it.isFinite() && it > -60f && it < 70f }
+        val validWeather = weatherC?.toFloat()
+        val fallbackTemp = if (fallback) validOutside ?: validWeather else null
+
+        var isRealCabin = false
+        val valueC: Float? = when (src) {
+            CabinTempRepo.Source.OUTSIDE -> validOutside ?: if (fallback) validWeather else null
+            CabinTempRepo.Source.WEATHER -> validWeather ?: if (fallback) validOutside else null
+            CabinTempRepo.Source.NONE, CabinTempRepo.Source.ISMART, CabinTempRepo.Source.HA, CabinTempRepo.Source.BLE -> {
+                if (cabin != null) {
+                    isRealCabin = true
+                    cabin.tempC
+                } else {
+                    fallbackTemp
+                }
+            }
+        }
+
         icon.putImage(R.drawable.ic_cabin_temp)
-        icon.putTint(kit.color(if (cabin != null) R.color.accent_action else R.color.text_sub))
-        if (cabin == null) {
+        icon.putTint(kit.color(if (isRealCabin) R.color.accent_action else R.color.text_sub))
+        if (valueC == null) {
             temp.put("—")
             temp.setTextColor(kit.color(R.color.text_sub))
         } else {
-            val n = Math.round(cabin.tempC)
+            val n = Math.round(valueC)
             temp.put("$n°")
             temp.setTextColor(kit.color(R.color.text_value))
         }

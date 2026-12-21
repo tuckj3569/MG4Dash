@@ -41,6 +41,7 @@ object SettingsBackup {
         "rhd_cached", "hvac", "manual_dir", "manual_fan", "manual_recirc", "ac_cycle_active", "climhold_scheduled", "last_soc",
         "weather_code", "radar_isa_log", "radar_isa_write",
         "cabin_ismart_token", "cabin_ismart_token_exp",   // ephemeral iSMART session token
+        "cluster_power_learned",                          // per-car learned peak power ceiling
         BatteryStore.COPY, BatteryStore.NMC_SEEN,   // this car's battery (the shared key's copy, the NMC seen)
     )
 

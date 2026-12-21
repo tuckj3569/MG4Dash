@@ -192,6 +192,7 @@ class SettingsActivity : AppCompatActivity() {
         when (i.getStringExtra(EXTRA_OPEN)) {
             OPEN_DATA -> { showTab(TAB_SYSTEM); window.decorView.post { if (!isFinishing) dataWindow() } }
             OPEN_RADAR -> { showTab(TAB_CAR); window.decorView.post { if (!isFinishing) app.mg4dash.radar.RadarPage.show(this) { refreshSummaries() } } }
+            OPEN_CLUSTER -> { showTab(TAB_CAR); window.decorView.post { if (!isFinishing) ClusterWindow.show(this) { refreshSummaries() } } }
         }
     }
 
@@ -420,6 +421,8 @@ class SettingsActivity : AppCompatActivity() {
         }) { WheelWindow(this).show(closed) }
         switchDoor(comfort, R.drawable.ic_radar, getString(R.string.du_radars), { getString(R.string.sm_radar, onOff(prefs.radarWifiOnly)) },
             { prefs.radarOn }, { app.mg4dash.radar.RadarWarner.set(this, it) }) { app.mg4dash.radar.RadarPage.show(this, closed) }
+        switchDoor(comfort, R.drawable.ic_cluster_gauge, getString(R.string.cluster_title), { clusterSummary() },
+            { prefs.clusterNavTakeover }, { app.mg4dash.cluster.ClusterOverlayController.setNavTakeover(this, it); refreshSummaries() }) { ClusterWindow.show(this, closed) }
 
         val services = panel(tab.right, getString(R.string.st_energy_services))
         door(services, R.drawable.ic_bolt, getString(R.string.st_energy_charging), { getString(R.string.sm_energy, onOff(prefs.chargeHistory), onOff(prefs.v2lAuto)) }) {
@@ -447,8 +450,16 @@ class SettingsActivity : AppCompatActivity() {
         note(tab, getString(R.string.st_car_note))
     }
 
+    private fun clusterSummary(): String {
+        val kind = app.mg4dash.cluster.ClusterGaugeKind.fromId(prefs.clusterNavGauge)
+        val state = getString(if (prefs.clusterNavTakeover) R.string.sm_on else R.string.sm_off)
+        return "$state · ${ClusterWindow.gaugeLabel(this, kind)}"
+    }
+
     private fun cabinTempSummary(): String = when (app.mg4dash.climate.CabinTempRepo.Source.of(prefs.cabinTempSource)) {
-        app.mg4dash.climate.CabinTempRepo.Source.NONE -> getString(R.string.sm_ha_none)
+        app.mg4dash.climate.CabinTempRepo.Source.NONE -> if (prefs.cabinTempFallback) getString(R.string.cabin_src_outside) else getString(R.string.sm_ha_none)
+        app.mg4dash.climate.CabinTempRepo.Source.OUTSIDE -> getString(R.string.cabin_src_outside)
+        app.mg4dash.climate.CabinTempRepo.Source.WEATHER -> getString(R.string.cabin_src_weather)
         app.mg4dash.climate.CabinTempRepo.Source.ISMART -> getString(R.string.cabin_src_ismart) +
             prefs.cabinIsmartUser.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
         app.mg4dash.climate.CabinTempRepo.Source.HA -> getString(R.string.cabin_src_ha) +
@@ -778,6 +789,7 @@ class SettingsActivity : AppCompatActivity() {
         const val EXTRA_OPEN = "open"
         const val OPEN_DATA = "data"
         const val OPEN_RADAR = "radar"
+        const val OPEN_CLUSTER = "cluster"
 
         private const val TAB_HEIGHT_DP = 64
         /** 24 px in the page's context: a row's summary, the notes, the counter. */

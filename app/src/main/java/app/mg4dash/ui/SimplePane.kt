@@ -86,14 +86,14 @@ class SimplePane(private val a: Activity) {
     private val tabs = HashMap<SimplePages.Page, Tab>()
     private var climate: ClimatePage? = null
     private var energy: EnergyPage? = null
-    private var driving: SimpleDrivingPage? = null
+    private var driving: DrivingCard? = null
     private var seen = false
 
     init { fill() }
 
-    /** Back on home: the pages as chosen now, and refreshed gauge options. */
+    /** Back on home: the pages as chosen now. */
     fun refresh() {
-        if (builtFor != key()) fill() else driving?.refreshOptions()
+        if (builtFor != key()) fill()
     }
     private fun key() = prefs.simplePages * 10 + prefs.simpleStart
 
@@ -110,7 +110,7 @@ class SimplePane(private val a: Activity) {
         for (p in pages) {
             val v: View = when (p) {
                 SimplePages.Page.CLIMATE -> ClimatePage().also { climate = it }.view
-                SimplePages.Page.DRIVING -> SimpleDrivingPage(a).also { driving = it }
+                SimplePages.Page.DRIVING -> DrivingCard(a).apply { form = DrivingCard.Form.PANE }.also { driving = it }
                 SimplePages.Page.ENERGY -> EnergyPage().also { energy = it }.view
             }
             views[p] = v
@@ -136,7 +136,7 @@ class SimplePane(private val a: Activity) {
     }
 
     fun render(s: VehicleState) {
-        climate?.render(s); driving?.render(s); energy?.render(s)
+        climate?.render(s); energy?.render(s)
         tabs[SimplePages.Page.CLIMATE]?.put(if (s.hvacOn == false) a.getString(R.string.sc_off) else VehicleState.tempLabel(s.driverTemp))
         tabs[SimplePages.Page.DRIVING]?.put(VehicleState.driveModeLabel(s.driveMode))
         tabs[SimplePages.Page.ENERGY]?.put(TrueSocStore.shownPercent(s)?.let { "$it %" } ?: "—")

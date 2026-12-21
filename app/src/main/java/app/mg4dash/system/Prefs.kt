@@ -500,8 +500,10 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("ha_token", v.trim()).apply()
     val haConfigured: Boolean get() = haUrl.isNotBlank() && haToken.isNotBlank()
 
-    /** Cabin temperature source for the Simple header: 0 = off, 1 = MG iSMART, 2 = Home Assistant, 3 = BLE sensor. */
+    /** Cabin temperature source for the Simple header: 0 = off, 1 = MG iSMART, 2 = Home Assistant, 3 = BLE sensor, 4 = outside temp, 5 = weather. */
     var cabinTempSource by int("cabin_temp_source", 0)
+    /** When true, fall back to the car's outside temperature (or weather forecast) if cabin temperature is unavailable. */
+    var cabinTempFallback by bool("cabin_temp_fallback", true)
     var cabinHaEntity: String
         get() = sp.getString("cabin_ha_entity", "") ?: ""
         set(v) = sp.edit().putString("cabin_ha_entity", v.trim()).apply()
@@ -579,6 +581,12 @@ class Prefs(context: Context) {
     var simpleGaugeCons by int("simple_gauge_cons", 0)
     var simpleGaugeShift by bool("simple_gauge_shift", true)
     var simpleGaugeSweep by bool("simple_gauge_sweep", true)
+    var simpleGaugeLayout by int("simple_gauge_layout", 0)
+    var simpleGaugeAccent by int("simple_gauge_accent", 0)
+    var simpleGaugeRegenColor by int("simple_gauge_regen_color", 0)
+    var simpleGaugeNeedle by int("simple_gauge_needle", 0)
+    var simpleGaugeFinish by int("simple_gauge_finish", 0)
+    var simpleGaugeFx by int("simple_gauge_fx", 2)
 
     /** The page opened when the car starts (#239), a [WheelPage] name; null: home. Read through [StartPage.chosen]. */
     var startPage by string("start_page", null)
@@ -668,6 +676,41 @@ class Prefs(context: Context) {
     var logFull: Boolean
         get() = sp.getBoolean("log_full", Log.fullByDefault(app.mg4dash.BuildConfig.VERSION_NAME))
         set(v) = sp.edit().putBoolean("log_full", v).apply()
+
+    // ── Standalone 7" instrument cluster gauges (Display #1, Navigation tile takeover) ──
+    /** Take over the 7" instrument cluster's Navigation tile with live background-rendered MG4Dash gauges. */
+    var clusterNavTakeover by bool("cluster_nav_takeover", false)
+    /** Active gauge shown on the Navigation tab ("drift", "power", "consumption", "battery_cabin", "tyres", "charging"). */
+    var clusterNavGauge: String
+        get() = sp.getString("cluster_nav_gauge", app.mg4dash.cluster.ClusterGaugeKind.DRIFT_POWER.id)
+            ?: app.mg4dash.cluster.ClusterGaugeKind.DRIFT_POWER.id
+        set(v) = sp.edit().putString("cluster_nav_gauge", v).apply()
+    /** Optional gauge shown on the Media tab ("none" leaves the stock Media tile untouched). */
+    var clusterMediaGauge: String
+        get() = sp.getString("cluster_media_gauge", app.mg4dash.cluster.ClusterGaugeKind.NONE)
+            ?: app.mg4dash.cluster.ClusterGaugeKind.NONE
+        set(v) = sp.edit().putString("cluster_media_gauge", v).apply()
+    /** Cycle cluster gauges using right steering-wheel joystick Up/Down when cluster has focus. */
+    var clusterWheelCycle by bool("cluster_wheel_cycle", true)
+    /** Automatically show the Charging gauge while plugged in and charging. */
+    var clusterChargeAuto by bool("cluster_charge_auto", true)
+    /** Full-scale power arc cap in kW (0 = Auto-learn from peak power). */
+    var clusterPowerMax by int("cluster_power_max", 0)
+    /** Learned peak power ceiling in kW when clusterPowerMax == 0. */
+    var clusterPowerLearned by int("cluster_power_learned", 170)
+    /** Show Power gauge in horsepower (hp) instead of kW. */
+    var clusterUseHp by bool("cluster_use_hp", false)
+    /** Consumption gauge unit ("kwh100" or "wh"). */
+    var clusterConsUnit: String
+        get() = sp.getString("cluster_cons_unit", app.mg4dash.cluster.ClusterConsUnit.KWH_PER_100.id)
+            ?: app.mg4dash.cluster.ClusterConsUnit.KWH_PER_100.id
+        set(v) = sp.edit().putString("cluster_cons_unit", v).apply()
+    /** Cluster gauge telemetry refresh rate in ms (250, 500, or 1000). */
+    var clusterRefreshMs by int("cluster_refresh_ms", 500)
+    /** Force showing the gauge on Display #1 even if the firmware does not report the active tab. */
+    var clusterAlwaysShow by bool("cluster_always_show", false)
+    /** High-fidelity ambient particle & glow effects on the 7" cluster Drive-Mode gauge. */
+    var clusterFx by bool("cluster_fx", true)
 
     val raw: SharedPreferences get() = sp
 }

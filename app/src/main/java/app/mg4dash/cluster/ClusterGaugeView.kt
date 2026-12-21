@@ -17,10 +17,13 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
 import app.mg4dash.R
 import app.mg4dash.car.VehicleState
 import app.mg4dash.energy.ChargeKind
+import app.mg4dash.ui.DriftGaugeMath
 import app.mg4dash.ui.DriftGaugeThemes
+import app.mg4dash.ui.DriftPowerGaugeView
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -28,11 +31,25 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-class ClusterGaugeView(context: Context) : View(context) {
+class ClusterGaugeView(context: Context) : FrameLayout(context) {
+
+    /** Embedded high-fidelity [DriftPowerGaugeView] running in compact 260×260 cluster mode. */
+    internal val driftView = DriftPowerGaugeView(context).apply {
+        clusterMode = true
+        clusterBgColor = CLUSTER_BG
+        visibility = View.VISIBLE
+    }
+
+    private var lastDriftMode: Int? = null
 
     /** Active gauge kind being drawn. */
     var gaugeKind: ClusterGaugeKind = ClusterGaugeKind.DRIFT_POWER
         private set
+
+    init {
+        setWillNotDraw(false)
+        addView(driftView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
 
     /** Latest snapshot. */
     private var snapshot: ClusterSnapshot = ClusterSnapshot()
@@ -130,6 +147,16 @@ class ClusterGaugeView(context: Context) : View(context) {
         gaugeKind = kind
         snapshot = snap
 
+        if (kind == ClusterGaugeKind.DRIFT_POWER) {
+            anim?.cancel()
+            if (driftView.visibility != View.VISIBLE) driftView.visibility = View.VISIBLE
+            bindDriftView(snap, animateMs)
+            invalidate()
+            return
+        }
+
+        if (driftView.visibility != View.GONE) driftView.visibility = View.GONE
+
         val targetFrac = targetFraction(kind, snap)
         val targetKw = snap.powerKw
         val nowMs = android.os.SystemClock.uptimeMillis()
@@ -166,6 +193,50 @@ class ClusterGaugeView(context: Context) : View(context) {
         }
     }
 
+    private fun bindDriftView(s: ClusterSnapshot, animateMs: Long) {
+        val theme = s.driftTheme ?: DriftGaugeThemes.modeFor(s.driveMode ?: DriftGaugeThemes.MODE_NORMAL).toResolved()
+        val baseScale = DriftGaugeMath.PowerScale.forModel(s.batteryModel, s.xpower, s.maxKw.toFloat())
+        driftView.powerScale = baseScale.copy(maxDrawKw = s.maxKw.toFloat().coerceAtLeast(100f))
+        driftView.voltageRange = DriftGaugeMath.VoltageRange.forModel(s.batteryModel)
+        driftView.showHvGauge = s.showHvPack
+        driftView.powerUnit = s.powerUnit
+        driftView.shiftLights = s.shiftLights
+        driftView.openingSweep = s.openingSweep
+        driftView.clusterFxEnabled = s.clusterFx
+        driftView.clusterSocPercent = s.socPercent
+        driftView.clusterSocExact = s.socExact
+
+        val telemetry = DriftGaugeMath.DriftGaugeTelemetry(
+            kw = s.powerKw,
+            volts = s.packVolts,
+            amps = s.packAmps,
+            consPer100 = s.consPer100 ?: s.tripAvgPer100,
+            tripAvgPer100 = s.tripAvgPer100,
+            consSource = s.consSource,
+            plugged = s.charging || s.chargeDone,
+            charging = s.charging,
+            speedKmh = s.speedKmh,
+        )
+
+        val prevMode = lastDriftMode
+        if (s.driveMode != null) lastDriftMode = s.driveMode
+        val modeChanged = prevMode != null && s.driveMode != null && prevMode != s.driveMode
+
+        if (animateMs <= 0L) {
+            driftView.setThemeForTest(theme, fxTimeMs = 1_200L)
+            driftView.setSnapshotForTest(
+                t = telemetry,
+                holdDrawKw = (s.powerKw ?: 0f).coerceAtLeast(0f),
+                peakDrawKw = maxOf(s.powerKw ?: 0f, 0f),
+            )
+        } else {
+            driftView.staticForTest = false
+            driftView.setTheme(theme, animate = true)
+            if (modeChanged) driftView.triggerModeSweepIfEnabled()
+            driftView.updateTelemetry(telemetry)
+        }
+    }
+
     override fun onDetachedFromWindow() {
         anim?.cancel()
         anim = null
@@ -173,7 +244,7 @@ class ClusterGaugeView(context: Context) : View(context) {
     }
 
     private fun targetFraction(kind: ClusterGaugeKind, s: ClusterSnapshot): Float = when (kind) {
-        ClusterGaugeKind.DRIFT_POWER, ClusterGaugeKind.POWER ->
+        ClusterGaugeKind.DRIFT_POWER, ClusterGaugeKind.DRIFT_LITE, ClusterGaugeKind.POWER ->
             s.powerKw?.let { ClusterPolicy.powerArcFraction(it, s.maxKw.toFloat()) } ?: 0f
         ClusterGaugeKind.CONSUMPTION -> {
             val kw = s.powerKw
@@ -198,6 +269,7 @@ class ClusterGaugeView(context: Context) : View(context) {
         super.onDraw(canvas)
         // Always paint solid #0C0C0C so nothing from SAIC's stock navigation screen bleeds through.
         canvas.drawColor(bgColor)
+        if (gaugeKind == ClusterGaugeKind.DRIFT_POWER) return
         val minDim = minOf(width, height)
         if (minDim <= 0) return
 
@@ -207,30 +279,42 @@ class ClusterGaugeView(context: Context) : View(context) {
         canvas.scale(scale, scale)
 
         when (gaugeKind) {
-            ClusterGaugeKind.DRIFT_POWER -> drawDriftPowerGauge(canvas)
+            ClusterGaugeKind.DRIFT_POWER -> Unit
+            ClusterGaugeKind.DRIFT_LITE -> drawDriftLiteGauge(canvas)
             ClusterGaugeKind.POWER -> drawPowerGauge(canvas)
             ClusterGaugeKind.CONSUMPTION -> drawConsumptionGauge(canvas)
             ClusterGaugeKind.BATTERY_CABIN -> drawBatteryCabinGauge(canvas)
             ClusterGaugeKind.TYRES -> drawTyresGauge(canvas)
             ClusterGaugeKind.CHARGING -> drawChargingGauge(canvas)
         }
-
-        if (gaugeKind != ClusterGaugeKind.CHARGING) {
-            drawPageDots(canvas, gaugeKind)
-        }
         canvas.restore()
     }
 
-    // ── 0. Drive-Mode Drift Power Gauge (mirrors Driver screen theme & Custom styling) ──
-    private fun drawDriftPowerGauge(c: Canvas) {
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (gaugeKind != ClusterGaugeKind.CHARGING) {
+            val minDim = minOf(width, height)
+            if (minDim > 0) {
+                val scale = minDim / ClusterPolicy.SIDE_PX.toFloat()
+                canvas.save()
+                canvas.translate((width - minDim) / 2f, (height - minDim) / 2f)
+                canvas.scale(scale, scale)
+                drawPageDots(canvas, gaugeKind)
+                canvas.restore()
+            }
+        }
+    }
+
+    // ── 0b. Lightweight Vector Drift Power Gauge (5 Drive Modes, zero shaders/particles) ──
+    private fun drawDriftLiteGauge(c: Canvas) {
         val s = snapshot
         val theme = s.driftTheme ?: DriftGaugeThemes.modeFor(s.driveMode ?: DriftGaugeThemes.MODE_NORMAL).toResolved()
         when (theme.layout) {
-            DriftGaugeThemes.ModeLayout.NORMAL_ARC -> drawDriftNormalArc(c, s, theme)
-            DriftGaugeThemes.ModeLayout.ECO_BALANCE -> drawDriftEcoBalance(c, s, theme)
-            DriftGaugeThemes.ModeLayout.SPORT_IMPACT -> drawDriftSportImpact(c, s, theme)
-            DriftGaugeThemes.ModeLayout.SNOW_DIAL -> drawDriftSnowDial(c, s, theme)
-            DriftGaugeThemes.ModeLayout.CUSTOM_DRIFT -> drawDriftCustomCockpit(c, s, theme)
+            DriftGaugeThemes.ModeLayout.NORMAL_ARC -> drawDriftLiteNormalArc(c, s, theme)
+            DriftGaugeThemes.ModeLayout.ECO_BALANCE -> drawDriftLiteEcoBalance(c, s, theme)
+            DriftGaugeThemes.ModeLayout.SPORT_IMPACT -> drawDriftLiteSportImpact(c, s, theme)
+            DriftGaugeThemes.ModeLayout.SNOW_DIAL -> drawDriftLiteSnowDial(c, s, theme)
+            DriftGaugeThemes.ModeLayout.CUSTOM_DRIFT -> drawDriftLiteCustomCockpit(c, s, theme)
         }
     }
 
@@ -241,7 +325,7 @@ class ClusterGaugeView(context: Context) : View(context) {
         else -> theme.cruise
     }
 
-    private fun drawDriftFooter(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
+    private fun drawDriftLiteFooter(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
         if (s.showHvPack && (s.packVolts != null || s.packAmps != null)) {
             drawFooterPair(
                 c,
@@ -266,7 +350,7 @@ class ClusterGaugeView(context: Context) : View(context) {
         }
     }
 
-    private fun drawDriftNormalArc(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
+    private fun drawDriftLiteNormalArc(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
         drawHeaderPill(c, driveModeTitle(s.driveMode), theme.accent, socRightText(s))
 
         val cx = 130f
@@ -295,10 +379,10 @@ class ClusterGaugeView(context: Context) : View(context) {
         }
 
         drawCentralPowerHero(c, s, cx, cy, if (abs(frac) > 0.02f) col else theme.textHero)
-        drawDriftFooter(c, s, theme)
+        drawDriftLiteFooter(c, s, theme)
     }
 
-    private fun drawDriftEcoBalance(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
+    private fun drawDriftLiteEcoBalance(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
         drawHeaderPill(c, driveModeTitle(s.driveMode), theme.accent, socRightText(s))
 
         val cx = 130f
@@ -328,7 +412,6 @@ class ClusterGaugeView(context: Context) : View(context) {
 
         drawCentralPowerHero(c, s, cx, cy - 2f, if (frac < -0.02f) theme.regen else theme.textHero, heroSize = 38f)
 
-        // Eco Sweet-Spot balance bar between the arc and footer
         val barL = 28f
         val barR = 232f
         val barY = 186f
@@ -336,13 +419,11 @@ class ClusterGaugeView(context: Context) : View(context) {
         barRect.set(barL, barY - barH / 2f, barR, barY + barH / 2f)
         pillPaint.color = Color.rgb(0x18, 0x24, 0x22)
         c.drawRoundRect(barRect, 5f, 5f, pillPaint)
-        // Sweet spot green center band
         val sweetL = barL + (barR - barL) * 0.34f
         val sweetR = barL + (barR - barL) * 0.62f
         barRect.set(sweetL, barY - barH / 2f, sweetR, barY + barH / 2f)
         pillPaint.color = withAlpha(theme.accent, 95)
         c.drawRoundRect(barRect, 5f, 5f, pillPaint)
-        // Live indicator dot along bar
         val norm = ((frac + 0.5f) / 1.5f).coerceIn(0f, 1f)
         val dotX = barL + (barR - barL) * norm
         dotPaint.color = withAlpha(col, 80)
@@ -350,10 +431,10 @@ class ClusterGaugeView(context: Context) : View(context) {
         dotPaint.color = col
         c.drawCircle(dotX, barY, 4.8f, dotPaint)
 
-        drawDriftFooter(c, s, theme)
+        drawDriftLiteFooter(c, s, theme)
     }
 
-    private fun drawDriftSportImpact(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
+    private fun drawDriftLiteSportImpact(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
         drawHeaderPill(c, driveModeTitle(s.driveMode), theme.accent, socRightText(s))
 
         val cx = 130f
@@ -363,7 +444,7 @@ class ClusterGaugeView(context: Context) : View(context) {
         val startAngle = 148f
         val totalSweep = 244f
         val segCount = 28
-        val zeroIdx = 7 // 0..6 regen, 7..27 power
+        val zeroIdx = 7
         val frac = shownArcFrac.coerceIn(-1f, 1f)
         val activeIdx = if (frac < 0f) {
             zeroIdx - ((-frac) * zeroIdx).roundToInt()
@@ -406,10 +487,10 @@ class ClusterGaugeView(context: Context) : View(context) {
 
         val col = driftColorFor(frac, theme)
         drawCentralPowerHero(c, s, cx, cy, if (frac > 0.72f || frac < -0.02f) col else Color.WHITE, heroSize = 48f)
-        drawDriftFooter(c, s, theme)
+        drawDriftLiteFooter(c, s, theme)
     }
 
-    private fun drawDriftSnowDial(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
+    private fun drawDriftLiteSnowDial(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
         drawHeaderPill(c, driveModeTitle(s.driveMode), theme.accent, socRightText(s))
 
         val cx = 130f
@@ -419,13 +500,11 @@ class ClusterGaugeView(context: Context) : View(context) {
         val totalSweep = 250f
         val zeroAngle = startAngle + totalSweep * 0.28f
 
-        // Frosted outer bezel ring
         arcRect.set(cx - r, cy - r, cx + r, cy + r)
         trackPaint.color = withAlpha(theme.accent, 65)
         trackPaint.strokeWidth = 3f
         c.drawArc(arcRect, startAngle, totalSweep, false, trackPaint)
 
-        // Radial precision ticks
         for (i in 0..20) {
             val a = startAngle + totalSweep * (i / 20f)
             val major = i % 5 == 0
@@ -447,14 +526,12 @@ class ClusterGaugeView(context: Context) : View(context) {
         }
         val col = driftColorFor(frac, theme)
 
-        // Active frosted arc trail
         if (abs(frac) > 0.005f) {
             fillPaint.strokeWidth = 7f
             fillPaint.color = withAlpha(col, 190)
             c.drawArc(arcRect, zeroAngle, needleAngle - zeroAngle, false, fillPaint)
         }
 
-        // Laser-halo analog needle
         val rad = needleAngle * PI / 180.0
         val tipX = cx + (r - 10f) * cos(rad).toFloat()
         val tipY = cy + (r - 10f) * sin(rad).toFloat()
@@ -471,7 +548,6 @@ class ClusterGaugeView(context: Context) : View(context) {
         dotPaint.color = bgColor
         c.drawCircle(cx, cy, 3f, dotPaint)
 
-        // Digital readout nestled in the lower bowl below the needle hub
         val kw = shownPowerKw
         val unitLabel = if (s.useHp) context.getString(R.string.cluster_unit_hp) else "kW"
         val displayVal = kw?.let { ClusterPolicy.displayPower(it, s.useHp) }
@@ -481,11 +557,10 @@ class ClusterGaugeView(context: Context) : View(context) {
         val numStr = displayVal?.let { sign + ClusterPolicy.formatPower(it, locale) } ?: "—"
         c.drawText("$numStr $unitLabel", cx, cy + 44f, bigText)
 
-        drawDriftFooter(c, s, theme)
+        drawDriftLiteFooter(c, s, theme)
     }
 
-    private fun drawDriftCustomCockpit(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
-        // Subtle Outrun perspective horizon grid lines at the lower cockpit
+    private fun drawDriftLiteCustomCockpit(c: Canvas, s: ClusterSnapshot, theme: DriftGaugeThemes.ResolvedTheme) {
         val gridCol = withAlpha(theme.accent, 36)
         gridPaint.color = gridCol
         val horizonY = 166f
@@ -508,7 +583,6 @@ class ClusterGaugeView(context: Context) : View(context) {
         val totalSweep = 236f
         val zeroAngle = startAngle + totalSweep * 0.28f
 
-        // Twin neon rail tracks (outer boost arc + thin inner accent rim)
         arcRect.set(cx - r, cy - r, cx + r, cy + r)
         trackPaint.color = withAlpha(theme.trackOff, 225)
         trackPaint.strokeWidth = 14f
@@ -536,14 +610,13 @@ class ClusterGaugeView(context: Context) : View(context) {
             c.drawArc(arcRect, zeroAngle, sweep, false, fillPaint)
         }
 
-        // Peak hold marker on boost rail
         if (peakHoldFrac > 0.06f) {
             val peakAngle = zeroAngle + peakHoldFrac.coerceIn(0f, 1f) * (totalSweep * 0.72f)
             drawRadialTick(c, cx, cy, r - 9f, r + 9f, peakAngle, theme.needleCore, 2.8f)
         }
 
         drawCentralPowerHero(c, s, cx, cy, if (abs(frac) > 0.02f) col else theme.textHero, heroSize = 46f)
-        drawDriftFooter(c, s, theme)
+        drawDriftLiteFooter(c, s, theme)
     }
 
     private fun drawCentralPowerHero(

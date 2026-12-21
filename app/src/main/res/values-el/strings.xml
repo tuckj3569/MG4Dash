@@ -2193,7 +2193,8 @@
     <string name="cluster_signal_ok">Το σήμα ετοιμότητας οθόνης στάλθηκε</string>
     <string name="cluster_signal_fail">Η υπηρεσία πίνακα δεν αποδέχθηκε το σήμα</string>
     <string name="cluster_gauge_stock">Απενεργό (αρχικό πλακίδιο)</string>
-    <string name="cluster_gauge_drift">Όργανο ισχύος Drift (λειτουργία οδήγησης)</string>
+    <string name="cluster_gauge_drift">Όργανο Drift (Hi-Fi)</string>
+    <string name="cluster_gauge_drift_lite">Όργανο Drift (Lite)</string>
     <string name="cluster_gauge_power">Κλασική ισχύς &amp; ανάκτηση</string>
     <string name="cluster_gauge_cons">Ζωντανή κατανάλωση</string>
     <string name="cluster_gauge_battery">Μπαταρία &amp; καμπίνα</string>
@@ -2217,4 +2218,6 @@
     <string name="cluster_charge_done">Ολοκλ.</string>
     <string name="cluster_dur_hm">%1$dω %2$dλ</string>
     <string name="cluster_dur_m">%1$d λ</string>
+    <string name="cluster_fx">Οπτικά εφέ και σωματίδια</string>
+    <string name="cluster_fx_desc">Πλήρη εφέ στον πίνακα 7\". Απενεργοποιήστε για shaders και δείκτες με χαμηλότερο φόρτο CPU.</string>
 </resources>

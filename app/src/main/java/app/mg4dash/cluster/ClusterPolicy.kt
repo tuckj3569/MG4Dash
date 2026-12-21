@@ -30,8 +30,10 @@ enum class ClusterTab(val value: Int) {
 
 /** Custom gauges that MG4Dash renders directly inside the 7" instrument cluster's 260×260 window. */
 enum class ClusterGaugeKind(val id: String) {
-    /** Drive-mode-aware Drift Power Gauge (mirrors Driver screen theme & Custom styling). */
+    /** High-fidelity Drive-mode-aware Drift Power Gauge (mirrors Driver screen 1:1). */
     DRIFT_POWER("drift"),
+    /** Lightweight vector Drive-mode Drift Power Gauge (minimal cluster styling, zero particles/shaders). */
+    DRIFT_LITE("drift_lite"),
     POWER("power"),
     CONSUMPTION("consumption"),
     BATTERY_CABIN("battery_cabin"),
@@ -40,7 +42,7 @@ enum class ClusterGaugeKind(val id: String) {
 
     companion object {
         /** Gauges cycled with the steering wheel joystick while driving. */
-        val DRIVING_CYCLE: List<ClusterGaugeKind> = listOf(DRIFT_POWER, POWER, CONSUMPTION, BATTERY_CABIN, TYRES)
+        val DRIVING_CYCLE: List<ClusterGaugeKind> = listOf(DRIFT_POWER, DRIFT_LITE, POWER, CONSUMPTION, BATTERY_CABIN, TYRES)
 
         /** Optional value meaning "leave the stock cluster page untouched". */
         const val NONE = "none"

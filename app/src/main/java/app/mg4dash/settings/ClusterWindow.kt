@@ -38,6 +38,7 @@ object ClusterWindow {
     fun gaugeLabel(a: Activity, kind: ClusterGaugeKind?): String = when (kind) {
         null -> a.getString(R.string.cluster_gauge_stock)
         ClusterGaugeKind.DRIFT_POWER -> a.getString(R.string.cluster_gauge_drift)
+        ClusterGaugeKind.DRIFT_LITE -> a.getString(R.string.cluster_gauge_drift_lite)
         ClusterGaugeKind.POWER -> a.getString(R.string.cluster_gauge_power)
         ClusterGaugeKind.CONSUMPTION -> a.getString(R.string.cluster_gauge_cons)
         ClusterGaugeKind.BATTERY_CABIN -> a.getString(R.string.cluster_gauge_battery)
@@ -127,10 +128,12 @@ object ClusterWindow {
         val powerUnitVal = Rows.value(a, "")
         val consUnitVal = Rows.value(a, "")
         val refreshVal = Rows.value(a, "")
+        val fxSw = SwitchView(a)
         val alwaysSw = SwitchView(a)
 
         val navChoices = listOf(
             ClusterGaugeKind.DRIFT_POWER,
+            ClusterGaugeKind.DRIFT_LITE,
             ClusterGaugeKind.POWER,
             ClusterGaugeKind.CONSUMPTION,
             ClusterGaugeKind.BATTERY_CABIN,
@@ -140,6 +143,7 @@ object ClusterWindow {
         val mediaChoices: List<ClusterGaugeKind?> = listOf(
             null,
             ClusterGaugeKind.DRIFT_POWER,
+            ClusterGaugeKind.DRIFT_LITE,
             ClusterGaugeKind.POWER,
             ClusterGaugeKind.CONSUMPTION,
             ClusterGaugeKind.BATTERY_CABIN,
@@ -167,6 +171,7 @@ object ClusterWindow {
             val consText = if (ClusterConsUnit.fromId(prefs.clusterConsUnit) == ClusterConsUnit.WH_PER_DIST) "Wh/$dist" else "kWh/100$dist"
             consUnitVal.text = "$consText  \u25BE"
             refreshVal.text = "${prefs.clusterRefreshMs} ms  \u25BE"
+            fxSw.on = prefs.clusterFx
             alwaysSw.on = prefs.clusterAlwaysShow
 
             statusTitle.text = if (live.displayId != null) {
@@ -270,6 +275,16 @@ object ClusterWindow {
                 ClusterOverlayController.nudge()
                 refreshUi()
             }
+        })
+        Rows.add(tuneGroup, Rows.rowWithHelp(
+            a,
+            a.getString(R.string.cluster_fx),
+            a.getString(R.string.cluster_fx_desc),
+            fxSw,
+        ) {
+            prefs.clusterFx = !prefs.clusterFx
+            ClusterOverlayController.nudge()
+            refreshUi()
         })
         box.addView(tuneGroup)
 

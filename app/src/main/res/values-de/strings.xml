@@ -2193,7 +2193,8 @@
     <string name="cluster_signal_ok">Bereitschaftssignal gesendet</string>
     <string name="cluster_signal_fail">Display-Dienst hat das Signal abgelehnt</string>
     <string name="cluster_gauge_stock">Aus (Originalkachel)</string>
-    <string name="cluster_gauge_drift">Drift-Leistungsanzeige (Fahrmodus)</string>
+    <string name="cluster_gauge_drift">Drift-Anzeige (Hi-Fi)</string>
+    <string name="cluster_gauge_drift_lite">Drift-Anzeige (Lite)</string>
     <string name="cluster_gauge_power">Klassische Leistung &amp; Rekuperation</string>
     <string name="cluster_gauge_cons">Live-Verbrauch</string>
     <string name="cluster_gauge_battery">Batterie &amp; Innenraum</string>
@@ -2217,4 +2218,6 @@
     <string name="cluster_charge_done">Fertig</string>
     <string name="cluster_dur_hm">%1$d Std. %2$d Min.</string>
     <string name="cluster_dur_m">%1$d Min.</string>
+    <string name="cluster_fx">Visuelle Effekte &amp; Partikel</string>
+    <string name="cluster_fx_desc">Volle Effekte auf der 7\"-Anzeige. Ausschalten für Shader &amp; Zeiger mit geringerer CPU-Last.</string>
 </resources>

@@ -2193,7 +2193,8 @@
     <string name="cluster_signal_ok">Cluster display ready signal sent</string>
     <string name="cluster_signal_fail">Cluster service did not accept the signal</string>
     <string name="cluster_gauge_stock">Off (stock tile)</string>
-    <string name="cluster_gauge_drift">Drift power gauge (Drive Mode)</string>
+    <string name="cluster_gauge_drift">Drift power gauge (Hi-Fi)</string>
+    <string name="cluster_gauge_drift_lite">Drift power gauge (Lite)</string>
     <string name="cluster_gauge_power">Classic power &amp; regen</string>
     <string name="cluster_gauge_cons">Live consumption</string>
     <string name="cluster_gauge_battery">Battery &amp; cabin</string>
@@ -2217,4 +2218,6 @@
     <string name="cluster_charge_done">Complete</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_fx">Visual effects &amp; particles</string>
+    <string name="cluster_fx_desc">Full ambient FX on the 7\" Drive-Mode gauge. Turn off to keep shaders and needles with lower CPU load.</string>
 </resources>

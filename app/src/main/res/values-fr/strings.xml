@@ -2193,7 +2193,8 @@
     <string name="cluster_signal_ok">Signal écran prêt envoyé</string>
     <string name="cluster_signal_fail">Le service du combiné a refusé le signal</string>
     <string name="cluster_gauge_stock">Désactivé (tuile d\'origine)</string>
-    <string name="cluster_gauge_drift">Jauge de puissance Drift (mode de conduite)</string>
+    <string name="cluster_gauge_drift">Jauge Drift (Hi-Fi)</string>
+    <string name="cluster_gauge_drift_lite">Jauge Drift (Léger)</string>
     <string name="cluster_gauge_power">Puissance et régénération classiques</string>
     <string name="cluster_gauge_cons">Consommation en direct</string>
     <string name="cluster_gauge_battery">Batterie et habitacle</string>
@@ -2217,4 +2218,6 @@
     <string name="cluster_charge_done">Terminée</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_fx">Effets visuels et particules</string>
+    <string name="cluster_fx_desc">Effets ambiants complets sur la jauge 7\". Désactiver pour garder les shaders avec moins de charge CPU.</string>
 </resources>

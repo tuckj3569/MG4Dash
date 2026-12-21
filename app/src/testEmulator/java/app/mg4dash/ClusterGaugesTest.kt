@@ -184,7 +184,8 @@ class ClusterGaugesTest {
     }
 
     @Test fun drivingGaugeCycleWrapsCleanly() {
-        assertEquals(ClusterGaugeKind.POWER, ClusterGaugeKind.next(ClusterGaugeKind.DRIFT_POWER, +1))
+        assertEquals(ClusterGaugeKind.DRIFT_LITE, ClusterGaugeKind.next(ClusterGaugeKind.DRIFT_POWER, +1))
+        assertEquals(ClusterGaugeKind.POWER, ClusterGaugeKind.next(ClusterGaugeKind.DRIFT_LITE, +1))
         assertEquals(ClusterGaugeKind.CONSUMPTION, ClusterGaugeKind.next(ClusterGaugeKind.POWER, +1))
         assertEquals(ClusterGaugeKind.BATTERY_CABIN, ClusterGaugeKind.next(ClusterGaugeKind.CONSUMPTION, +1))
         assertEquals(ClusterGaugeKind.TYRES, ClusterGaugeKind.next(ClusterGaugeKind.BATTERY_CABIN, +1))
@@ -212,25 +213,63 @@ class ClusterGaugesTest {
             bmp.recycle()
         }
 
-        // Verify all 5 Drive Mode layouts on DRIFT_POWER
-        for (mode in listOf(
-            DriftGaugeThemes.MODE_SNOW,
-            DriftGaugeThemes.MODE_ECO,
-            DriftGaugeThemes.MODE_NORMAL,
-            DriftGaugeThemes.MODE_SPORT,
-            DriftGaugeThemes.MODE_CUSTOM,
-        )) {
+        // Verify all 5 Drive Mode layouts on DRIFT_POWER (high-fidelity DriftPowerGaugeView clusterMode)
+        val dumpDir = System.getenv("CLUSTER_DUMP_DIR")?.takeIf { it.isNotBlank() }?.let { java.io.File(it).apply { mkdirs() } }
+        val modeCases = listOf(
+            Triple("normal", DriftGaugeThemes.MODE_NORMAL, 42.6f),
+            Triple("eco", DriftGaugeThemes.MODE_ECO, 14.2f),
+            Triple("sport", DriftGaugeThemes.MODE_SPORT, 148.5f),
+            Triple("snow", DriftGaugeThemes.MODE_SNOW, 26.8f),
+            Triple("custom", DriftGaugeThemes.MODE_CUSTOM, 134.0f),
+        )
+        for ((tag, mode, kw) in modeCases) {
             val snap = baseSnap.copy(
                 driveMode = mode,
+                powerKw = kw,
+                packVolts = 352.4f,
+                packAmps = kw * 1000f / 352.4f,
                 driftTheme = DriftGaugeThemes.modeFor(mode).toResolved(),
             )
+            // Hi-Fi Drift Power
             val bmp = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
             view.bind(ClusterGaugeKind.DRIFT_POWER, snap, animateMs = 0L)
             view.draw(canvas)
-            assertEquals("driveMode $mode painted cluster background", ClusterGaugeView.CLUSTER_BG, bmp.getPixel(2, 2))
+            assertEquals("driveMode $mode (Hi-Fi) painted cluster background", ClusterGaugeView.CLUSTER_BG, bmp.getPixel(2, 2))
+            if (dumpDir != null) {
+                java.io.File(dumpDir, "cluster_hifi_$tag.png").outputStream().use {
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
             bmp.recycle()
+
+            // Lite Drift Power
+            val liteBmp = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888)
+            view.bind(ClusterGaugeKind.DRIFT_LITE, snap, animateMs = 0L)
+            view.draw(Canvas(liteBmp))
+            assertEquals("driveMode $mode (Lite) painted cluster background", ClusterGaugeView.CLUSTER_BG, liteBmp.getPixel(2, 2))
+            liteBmp.recycle()
         }
+        // Also verify Custom + HV Pack + FX off renders cleanly
+        val hvSnap = baseSnap.copy(
+            driveMode = DriftGaugeThemes.MODE_CUSTOM,
+            powerKw = -32.4f,
+            packVolts = 368.8f,
+            packAmps = -88f,
+            showHvPack = true,
+            clusterFx = false,
+            driftTheme = DriftGaugeThemes.modeFor(DriftGaugeThemes.MODE_CUSTOM).toResolved(),
+        )
+        val hvBmp = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888)
+        view.bind(ClusterGaugeKind.DRIFT_POWER, hvSnap, animateMs = 0L)
+        view.draw(Canvas(hvBmp))
+        assertEquals(ClusterGaugeView.CLUSTER_BG, hvBmp.getPixel(2, 2))
+        if (dumpDir != null) {
+            java.io.File(dumpDir, "cluster_hifi_custom_hv_regen.png").outputStream().use {
+                hvBmp.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        hvBmp.recycle()
     }
 
     @Test fun shortcutTileAndWindowToggleNavigationTakeover() {
@@ -255,10 +294,10 @@ class ClusterGaugesTest {
         assertTrue(dialog.isShowing)
         dialog.dismiss()
 
-        // Default nav gauge is DRIFT_POWER, cycling +1 moves to POWER
+        // Default nav gauge is DRIFT_POWER (Hi-Fi), cycling +1 moves to DRIFT_LITE (Lite)
         val next = ClusterOverlayController.cycleGauge(ctx, +1)
-        assertEquals(ClusterGaugeKind.POWER, next)
-        assertEquals(ClusterGaugeKind.POWER.id, prefs.clusterNavGauge)
+        assertEquals(ClusterGaugeKind.DRIFT_LITE, next)
+        assertEquals(ClusterGaugeKind.DRIFT_LITE.id, prefs.clusterNavGauge)
 
         for (k in listOf(
             "cluster_nav_takeover", "cluster_nav_gauge", "cluster_media_gauge",

@@ -2193,7 +2193,8 @@
     <string name="cluster_signal_ok">Signál připravenosti displeje odeslán</string>
     <string name="cluster_signal_fail">Služba displeje signál nepřijala</string>
     <string name="cluster_gauge_stock">Vypnuto (výchozí dlaždice)</string>
-    <string name="cluster_gauge_drift">Ukazatel výkonu Drift (jízdní režim)</string>
+    <string name="cluster_gauge_drift">Ukazatel Drift (Hi-Fi)</string>
+    <string name="cluster_gauge_drift_lite">Ukazatel Drift (Lite)</string>
     <string name="cluster_gauge_power">Klasický výkon a rekuperace</string>
     <string name="cluster_gauge_cons">Okamžitá spotřeba</string>
     <string name="cluster_gauge_battery">Baterie a interiér</string>
@@ -2217,4 +2218,6 @@
     <string name="cluster_charge_done">Dokončeno</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_fx">Vizuální efekty a částice</string>
+    <string name="cluster_fx_desc">Plné ambientní efekty na 7\" budíku. Vypněte pro zachování shaderů a ručiček s nižší zátěží CPU.</string>
 </resources>

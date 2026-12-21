@@ -709,6 +709,8 @@ class Prefs(context: Context) {
     var clusterRefreshMs by int("cluster_refresh_ms", 500)
     /** Force showing the gauge on Display #1 even if the firmware does not report the active tab. */
     var clusterAlwaysShow by bool("cluster_always_show", false)
+    /** High-fidelity ambient particle & glow effects on the 7" cluster Drive-Mode gauge. */
+    var clusterFx by bool("cluster_fx", true)
 
     val raw: SharedPreferences get() = sp
 }

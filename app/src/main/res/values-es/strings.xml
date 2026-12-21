@@ -2193,7 +2193,8 @@
     <string name="cluster_signal_ok">Señal de pantalla lista enviada</string>
     <string name="cluster_signal_fail">El servicio del cuadro rechazó la señal</string>
     <string name="cluster_gauge_stock">Desactivado (mosaico original)</string>
-    <string name="cluster_gauge_drift">Indicador de potencia Drift (modo conducción)</string>
+    <string name="cluster_gauge_drift">Indicador Drift (Hi-Fi)</string>
+    <string name="cluster_gauge_drift_lite">Indicador Drift (Ligero)</string>
     <string name="cluster_gauge_power">Potencia y regeneración clásicas</string>
     <string name="cluster_gauge_cons">Consumo en vivo</string>
     <string name="cluster_gauge_battery">Batería e interior</string>
@@ -2217,4 +2218,6 @@
     <string name="cluster_charge_done">Completa</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_fx">Efectos visuales y partículas</string>
+    <string name="cluster_fx_desc">Efectos ambientales completos en el indicador de 7\". Desactívalo para mantener los shaders con menos CPU.</string>
 </resources>

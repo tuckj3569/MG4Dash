@@ -2193,7 +2193,8 @@
     <string name="cluster_signal_ok">Ekran hazır sinyali gönderildi</string>
     <string name="cluster_signal_fail">Gösterge hizmeti sinyali kabul etmedi</string>
     <string name="cluster_gauge_stock">Kapalı (orijinal kutucuk)</string>
-    <string name="cluster_gauge_drift">Drift güç göstergesi (sürüş modu)</string>
+    <string name="cluster_gauge_drift">Drift göstergesi (Hi-Fi)</string>
+    <string name="cluster_gauge_drift_lite">Drift göstergesi (Hafif)</string>
     <string name="cluster_gauge_power">Klasik güç ve rejenerasyon</string>
     <string name="cluster_gauge_cons">Anlık tüketim</string>
     <string name="cluster_gauge_battery">Batarya ve kabin</string>
@@ -2217,4 +2218,6 @@
     <string name="cluster_charge_done">Tamamlandı</string>
     <string name="cluster_dur_hm">%1$ds %2$dd</string>
     <string name="cluster_dur_m">%1$d dk</string>
+    <string name="cluster_fx">Görsel efektler ve parçacıklar</string>
+    <string name="cluster_fx_desc">7\" göstergede tam ortam efektleri. Daha düşük CPU yüküyle gölgelendiricileri korumak için kapatın.</string>
 </resources>

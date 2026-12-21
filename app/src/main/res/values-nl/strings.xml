@@ -2193,7 +2193,8 @@
     <string name="cluster_signal_ok">Signaal scherm gereed verzonden</string>
     <string name="cluster_signal_fail">Schermservice accepteerde het signaal niet</string>
     <string name="cluster_gauge_stock">Uit (standaardtegel)</string>
-    <string name="cluster_gauge_drift">Drift-vermogensmeter (rijmodus)</string>
+    <string name="cluster_gauge_drift">Drift-meter (Hi-Fi)</string>
+    <string name="cluster_gauge_drift_lite">Drift-meter (Lite)</string>
     <string name="cluster_gauge_power">Klassiek vermogen &amp; regeneratie</string>
     <string name="cluster_gauge_cons">Live verbruik</string>
     <string name="cluster_gauge_battery">Batterij &amp; interieur</string>
@@ -2217,4 +2218,6 @@
     <string name="cluster_charge_done">Voltooid</string>
     <string name="cluster_dur_hm">%1$du %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_fx">Visuele effecten en deeltjes</string>
+    <string name="cluster_fx_desc">Volledige effecten op de 7\"-meter. Schakel uit om shaders en wijzers met minder CPU te behouden.</string>
 </resources>

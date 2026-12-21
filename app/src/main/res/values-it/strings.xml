@@ -2193,7 +2193,8 @@
     <string name="cluster_signal_ok">Segnale display pronto inviato</string>
     <string name="cluster_signal_fail">Il servizio quadro non ha accettato il segnale</string>
     <string name="cluster_gauge_stock">Disattivo (riquadro originale)</string>
-    <string name="cluster_gauge_drift">Indicatore potenza Drift (modalità guida)</string>
+    <string name="cluster_gauge_drift">Indicatore Drift (Hi-Fi)</string>
+    <string name="cluster_gauge_drift_lite">Indicatore Drift (Lite)</string>
     <string name="cluster_gauge_power">Potenza e rigenerazione classiche</string>
     <string name="cluster_gauge_cons">Consumo in tempo reale</string>
     <string name="cluster_gauge_battery">Batteria e abitacolo</string>
@@ -2217,4 +2218,6 @@
     <string name="cluster_charge_done">Completa</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_fx">Effetti visivi e particelle</string>
+    <string name="cluster_fx_desc">Effetti completi sul quadrante da 7\". Disattiva per mantenere shader e lancette con meno carico CPU.</string>
 </resources>

@@ -347,7 +347,7 @@ class SimpleDrivingPage(private val a: Activity) : LinearLayout(a) {
 
         val modeSel = s.driveMode?.let { DriveSettings.DRIVE_MODES.indexOf(it) }?.takeIf { it >= 0 }
         val modeEnabled = s.driveMode != null
-        val modeWaiting = CarBridge.drivePending.value.contains("driveMode")
+        val modeWaiting = "driveMode" in CarBridge.drivePending.value
         val modeKey = chipStateKey(modeSel, modeEnabled, modeWaiting, theme)
         if (modeKey != lastModeChipKey) {
             lastModeChipKey = modeKey
@@ -365,7 +365,7 @@ class SimpleDrivingPage(private val a: Activity) : LinearLayout(a) {
             else -> null
         }
         val regenEnabled = s.regenLevel != null || s.onePedal != null
-        val regenWaiting = CarBridge.drivePending.value.let { it.contains("regenLevel") || it.contains("onePedal") }
+        val regenWaiting = CarBridge.drivePending.value.let { "regenLevel" in it || "onePedal" in it }
         val regenKey = chipStateKey(regen, regenEnabled, regenWaiting, theme)
         if (regenKey != lastRegenChipKey) {
             lastRegenChipKey = regenKey

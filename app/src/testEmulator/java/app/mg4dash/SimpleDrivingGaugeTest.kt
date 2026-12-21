@@ -36,23 +36,42 @@ class SimpleDrivingGaugeTest {
     private val bench = SimpleHomeBench
     private val prefs get() = bench.prefs
 
+    private val controllers = mutableListOf<org.robolectric.android.controller.ActivityController<VehicleActivity>>()
+
     @Before fun fresh() {
         bench.reset()
         ShadowDialog.reset()
+    }
+
+    @org.junit.After fun closeActivities() {
+        controllers.forEach { runCatching { it.pause().stop().destroy() } }
+        controllers.clear()
     }
 
     private fun openDriving(
         style: Int = 2,
         light: Boolean = false,
         edit: android.content.SharedPreferences.Editor.() -> Unit = {},
-    ): Pair<MainActivity, SimpleDrivingPage> {
-        val a = bench.open(style, light) {
-            putInt("simple_start", Page.DRIVING.ordinal)
-            putBoolean("simple_gauge_sweep", false)
-            edit()
-        }
-        val page = all(home(a).pane.view).filterIsInstance<SimpleDrivingPage>().single()
+    ): Pair<VehicleActivity, SimpleDrivingPage> {
+        prefs.raw.edit().clear()
+            .putInt("home_style", 1)
+            .putInt("theme_style", style)
+            .putInt("theme_mode", if (light) 2 else 1)
+            .putBoolean("simple_gauge_sweep", false)
+            .putBoolean("tutorial_shortcuts_seen", true)
+            .apply { edit() }
+            .commit()
+        val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
+        controllers += c
+        val a = c.get()
+        bench.idle(1)
+        repeat(2) { ClimatePageBench.layout(a.window.decorView) }
+        val page = all(a.window.decorView).filterIsInstance<SimpleDrivingPage>().single()
         return a to page
+    }
+
+    private fun layoutActivity(a: android.app.Activity) {
+        repeat(2) { ClimatePageBench.layout(a.window.decorView) }
     }
 
     private fun tapAt(view: View, x: Float, y: Float) {
@@ -91,7 +110,7 @@ class SimpleDrivingGaugeTest {
                 for (hv in listOf(false, true)) {
                     page.gauge.setThemeForTest(resolved, fxTimeMs = 1_650L)
                     page.gauge.showHvGauge = hv
-                    bench.layout(a)
+                    layoutActivity(a)
                     draw(page.gauge)
                 }
             }
@@ -115,7 +134,7 @@ class SimpleDrivingGaugeTest {
             page.modeChips[chipIdx].performClick()
             bench.idle()
             assertEquals(expectedLayout, page.activeTheme().layout)
-            bench.layout(a)
+            layoutActivity(a)
             draw(page.gauge)
         }
 
@@ -130,7 +149,7 @@ class SimpleDrivingGaugeTest {
         val (a, page) = openDriving()
         bench.car.value = bench.car.value.copy(driveMode = DriftGaugeThemes.MODE_NORMAL)
         bench.idle()
-        bench.layout(a)
+        layoutActivity(a)
         draw(page.gauge)
 
         val gr = page.gauge.hitGearRect
@@ -165,7 +184,7 @@ class SimpleDrivingGaugeTest {
         ShadowDialog.reset()
         bench.car.value = bench.car.value.copy(driveMode = DriftGaugeThemes.MODE_CUSTOM)
         bench.idle()
-        bench.layout(a)
+        layoutActivity(a)
         draw(page.gauge)
         tapAt(page.gauge, page.gauge.hitGearRect.centerX(), page.gauge.hitGearRect.centerY())
 

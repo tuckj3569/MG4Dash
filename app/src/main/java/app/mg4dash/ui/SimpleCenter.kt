@@ -92,8 +92,7 @@ class SimpleHeader(private val a: Activity) {
         val valueC: Float? = when (src) {
             CabinTempRepo.Source.OUTSIDE -> validOutside ?: if (fallback) validWeather else null
             CabinTempRepo.Source.WEATHER -> validWeather ?: if (fallback) validOutside else null
-            CabinTempRepo.Source.NONE -> fallbackTemp
-            CabinTempRepo.Source.ISMART, CabinTempRepo.Source.HA, CabinTempRepo.Source.BLE -> {
+            CabinTempRepo.Source.NONE, CabinTempRepo.Source.ISMART, CabinTempRepo.Source.HA, CabinTempRepo.Source.BLE -> {
                 if (cabin != null) {
                     isRealCabin = true
                     cabin.tempC

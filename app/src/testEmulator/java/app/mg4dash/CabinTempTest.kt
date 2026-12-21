@@ -210,12 +210,19 @@ class CabinTempTest {
         val a = SimpleHomeBench.open()
         val header = SimpleHeader(a)
 
-        // Car reports 14 °C outdoor temp & WeatherRepo has 14 °C — with null cabin reading, header MUST show "—", never "14°"
+        // With fallback OFF: car reports 14 °C outdoor temp — null cabin reading MUST show "—", never "14°"
+        SimpleHomeBench.prefs.cabinTempFallback = false
         SimpleHomeBench.car.value = SimpleHomeBench.car.value.copy(outsideTemp = 14f)
         header.render(null)
         val nullTexts = SimpleHomeBench.all(header.view).filterIsInstance<TextView>().map { it.text.toString() }
-        assertTrue("shows dash when cabin temp missing: $nullTexts", "—" in nullTexts)
-        assertFalse("must never fall back to outdoor 14°: $nullTexts", "14°" in nullTexts)
+        assertTrue("shows dash when cabin temp missing and fallback off: $nullTexts", "—" in nullTexts)
+        assertFalse("must not fall back to outdoor 14° when fallback off: $nullTexts", "14°" in nullTexts)
+
+        // With fallback ON (default): null cabin reading falls back to car outside temp 14°
+        SimpleHomeBench.prefs.cabinTempFallback = true
+        header.render(null)
+        val fallbackTexts = SimpleHomeBench.all(header.view).filterIsInstance<TextView>().map { it.text.toString() }
+        assertTrue("falls back to outdoor 14° when fallback on: $fallbackTexts", "14°" in fallbackTexts)
 
         header.render(Reading(21.4f, System.currentTimeMillis(), Source.BLE))
         val validTexts = SimpleHomeBench.all(header.view).filterIsInstance<TextView>().map { it.text.toString() }

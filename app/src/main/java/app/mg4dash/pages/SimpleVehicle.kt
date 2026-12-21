@@ -18,6 +18,7 @@ import app.mg4dash.showroom.TyreStatus
 import app.mg4dash.system.AidSwitch
 import app.mg4dash.system.Apps
 import app.mg4dash.system.Units
+import app.mg4dash.ui.EnergyFlowPanel
 import app.mg4dash.ui.FitText
 import app.mg4dash.ui.Kit
 import app.mg4dash.ui.ProcessDialog
@@ -53,7 +54,10 @@ internal class SimpleVehicle(
         b.other.add(R.drawable.ic_car, R.string.flow_opt_tyres, tyres())
         b.other.add(R.drawable.ic_road, R.string.tr_filter_trips, trips())
         b.other.add(R.drawable.ic_settings, R.string.st_tab_system, system())
-        b.other.changed = { showState() }
+        b.other.changed = {
+            energyFlowPanel.shown(started && it == 1)
+            showState()
+        }
         val head = k.row()
         gear.gravity = Gravity.CENTER
         gear.setBackgroundResource(R.drawable.bg_chip); gear.isSelected = true
@@ -78,10 +82,12 @@ internal class SimpleVehicle(
     }
 
     private val drivingPage = SimpleDrivingPage(a).apply { onCustomAdjust = { customize() } }
+    private val energyFlowPanel = EnergyFlowPanel(a) { a.startActivity(Intent(a, TripsActivity::class.java)) }
 
     fun shown(on: Boolean) {
         started = on
         drivingPage.shown(on && b.driver.index == 0)
+        energyFlowPanel.shown(on && b.other.index == 1)
     }
 
     private fun driving(): View = k.panel().apply {
@@ -212,20 +218,9 @@ internal class SimpleVehicle(
         state.setOnClickListener(if (warning != null) View.OnClickListener { b.other.select(0) } else null)
     }
 
-    private val day = b.Line(R.string.tr_today)
-    private val count = b.label(0, 28f, R.color.text_sub, 2)
-    private val distance = b.Line(R.string.vh_odometer)
-    private val average = b.Line(R.string.vh_avg_cons)
-    private fun trips() = b.panel(R.string.tr_filter_trips, R.drawable.ic_road, passenger = true).apply {
-        addView(day.view, k.lp(-1, 0, 1f))
-        addView(count, k.lp(-1, k.dp(76)))
-        addView(distance.view, k.lp(-1, 0, 1f))
-        addView(average.view, k.lp(-1, 0, 1f, t = 12))
-        addView(b.button(R.string.simple_trips) { a.startActivity(Intent(a, TripsActivity::class.java)) }, k.lp(-1, k.dp(92), t = 14))
-    }
+    private fun trips(): View = energyFlowPanel
     fun trips(km: String, n: String, last: String?) {
-        day.value.text = km
-        count.text = if (last == null) n else "$n  ·  $last"
+        // Trip summary is tucked inside TripsActivity; the Trips pill now showcases live Energy Flow & Battery Mood.
     }
 
     private val cpu = b.Line(R.string.vh_cpu)
@@ -246,6 +241,7 @@ internal class SimpleVehicle(
     fun render(s: VehicleState) {
         car = s
         drivingPage.render(s)
+        energyFlowPanel.render(s)
         cruise.view.visibility = if (s.cruiseMode != null) View.VISIBLE else View.GONE
         cruise.value.text = CruiseMode.label(s.cruiseMode)
         lane.enabled(s.lasMode != null); lane.value.text = VehicleState.lasLabel(s.lasMode)
@@ -255,8 +251,6 @@ internal class SimpleVehicle(
         soc.text = VehicleState.socLabel(s) ?: "—"
         range.text = s.rangeKm?.let { Units.distText(a, it.toFloat()) } ?: "—"
         speed.text = s.speedKmh?.let { Units.speedText(a, it) } ?: "—"
-        average.value.text = ConsumptionEstimator.average.value?.let { "${Units.consText(a, it)} ${Units.consUnit(a)}" } ?: "—"
-        distance.value.text = s.odometerKm?.let { String.format(Locale.getDefault(), "%,d %s", Math.round(Units.dist(a, it.toFloat())), Units.distUnit(a)) } ?: "—"
         showState()
     }
 }

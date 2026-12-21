@@ -1932,11 +1932,22 @@ object CarBridge {
     }
 
     /** Air direction, 0–6 scale (MG4Control's AirFlow table). */
+    @Volatile private var dirDebounceJob: kotlinx.coroutines.Job? = null
+    private const val DIR_DEBOUNCE_MS = 550L
+
     fun setFanDirection(value: Int) {
         if (value !in 0..6) return
         _state.write { it.copy(fanDirection = value) }
         holdDir = value to clock() + RECIRC_HOLD_MS
-        if (useLegacy) legacy("direction=$value") { LegacyCar.direction(value) }
-        else command("direction=$value") { it.setFanDirection(value) }
+        dirDebounceJob?.cancel()
+        if (BuildConfig.MOCK) {
+            MockCar.command("direction=$value", _state)
+            return
+        }
+        dirDebounceJob = scope.launch {
+            delay(DIR_DEBOUNCE_MS)
+            if (useLegacy) legacy("direction=$value") { LegacyCar.direction(value) }
+            else command("direction=$value") { it.setFanDirection(value) }
+        }
     }
 }

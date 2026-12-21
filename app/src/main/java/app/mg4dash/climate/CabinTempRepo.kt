@@ -47,7 +47,9 @@ object CabinTempRepo {
         NONE(0),
         ISMART(1),
         HA(2),
-        BLE(3);
+        BLE(3),
+        OUTSIDE(4),
+        WEATHER(5);
 
         companion object {
             fun of(id: Int): Source = values().firstOrNull { it.id == id } ?: NONE
@@ -116,7 +118,7 @@ object CabinTempRepo {
 
         val prefs = Prefs(app)
         when (Source.of(prefs.cabinTempSource)) {
-            Source.NONE -> {
+            Source.NONE, Source.OUTSIDE, Source.WEATHER -> {
                 _reading.value = null
             }
             Source.BLE -> {
@@ -156,7 +158,7 @@ object CabinTempRepo {
         }
         val src = Source.of(Prefs(app).cabinTempSource)
         when (src) {
-            Source.NONE -> onDone?.invoke(null)
+            Source.NONE, Source.OUTSIDE, Source.WEATHER -> onDone?.invoke(null)
             Source.BLE -> {
                 BleCabinTemp.start(app, Prefs(app).cabinBleMac) { sample ->
                     _reading.value = Reading(sample.tempC, sample.seenAt, Source.BLE)

@@ -39,6 +39,8 @@ object CabinTempWindow {
 
         val sources = listOf(
             Source.NONE to R.string.cabin_src_none,
+            Source.OUTSIDE to R.string.cabin_src_outside,
+            Source.WEATHER to R.string.cabin_src_weather,
             Source.ISMART to R.string.cabin_src_ismart,
             Source.HA to R.string.cabin_src_ha,
             Source.BLE to R.string.cabin_src_ble,
@@ -47,6 +49,7 @@ object CabinTempWindow {
         // ── General: active source & live reading ──
         val general = Rows.group(a)
         val srcVal = Rows.value(a, "")
+        val fallbackVal = Rows.value(a, "")
         val nowVal = Rows.value(a, "")
         lateinit var nowRow: LinearLayout
         lateinit var ismartSection: LinearLayout
@@ -72,11 +75,16 @@ object CabinTempWindow {
             val src = Source.of(prefs.cabinTempSource)
             val srcLabel = a.getString(sources.first { it.first == src }.second)
             srcVal.text = "$srcLabel  ▾"
+            fallbackVal.text = a.getString(if (prefs.cabinTempFallback) R.string.st_on else R.string.st_off)
 
             val r = CabinTempRepo.shown.value ?: CabinTempRepo.reading.value?.takeIf {
                 CabinTempRepo.freshOrNull(it, System.currentTimeMillis()) != null
             }
-            nowVal.text = r?.let { formatTemp(it.tempC) } ?: "—"
+            nowVal.text = when (src) {
+                Source.OUTSIDE -> app.mg4dash.car.CarBridge.state.value.outsideTemp?.let { formatTemp(it) } ?: "—"
+                Source.WEATHER -> app.mg4dash.weather.WeatherRepo.shown.value?.let { "${it.tempC} °C" } ?: "—"
+                else -> r?.let { formatTemp(it.tempC) } ?: "—"
+            }
             nowRow.visibility = if (src == Source.NONE) View.GONE else View.VISIBLE
             Rows.tidyDividers(general)
 
@@ -108,6 +116,10 @@ object CabinTempWindow {
                 CabinTempRepo.reconfigure(a)
                 refresh()
             }
+        })
+        Rows.add(general, Rows.rowWithHelp(a, a.getString(R.string.cabin_temp_fallback), a.getString(R.string.cabin_temp_fallback_desc), fallbackVal) {
+            prefs.cabinTempFallback = !prefs.cabinTempFallback
+            refresh()
         })
         val refreshBtn = Rows.actionButton(a, a.getString(R.string.cabin_temp_refresh)) {
             Toasts.show(a, R.string.cabin_temp_refreshing)

@@ -448,7 +448,9 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun cabinTempSummary(): String = when (app.mg4dash.climate.CabinTempRepo.Source.of(prefs.cabinTempSource)) {
-        app.mg4dash.climate.CabinTempRepo.Source.NONE -> getString(R.string.sm_ha_none)
+        app.mg4dash.climate.CabinTempRepo.Source.NONE -> if (prefs.cabinTempFallback) getString(R.string.cabin_src_outside) else getString(R.string.sm_ha_none)
+        app.mg4dash.climate.CabinTempRepo.Source.OUTSIDE -> getString(R.string.cabin_src_outside)
+        app.mg4dash.climate.CabinTempRepo.Source.WEATHER -> getString(R.string.cabin_src_weather)
         app.mg4dash.climate.CabinTempRepo.Source.ISMART -> getString(R.string.cabin_src_ismart) +
             prefs.cabinIsmartUser.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
         app.mg4dash.climate.CabinTempRepo.Source.HA -> getString(R.string.cabin_src_ha) +

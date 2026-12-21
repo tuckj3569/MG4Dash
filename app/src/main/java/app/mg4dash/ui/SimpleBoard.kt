@@ -98,7 +98,9 @@ internal class SimpleBoard(private val a: PageActivity) {
         }
         a.lifecycleScope.launch {
             a.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                CabinTempRepo.shown.collect { header.render(it) }
+                launch { CabinTempRepo.shown.collect { header.render(it) } }
+                launch { app.mg4dash.car.CarBridge.state.collect { header.render() } }
+                launch { app.mg4dash.weather.WeatherRepo.shown.collect { header.render() } }
             }
         }
     }

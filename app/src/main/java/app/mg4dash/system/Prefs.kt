@@ -500,8 +500,10 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("ha_token", v.trim()).apply()
     val haConfigured: Boolean get() = haUrl.isNotBlank() && haToken.isNotBlank()
 
-    /** Cabin temperature source for the Simple header: 0 = off, 1 = MG iSMART, 2 = Home Assistant, 3 = BLE sensor. */
+    /** Cabin temperature source for the Simple header: 0 = off, 1 = MG iSMART, 2 = Home Assistant, 3 = BLE sensor, 4 = outside temp, 5 = weather. */
     var cabinTempSource by int("cabin_temp_source", 0)
+    /** When true, fall back to the car's outside temperature (or weather forecast) if cabin temperature is unavailable. */
+    var cabinTempFallback by bool("cabin_temp_fallback", true)
     var cabinHaEntity: String
         get() = sp.getString("cabin_ha_entity", "") ?: ""
         set(v) = sp.edit().putString("cabin_ha_entity", v.trim()).apply()
@@ -579,6 +581,12 @@ class Prefs(context: Context) {
     var simpleGaugeCons by int("simple_gauge_cons", 0)
     var simpleGaugeShift by bool("simple_gauge_shift", true)
     var simpleGaugeSweep by bool("simple_gauge_sweep", true)
+    var simpleGaugeLayout by int("simple_gauge_layout", 0)
+    var simpleGaugeAccent by int("simple_gauge_accent", 0)
+    var simpleGaugeRegenColor by int("simple_gauge_regen_color", 0)
+    var simpleGaugeNeedle by int("simple_gauge_needle", 0)
+    var simpleGaugeFinish by int("simple_gauge_finish", 0)
+    var simpleGaugeFx by int("simple_gauge_fx", 2)
 
     /** The page opened when the car starts (#239), a [WheelPage] name; null: home. Read through [StartPage.chosen]. */
     var startPage by string("start_page", null)

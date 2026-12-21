@@ -1548,12 +1548,17 @@ object MediaHub {
         connectBrowser(component)
     }
 
+    /**
+     * Players reconnected when they look empty: the radio only. Disconnecting from the car's Bluetooth player could stop
+     * the music (issue #10, cut at the phone's first notification), and from AllGo's player cut CarPlay's music info for
+     * Dash and the car alike (#245: with CarPlay it looks empty for good, so it was cut every 20 s).
+     */
+    internal fun reconnectsWhenEmpty(pkg: String) = pkg == RADIO
+
     /** Periodic check: a browser controller left with no state or title for more than 20 s is restarted. */
     private fun checkStaleBrowsers() {
         val now = System.currentTimeMillis()
-        // Radio and active projection only: disconnecting from the car's Bluetooth player could stop the music
-        // (issue #10, cut at the phone's first notification).
-        browserControllers.toMap().filterKeys { it == RADIO || (it == AA_MBS && !gone(AA_MBS)) }.forEach { (pkg, c) ->
+        browserControllers.toMap().filterKeys { reconnectsWhenEmpty(it) }.forEach { (pkg, c) ->
             val empty = try { c.metadata == null && c.playbackState == null } catch (_: Exception) { true }
             if (!empty) { emptySince.remove(pkg); return@forEach }
             val since = emptySince.getOrPut(pkg) { now }
@@ -1709,7 +1714,7 @@ object MediaHub {
         override fun onMetadataChanged(metadata: MediaMetadata?) { metadataCallbacks++; publish() }
         override fun onSessionDestroyed() {
             // The callback does not say which player: restart browsers whose session disappeared.
-            browserControllers.toMap().filterKeys { it == RADIO || (it == AA_MBS && !gone(AA_MBS)) }.forEach { (pkg, c) ->
+            browserControllers.toMap().filterKeys { reconnectsWhenEmpty(it) }.forEach { (pkg, c) ->
                 val dead = try { c.playbackState == null && c.metadata == null } catch (_: Exception) { true }
                 if (dead) main.postDelayed({ reconnectBrowser(pkg, "session destroyed") }, 1_000)
             }
@@ -2349,9 +2354,18 @@ object MediaHub {
     private fun hash(s: String?) = s?.let { Integer.toHexString(it.hashCode()) }
 
     /**
+     * #142's repair: the sessions watched again. AllGo's media browser is never disconnected there any more: the car's
+     * own CarPlay info reads the same player, and the card could stay stuck after it (#245).
+     */
+    internal fun repairAfterSkip() {
+        watched.clear()
+        reevaluate()
+    }
+
+    /**
      * #142: CarPlay's song not changed 4 s after a skip, while the music goes on. Logged with every session of the
-     * player, the lyrics card's state and whether a lyrics request is running; then MG4Dash's link to AllGo's player
-     * is rebuilt (sessions watched again, its media browser reconnected), once a minute at most.
+     * player, the lyrics card's state and whether a lyrics request is running; then its sessions are watched again,
+     * once a minute at most.
      */
     private fun watchCarPlaySkip(what: String) {
         if (!carPlay || current?.let { isAndroidAuto(it.packageName) } != true) return
@@ -2376,9 +2390,7 @@ object MediaHub {
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastSkipRepairAt < 60_000) return@postDelayed
             lastSkipRepairAt = now
-            watched.clear()
-            if (browserControllers[c.packageName] != null) reconnectBrowser(c.packageName, "#142: same song 4 s after a skip ($verdict)")
-            reevaluate()
+            repairAfterSkip()
         }, 4_000)
     }
 
@@ -2406,6 +2418,7 @@ object MediaHub {
         }
         override fun onNullBinding(name: ComponentName?) {
             Log.w(TAG, "CarPlay service null binding")
+            cpNullAt = android.os.SystemClock.uptimeMillis()
             dropCarPlayService()
         }
     }
@@ -2416,9 +2429,13 @@ object MediaHub {
         try { appContext?.unbindService(cpConnection) } catch (_: Exception) {}
     }
 
+    /** When AllGo last answered a bind with no service: asked again a minute later only, not at every second's check. */
+    @Volatile internal var cpNullAt = 0L
+
     private fun bindCarPlay() {
         val ctx = appContext ?: return
         if (cpService != null || cpBinding) return
+        if (cpNullAt != 0L && android.os.SystemClock.uptimeMillis() - cpNullAt < 60_000) return
         try {
             val ok = ctx.bindService(Intent().setComponent(ComponentName("com.allgo.carplay.service", "com.allgo.carplay.service.CarPlayService")),
                 cpConnection, android.content.Context.BIND_AUTO_CREATE)

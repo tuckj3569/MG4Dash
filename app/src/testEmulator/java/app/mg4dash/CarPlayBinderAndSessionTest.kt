@@ -64,6 +64,7 @@ class CarPlayBinderAndSessionTest {
         appContextField.set(MediaHub, spyContext)
         MediaHub.cpService = null
         MediaHub.cpBinding = false
+        MediaHub.cpNullAt = 0L
     }
 
     @After
@@ -71,6 +72,7 @@ class CarPlayBinderAndSessionTest {
         appContextField.set(MediaHub, savedAppContext)
         MediaHub.cpService = savedCpService
         MediaHub.cpBinding = savedCpBinding
+        MediaHub.cpNullAt = 0L
     }
 
     private fun fakeBinder(alive: Boolean = true, onTransact: (Int, Parcel, Parcel?) -> Boolean = { _, _, _ -> true }): IBinder =
@@ -185,5 +187,40 @@ class CarPlayBinderAndSessionTest {
         val empty1 = controller()
         val empty2 = controller()
         assertSame("fallback to first when none match", empty1, MediaHub.pickBestController(listOf(empty1, empty2)))
+    }
+
+    /** #245: only the radio is reconnected when it looks empty; the car's shared players are never cut. */
+    @Test
+    fun onlyTheRadioIsReconnectedWhenEmpty() {
+        assertTrue(MediaHub.reconnectsWhenEmpty("com.saicmotor.radio"))
+        for (pkg in listOf("com.allgo.remoteui.mediabrowserservice", "com.android.bluetooth", "com.saicmotor.media"))
+            assertFalse(pkg, MediaHub.reconnectsWhenEmpty(pkg))
+    }
+
+    /** #245: #142's repair after a skip keeps the link to AllGo's player. */
+    @Test
+    fun skipRepairKeepsAllGosPlayer() {
+        @Suppress("UNCHECKED_CAST")
+        val browsers = MediaHub::class.java.getDeclaredField("browserControllers").apply { isAccessible = true }.get(MediaHub)
+            as MutableMap<String, MediaController>
+        val aa = "com.allgo.remoteui.mediabrowserservice"
+        val c = android.media.session.MediaSession(RuntimeEnvironment.getApplication(), "allgo").controller
+        val saved = browsers[aa]
+        browsers[aa] = c
+        try {
+            MediaHub.repairAfterSkip()
+            assertSame("still linked", c, browsers[aa])
+        } finally { if (saved != null) browsers[aa] = saved else browsers.remove(aa) }
+    }
+
+    /** A null binding: no new bind at once (the CarPlay check runs every second), one a minute later. */
+    @Test
+    fun nullBindingNotRetriedEverySecond() {
+        MediaHub.cpConnection.onNullBinding(ComponentName("com.allgo.carplay.service", "com.allgo.carplay.service.CarPlayService"))
+        assertFalse(MediaHub.cpCall(4, 87, 2))
+        assertEquals("no bind right after", 0, bindCalls)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(61))
+        assertFalse(MediaHub.cpCall(4, 87, 2))
+        assertEquals("bound again a minute later", 1, bindCalls)
     }
 }

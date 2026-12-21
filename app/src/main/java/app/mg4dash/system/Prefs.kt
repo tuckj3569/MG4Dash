@@ -500,6 +500,34 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("ha_token", v.trim()).apply()
     val haConfigured: Boolean get() = haUrl.isNotBlank() && haToken.isNotBlank()
 
+    /** Cabin temperature source for the Simple header: 0 = off, 1 = MG iSMART, 2 = Home Assistant, 3 = BLE sensor. */
+    var cabinTempSource by int("cabin_temp_source", 0)
+    var cabinHaEntity: String
+        get() = sp.getString("cabin_ha_entity", "") ?: ""
+        set(v) = sp.edit().putString("cabin_ha_entity", v.trim()).apply()
+    var cabinBleMac: String
+        get() = sp.getString("cabin_ble_mac", "") ?: ""
+        set(v) = sp.edit().putString("cabin_ble_mac", v.trim().uppercase(java.util.Locale.US)).apply()
+    var cabinBleName: String
+        get() = sp.getString("cabin_ble_name", "") ?: ""
+        set(v) = sp.edit().putString("cabin_ble_name", v.trim()).apply()
+    var cabinIsmartRegion: String
+        get() = sp.getString("cabin_ismart_region", "eu") ?: "eu"
+        set(v) = sp.edit().putString("cabin_ismart_region", v.trim().lowercase(java.util.Locale.US)).apply()
+    var cabinIsmartUser: String
+        get() = sp.getString("cabin_ismart_user", "") ?: ""
+        set(v) = sp.edit().putString("cabin_ismart_user", v.trim()).apply()
+    var cabinIsmartPass: String
+        get() = sp.getString("cabin_ismart_pass", "") ?: ""
+        set(v) = sp.edit().putString("cabin_ismart_pass", v).apply()
+    var cabinIsmartVin: String
+        get() = sp.getString("cabin_ismart_vin", "") ?: ""
+        set(v) = sp.edit().putString("cabin_ismart_vin", v.trim().uppercase(java.util.Locale.US)).apply()
+    var cabinIsmartToken: String
+        get() = sp.getString("cabin_ismart_token", "") ?: ""
+        set(v) = sp.edit().putString("cabin_ismart_token", v.trim()).apply()
+    var cabinIsmartTokenExp by long("cabin_ismart_token_exp", 0L)
+
     /** Energy data recorder (diagnostic, CSV file). */
     /** "Map" layout: page shown in the stack (0 energy, 1 trip, 2 power, 3 phone). */
     var stackPage by int("stack_page", 0)

@@ -92,7 +92,7 @@ object Profiles {
     )
 
     /** Shared, by family: the energy monitor, the consumption curve, the car's windows, the trips list, the tutorial's steps seen. */
-    val SHARED_PREFIXES = listOf("em_", "cc_", "chg_", "win_", "trip_", "trips_", "tutorial_", "profile_", "cabin_",
+    val SHARED_PREFIXES = listOf("em_", "cc_", "chg_", "win_", "trip_", "trips_", "tutorial_", "profile_", "cabin_", "cluster_",
         // Each profile's own drive choice (24/11), kept in the profiles' file with the profile
         "drive_on_", "wheel_shortcut_")
 

@@ -115,6 +115,7 @@ class SimpleDrivingPage(private val a: Activity) : LinearLayout(a) {
                     onCustomAdjust?.invoke()
                 } else {
                     CarBridge.setDriveMode(target)
+                    app.mg4dash.cluster.ClusterOverlayController.nudge()
                     render(CarBridge.state.value)
                 }
             }

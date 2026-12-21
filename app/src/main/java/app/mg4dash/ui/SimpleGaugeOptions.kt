@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Context
 import app.mg4dash.R
 import app.mg4dash.car.CarBridge
+import app.mg4dash.cluster.ClusterOverlayController
+import app.mg4dash.settings.ClusterWindow
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.DriftGaugeMath.GaugeConsSource
 import app.mg4dash.ui.DriftGaugeMath.PowerUnit
@@ -39,34 +41,46 @@ object SimpleGaugeOptions {
         val prefs = Prefs(a)
         val units = PowerUnit.entries
         val consSources = GaugeConsSource.entries
-        val popup = OptionsPopup(a, a.getString(R.string.sg_title), R.drawable.ic_bolt)
+        lateinit var popup: OptionsPopup
+        fun notifyAll() {
+            ClusterOverlayController.nudge()
+            onChanged()
+        }
+        popup = OptionsPopup(a, a.getString(R.string.sg_title), R.drawable.ic_bolt)
+            .toggle(
+                a.getString(R.string.sg_cluster_project),
+                a.getString(R.string.sg_cluster_project_desc),
+                a.getString(R.string.sg_cluster_settings_btn),
+                onButton = { ClusterWindow.show(a) { popup.refresh(); notifyAll() } },
+                get = { prefs.clusterNavTakeover },
+            ) { ClusterOverlayController.setNavTakeover(a, it); onChanged() }
             .toggle(
                 a.getString(R.string.sg_hv),
                 a.getString(R.string.sg_hv_desc),
                 { prefs.simpleGaugeHv },
-            ) { prefs.simpleGaugeHv = it; onChanged() }
+            ) { prefs.simpleGaugeHv = it; notifyAll() }
             .choice(
                 a.getString(R.string.sg_unit),
                 null,
                 units.map { a.getString(it.labelRes) },
                 { units.indexOf(PowerUnit.of(prefs.simpleGaugeUnit)).coerceAtLeast(0) },
-            ) { prefs.simpleGaugeUnit = units[it].id; onChanged() }
+            ) { prefs.simpleGaugeUnit = units[it].id; notifyAll() }
             .choice(
                 a.getString(R.string.sg_cons),
                 null,
                 consSources.map { a.getString(it.labelRes) },
                 { consSources.indexOf(GaugeConsSource.of(prefs.simpleGaugeCons)).coerceAtLeast(0) },
-            ) { prefs.simpleGaugeCons = consSources[it].id; onChanged() }
+            ) { prefs.simpleGaugeCons = consSources[it].id; notifyAll() }
             .toggle(
                 a.getString(R.string.sg_shift),
                 a.getString(R.string.sg_shift_desc),
                 { prefs.simpleGaugeShift },
-            ) { prefs.simpleGaugeShift = it; onChanged() }
+            ) { prefs.simpleGaugeShift = it; notifyAll() }
             .toggle(
                 a.getString(R.string.sg_sweep),
                 a.getString(R.string.sg_sweep_desc),
                 { prefs.simpleGaugeSweep },
-            ) { prefs.simpleGaugeSweep = it; onChanged() }
+            ) { prefs.simpleGaugeSweep = it; notifyAll() }
             .action(
                 a.getString(R.string.sg_reset_peaks),
                 a.getString(R.string.sg_reset_peaks_desc),
@@ -88,39 +102,39 @@ object SimpleGaugeOptions {
                     null,
                     layouts.map { a.getString(it.labelRes) },
                     { ModeLayout.fromOverride(prefs.simpleGaugeLayout)?.let { layouts.indexOf(it) } ?: 0 },
-                ) { prefs.simpleGaugeLayout = if (it == 0) 0 else layouts[it].id + 1; onChanged() }
+                ) { prefs.simpleGaugeLayout = if (it == 0) 0 else layouts[it].id + 1; notifyAll() }
                 .choice(
                     a.getString(R.string.sg_accent),
                     null,
                     overrideColors.map { a.getString(it.labelRes) },
                     { overrideColors.indexOf(OverrideColor.of(prefs.simpleGaugeAccent)).coerceAtLeast(0) },
-                ) { prefs.simpleGaugeAccent = overrideColors[it].id; onChanged() }
+                ) { prefs.simpleGaugeAccent = overrideColors[it].id; notifyAll() }
                 .choice(
                     a.getString(R.string.sg_regen_color),
                     null,
                     overrideColors.map { a.getString(it.labelRes) },
                     { overrideColors.indexOf(OverrideColor.of(prefs.simpleGaugeRegenColor)).coerceAtLeast(0) },
-                ) { prefs.simpleGaugeRegenColor = overrideColors[it].id; onChanged() }
+                ) { prefs.simpleGaugeRegenColor = overrideColors[it].id; notifyAll() }
                 .choice(
                     a.getString(R.string.sg_needle),
                     null,
                     listOf(presetLabel) + needles.map { a.getString(it.labelRes) },
                     { NeedleStyle.fromOverride(prefs.simpleGaugeNeedle)?.let { needles.indexOf(it) + 1 } ?: 0 },
-                ) { prefs.simpleGaugeNeedle = if (it == 0) 0 else needles[it - 1].id + 1; onChanged() }
+                ) { prefs.simpleGaugeNeedle = if (it == 0) 0 else needles[it - 1].id + 1; notifyAll() }
                 .choice(
                     a.getString(R.string.sg_finish),
                     null,
                     listOf(presetLabel) + finishes.map { a.getString(it.labelRes) },
                     { FaceFinish.fromOverride(prefs.simpleGaugeFinish)?.let { finishes.indexOf(it) + 1 } ?: 0 },
-                ) { prefs.simpleGaugeFinish = if (it == 0) 0 else finishes[it - 1].id + 1; onChanged() }
+                ) { prefs.simpleGaugeFinish = if (it == 0) 0 else finishes[it - 1].id + 1; notifyAll() }
                 .choice(
                     a.getString(R.string.sg_fx),
                     null,
                     fxLevels.map { a.getString(it.labelRes) },
                     { fxLevels.indexOf(FxLevel.of(prefs.simpleGaugeFx)).coerceAtLeast(0) },
-                ) { prefs.simpleGaugeFx = fxLevels[it].id; onChanged() }
+                ) { prefs.simpleGaugeFx = fxLevels[it].id; notifyAll() }
         }
 
-        popup.show { onChanged() }
+        popup.show { notifyAll() }
     }
 }

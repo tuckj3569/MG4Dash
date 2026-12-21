@@ -1549,7 +1549,10 @@ object CarBridge {
     }
 
     /** Drive mode: 6 snow, 2 eco, 3 normal, 4 sport, 7 custom. */
-    fun setDriveMode(mode: Int) = drive("drive mode $mode", mapOf("driveMode" to mode)) { DriveSettings.setDriveMode(mode) }
+    fun setDriveMode(mode: Int) {
+        drive("drive mode $mode", mapOf("driveMode" to mode)) { DriveSettings.setDriveMode(mode) }
+        app.mg4dash.cluster.ClusterOverlayController.nudge()
+    }
 
     /** Regeneration level 0..3; one-pedal driving is turned off first (MG4Control's setRegenLevel). */
     fun setRegenLevel(level: Int) = drive("regen $level", mapOf("regenLevel" to level, "onePedal" to 0)) { DriveSettings.setRegenLevel(level) }

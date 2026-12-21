@@ -258,6 +258,7 @@ class LauncherApp : Application() {
         app.mg4dash.system.WifiFirst.start(this)
         WeatherRepo.start(this)
         app.mg4dash.climate.CabinTempRepo.start(this)
+        app.mg4dash.cluster.ClusterOverlayController.start(this)
         app.mg4dash.system.DataUsage.start(this)
         app.mg4dash.ui.Themes.publish(this)
         app.mg4dash.system.DataUsage.publishWifiOnly(this)

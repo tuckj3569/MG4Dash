@@ -103,12 +103,12 @@ object BleCabinTemp {
             override fun onScanResult(callbackType: Int, result: ScanResult) { handleResult(result, "", onSample) }
             override fun onBatchScanResults(results: MutableList<ScanResult>) { results.forEach { handleResult(it, "", onSample) } }
         }
-        return try {
+        try {
             sc.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
-            { try { sc.stopScan(cb) } catch (_: Throwable) {} }
+            return { try { sc.stopScan(cb) } catch (_: Throwable) {} }
         } catch (e: Throwable) {
             Log.w(TAG, "BLE discover failed: ${e.message}")
-            {}
+            return {}
         }
     }
 

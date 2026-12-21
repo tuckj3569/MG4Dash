@@ -544,6 +544,14 @@ class Prefs(context: Context) {
     var simplePages by int("simple_pages", 7)
     var simpleStart by int("simple_start", 0)
 
+    /** Simple home drift power gauge: style (0 dial, 1 LED tach, 2 multi-pod, 3 EV arc), HV voltage pod, unit, cons source, shift lights, opening sweep. */
+    var simpleGaugeStyle by int("simple_gauge_style", 0)
+    var simpleGaugeHv by bool("simple_gauge_hv", false)
+    var simpleGaugeUnit by int("simple_gauge_unit", 0)
+    var simpleGaugeCons by int("simple_gauge_cons", 0)
+    var simpleGaugeShift by bool("simple_gauge_shift", true)
+    var simpleGaugeSweep by bool("simple_gauge_sweep", true)
+
     /** The page opened when the car starts (#239), a [WheelPage] name; null: home. Read through [StartPage.chosen]. */
     var startPage by string("start_page", null)
 

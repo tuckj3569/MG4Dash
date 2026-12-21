@@ -330,6 +330,10 @@ class SettingsActivity : AppCompatActivity() {
                     pages.setStart(prefs, on[it]); paint()
                 }
             })
+            val gaugeVal = Rows.value(this, app.mg4dash.ui.SimpleGaugeOptions.summary(this))
+            Rows.add(body, Rows.row(this, getString(R.string.sg_title), getString(R.string.sg_hv_desc), gaugeVal) {
+                app.mg4dash.ui.SimpleGaugeOptions.show(this) { gaugeVal.text = app.mg4dash.ui.SimpleGaugeOptions.summary(this) + "  ▾" }
+            })
             paint()
             app.mg4dash.ui.Windows.show(this, title, body, sub = getString(R.string.sh_pages)) { refreshSummaries() }
         }

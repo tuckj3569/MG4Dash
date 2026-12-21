@@ -2123,8 +2123,6 @@
     <string name="cabin_temp_title">Cabin temperature</string>
     <string name="cabin_temp_desc">Shows the temperature in the Simple home header. Choose a cabin sensor, the car\'s outside temperature, or weather forecast, with optional automatic fallback.</string>
     <string name="cabin_temp_source">Source</string>
-    <string name="cabin_temp_fallback">Fallback to outside / weather</string>
-    <string name="cabin_temp_fallback_desc">Show outside temperature or weather forecast when cabin temperature is unavailable.</string>
     <string name="cabin_temp_now">Current reading</string>
     <string name="cabin_temp_refresh">Refresh</string>
     <string name="cabin_temp_refreshing">Reading cabin temperature…</string>
@@ -2132,8 +2130,6 @@
     <string name="cabin_src_ismart">MG iSMART</string>
     <string name="cabin_src_ha">Home Assistant</string>
     <string name="cabin_src_ble">Bluetooth sensor</string>
-    <string name="cabin_src_outside">Outside temperature (car)</string>
-    <string name="cabin_src_weather">Weather forecast</string>
     <string name="cabin_ismart_region">Region</string>
     <string name="cabin_ismart_user">Account (email or phone)</string>
     <string name="cabin_ismart_user_desc">MG iSMART allows only one active login per account. Share your car with a secondary MG iSMART account so your phone stays signed in. For a phone login, include the country code (e.g. +44…).</string>
@@ -2159,6 +2155,10 @@
     <string name="cabin_test_ok">Cabin: %1$s</string>
     <string name="cabin_test_no_temp">No cabin temperature available right now.</string>
     <string name="cabin_test_fail">Failed: %1$s</string>
+    <string name="cabin_temp_fallback">Fallback to outside / weather</string>
+    <string name="cabin_temp_fallback_desc">Show outside temperature or weather forecast when cabin temperature is unavailable.</string>
+    <string name="cabin_src_outside">Outside temperature (car)</string>
+    <string name="cabin_src_weather">Weather forecast</string>
     <string name="sg_cluster_project">Project to 7\" cluster</string>
     <string name="sg_cluster_project_desc">Replaces the 7\" cluster\'s default Navigation display tile and renders this gauge in the background.</string>
     <string name="sg_cluster_settings_btn">Cluster…</string>
@@ -2170,7 +2170,7 @@
     <string name="cluster_status_preview">7\" cluster preview (Display #1 on car)</string>
     <string name="cluster_status_detail">Replace Nav tile: %1$s · Tab: %2$s</string>
     <string name="cluster_bg_active">Background renderer: active</string>
-    <string name="cluster_bg_idle">Background renderer: standby (0% CPU)</string>
+    <string name="cluster_bg_idle" formatted="false">Background renderer: standby (0% CPU)</string>
     <string name="cluster_nav_takeover">Replace default Navigation tile</string>
     <string name="cluster_nav_takeover_desc">Replaces the 7\" cluster\'s default Navigation display tile with the selected live gauge, rendered continuously in the background.</string>
     <string name="cluster_nav_gauge">Navigation tile gauge</string>

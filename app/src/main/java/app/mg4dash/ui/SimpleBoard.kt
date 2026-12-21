@@ -12,10 +12,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.mg4dash.R
-import app.mg4dash.car.CarBridge
+import app.mg4dash.climate.CabinTempRepo
 import app.mg4dash.showroom.MiniSwitch
-import app.mg4dash.weather.WeatherRepo
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** The same dimensions and driver side as SimpleHome. Only the two outside panes change pages. */
@@ -100,7 +98,7 @@ internal class SimpleBoard(private val a: PageActivity) {
         }
         a.lifecycleScope.launch {
             a.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                WeatherRepo.shown.combine(CarBridge.state) { w, s -> header.render(w, s) }.collect {}
+                CabinTempRepo.shown.collect { header.render(it) }
             }
         }
     }

@@ -257,6 +257,7 @@ class LauncherApp : Application() {
         // MG4Dash's own traffic on the Wi-Fi first, before the weather and the map ask for anything
         app.mg4dash.system.WifiFirst.start(this)
         WeatherRepo.start(this)
+        app.mg4dash.climate.CabinTempRepo.start(this)
         app.mg4dash.system.DataUsage.start(this)
         app.mg4dash.ui.Themes.publish(this)
         app.mg4dash.system.DataUsage.publishWifiOnly(this)

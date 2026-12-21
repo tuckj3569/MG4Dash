@@ -13,7 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.mg4dash.R
 import app.mg4dash.car.VehicleState
-import app.mg4dash.climate.IceAlert
+import app.mg4dash.climate.CabinTempRepo
 import app.mg4dash.energy.ChargeKind
 import app.mg4dash.energy.ChargeLog
 import app.mg4dash.energy.ChargeSession
@@ -34,7 +34,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** The Simple home's line under the middle (18/12): the time, the connections, the sky and the outside temperature. */
+/** The Simple home's line under the middle (18/12): the time, the connections and the cabin temperature. */
 class SimpleHeader(private val a: Activity) {
     private val kit = Kit(a)
     private val clock = kit.text("", 68f, light = true).apply { typeface = Themes.valueFont(a); maxLines = 1 }
@@ -47,14 +47,26 @@ class SimpleHeader(private val a: Activity) {
         addView(clock, kit.lp(-2, -2))
         addView(connections, kit.lp(0, -1, 1f, l = 10, r = 10))
         addView(kit.row().apply {
-            isClickable = true; contentDescription = a.getString(R.string.title_weather)
-            setOnClickListener { WeatherRepo.refreshNow(a) }
+            isClickable = true; isLongClickable = true
+            contentDescription = a.getString(R.string.cabin_temp_title)
+            setOnClickListener {
+                if (Prefs(a).cabinTempSource == CabinTempRepo.Source.NONE.id) {
+                    app.mg4dash.settings.CabinTempWindow.show(a)
+                } else {
+                    CabinTempRepo.refreshNow(a)
+                }
+            }
+            setOnLongClickListener {
+                app.mg4dash.settings.CabinTempWindow.show(a)
+                true
+            }
             addView(icon, LinearLayout.LayoutParams(kit.dp(50), kit.dp(50)))
             addView(temp, kit.lp(-2, -2, l = 10))
         }, kit.lp(-2, -1))
     }
 
     init {
+        render(CabinTempRepo.shown.value)
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) = tick.run()
             override fun onViewDetachedFromWindow(v: View) { view.removeCallbacks(tick) }
@@ -67,12 +79,18 @@ class SimpleHeader(private val a: Activity) {
         }
     }
 
-    /** The car's own sensor first, else the forecast's temperature. */
-    fun render(w: WeatherRepo.Weather?, s: VehicleState) {
-        icon.putImage(w?.let { WeatherRepo.icon(it.code) } ?: R.drawable.ic_cloud)
-        icon.putTint(kit.color(w?.let { WeatherRepo.iconColor(it.code) } ?: R.color.text_sub))
-        val n = s.outsideTemp?.let { Math.round(it) } ?: w?.tempC
-        if (n == null) temp.put("—") else IceAlert.put(temp, "$n°", "$n°", s.outsideTemp)
+    /** Real cabin temperature only — never falls back to outdoor temperature or weather forecast. */
+    fun render(cabin: CabinTempRepo.Reading?) {
+        icon.putImage(R.drawable.ic_cabin_temp)
+        icon.putTint(kit.color(if (cabin != null) R.color.accent_action else R.color.text_sub))
+        if (cabin == null) {
+            temp.put("—")
+            temp.setTextColor(kit.color(R.color.text_sub))
+        } else {
+            val n = Math.round(cabin.tempC)
+            temp.put("$n°")
+            temp.setTextColor(kit.color(R.color.text_value))
+        }
     }
 }
 

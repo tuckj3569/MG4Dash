@@ -436,8 +436,21 @@ class SettingsActivity : AppCompatActivity() {
         door(services, R.drawable.ic_ha, "Home Assistant", {
             if (prefs.haConfigured) getString(R.string.st_ha_url, prefs.haUrl) else getString(R.string.sm_ha_none)
         }) { HaWindow.show(this, closed) }
+        door(services, R.drawable.ic_cabin_temp, getString(R.string.cabin_temp_title), { cabinTempSummary() }) {
+            CabinTempWindow.show(this, closed)
+        }
 
         note(tab, getString(R.string.st_car_note))
+    }
+
+    private fun cabinTempSummary(): String = when (app.mg4dash.climate.CabinTempRepo.Source.of(prefs.cabinTempSource)) {
+        app.mg4dash.climate.CabinTempRepo.Source.NONE -> getString(R.string.sm_ha_none)
+        app.mg4dash.climate.CabinTempRepo.Source.ISMART -> getString(R.string.cabin_src_ismart) +
+            prefs.cabinIsmartUser.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+        app.mg4dash.climate.CabinTempRepo.Source.HA -> getString(R.string.cabin_src_ha) +
+            prefs.cabinHaEntity.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+        app.mg4dash.climate.CabinTempRepo.Source.BLE -> getString(R.string.cabin_src_ble) +
+            (prefs.cabinBleName.ifBlank { prefs.cabinBleMac }).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
     }
 
     /** A grey line across a tab, above its columns ([first]) or under them. */

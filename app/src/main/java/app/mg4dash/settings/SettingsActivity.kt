@@ -192,6 +192,7 @@ class SettingsActivity : AppCompatActivity() {
         when (i.getStringExtra(EXTRA_OPEN)) {
             OPEN_DATA -> { showTab(TAB_SYSTEM); window.decorView.post { if (!isFinishing) dataWindow() } }
             OPEN_RADAR -> { showTab(TAB_CAR); window.decorView.post { if (!isFinishing) app.mg4dash.radar.RadarPage.show(this) { refreshSummaries() } } }
+            OPEN_CLUSTER -> { showTab(TAB_CAR); window.decorView.post { if (!isFinishing) ClusterWindow.show(this) { refreshSummaries() } } }
         }
     }
 
@@ -265,7 +266,6 @@ class SettingsActivity : AppCompatActivity() {
             R.string.dock_energy to prefs::energyLayout, R.string.dock_vehicle to prefs::vehicleLayout).forEach { (name, choice) ->
             dropdown(pages, getString(name), layouts, { choice.get() }) { choice.set(it) }
         }
-        toggle(pages, R.string.sg_show, R.string.sg_show_desc, { prefs.simpleGauge }) { prefs.simpleGauge = it }
 
         // Menu bar: at the bottom, or vertical on the driver's side (read from the car), left or right (#75)
         val barP = panel(tab.right, getString(R.string.st_bar_section))
@@ -425,6 +425,11 @@ class SettingsActivity : AppCompatActivity() {
         }) { WheelWindow(this).show(closed) }
         switchDoor(comfort, R.drawable.ic_radar, getString(R.string.du_radars), { getString(R.string.sm_radar, onOff(prefs.radarWifiOnly)) },
             { prefs.radarOn }, { app.mg4dash.radar.RadarWarner.set(this, it) }) { app.mg4dash.radar.RadarPage.show(this, closed) }
+        // The Vehicle page's gauges and the 7" cluster's, together
+        door(comfort, R.drawable.ic_cluster_gauge, getString(R.string.sg_gauges), {
+            app.mg4dash.ui.SimpleGaugeOptions.where(this) + " · " + getString(R.string.sg_on_cluster) + ": " +
+                if (prefs.clusterNavTakeover) ClusterWindow.gaugeLabel(this, app.mg4dash.cluster.ClusterGaugeKind.fromId(prefs.clusterNavGauge)) else onOff(false)
+        }) { app.mg4dash.ui.SimpleGaugeOptions.show(this, closed) }
 
         val services = panel(tab.right, getString(R.string.st_energy_services))
         door(services, R.drawable.ic_bolt, getString(R.string.st_energy_charging), { getString(R.string.sm_energy, onOff(prefs.chargeHistory), onOff(prefs.v2lAuto)) }) {
@@ -770,6 +775,7 @@ class SettingsActivity : AppCompatActivity() {
         const val EXTRA_OPEN = "open"
         const val OPEN_DATA = "data"
         const val OPEN_RADAR = "radar"
+        const val OPEN_CLUSTER = "cluster"
 
         private const val TAB_HEIGHT_DP = 64
         /** 24 px in the page's context: a row's summary, the notes, the counter. */

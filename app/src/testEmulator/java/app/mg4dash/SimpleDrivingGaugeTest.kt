@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
-import android.widget.ScrollView
 import android.widget.TextView
 import app.mg4dash.SimpleHomeBench.all
 import app.mg4dash.SimpleHomeBench.home
@@ -14,11 +13,13 @@ import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
 import app.mg4dash.ui.DriftGaugeMath.GaugeConsSource
 import app.mg4dash.ui.DriftGaugeThemes
 import app.mg4dash.ui.DriftGaugeThemes.ModeLayout
+import app.mg4dash.ui.GaugeKind
+import app.mg4dash.ui.GaugeLook
+import app.mg4dash.ui.GaugePart
 import app.mg4dash.ui.SimpleDrivingPage
 import app.mg4dash.ui.SimplePages.Page
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -67,7 +68,8 @@ class SimpleDrivingGaugeTest {
         val a = c.get()
         bench.idle(1)
         repeat(2) { ClimatePageBench.layout(a.window.decorView) }
-        val page = all(a.window.decorView).filterIsInstance<SimpleDrivingPage>().single()
+        val page = PowerGaugeTextTest.openTabs(a.window.decorView).first()
+        bench.idle(1)
         return a to page
     }
 
@@ -104,10 +106,7 @@ class SimpleDrivingGaugeTest {
                 restVolts = 358f,
             )
             for (layout in ModeLayout.entries) {
-                val resolved = DriftGaugeThemes.resolve(
-                    driveMode = DriftGaugeThemes.MODE_CUSTOM,
-                    customLayout = layout.id + 1,
-                )
+                val resolved = DriftGaugeThemes.resolve(DriftGaugeThemes.MODE_CUSTOM, GaugeLook(mapOf(GaugePart.LAYOUT to layout.id)))
                 for (hv in listOf(false, true)) {
                     page.gauge.setThemeForTest(resolved, fxTimeMs = 1_650L)
                     page.gauge.showHvGauge = hv
@@ -123,122 +122,131 @@ class SimpleDrivingGaugeTest {
         page.gauge.setSnapshotForTest(
             DriftGaugeTelemetry(kw = 42f, volts = 392f, amps = 107f, consPer100 = 16.4f, consSource = GaugeConsSource.INSTANT),
         )
-        // DriveSettings.DRIVE_MODES = [6 Snow, 2 Eco, 3 Normal, 4 Sport, 7 Custom]
-        val expected = listOf(
-            0 to ModeLayout.SNOW_DIAL,
-            1 to ModeLayout.ECO_BALANCE,
-            2 to ModeLayout.NORMAL_ARC,
-            3 to ModeLayout.SPORT_IMPACT,
-            4 to ModeLayout.CUSTOM_DRIFT,
-        )
-        for ((chipIdx, expectedLayout) in expected) {
-            page.modeChips[chipIdx].performClick()
+        val expected = listOf(6 to ModeLayout.SNOW_DIAL, 2 to ModeLayout.ECO_BALANCE, 3 to ModeLayout.NORMAL_ARC, 4 to ModeLayout.SPORT_IMPACT, 7 to ModeLayout.CUSTOM_DRIFT)
+        for ((mode, expectedLayout) in expected) {
+            bench.car.value = bench.car.value.copy(driveMode = mode)
             bench.idle()
             assertEquals(expectedLayout, page.activeTheme().layout)
             layoutActivity(a)
             draw(page.gauge)
         }
 
-        val cr = page.gauge.hitConsRect
-        assertFalse("consumption hit target populated", cr.isEmpty)
-        tapAt(page.gauge, cr.centerX(), cr.centerY())
-        assertEquals(GaugeConsSource.TRIP.id, prefs.simpleGaugeCons)
+        // Looked at only: a touch changes nothing and opens nothing
+        for (v in listOf(page.gauge, page.simple)) {
+            assertFalse(v.isClickable || v.isLongClickable)
+            for (x in listOf(0.1f, 0.5f, 0.95f)) for (y in listOf(0.05f, 0.5f, 0.8f)) tapAt(v, v.width * x, v.height * y)
+        }
+        assertEquals(GaugeConsSource.INSTANT.id, prefs.simpleGaugeCons)
+        assertTrue("no window", ShadowDialog.getLatestDialog() == null)
     }
 
-    @Test fun optionsPopupIsCleanInLockedModesAndUnlocksCustomizerInCustomMode() {
-        // 1. Non-Custom (Normal): clean single-column popup with NO customizer clutter
-        val (a, page) = openDriving()
-        bench.car.value = bench.car.value.copy(driveMode = DriftGaugeThemes.MODE_NORMAL)
-        bench.idle()
-        layoutActivity(a)
-        draw(page.gauge)
+    private fun row(root: View, label: String): View {
+        var v: View? = all(root).first { it is TextView && it.text.toString() == label }
+        while (v != null && !v.hasOnClickListeners()) v = v.parent as? View
+        return v!!
+    }
 
-        val gr = page.gauge.hitGearRect
-        assertFalse(gr.isEmpty)
-        tapAt(page.gauge, gr.centerX(), gr.centerY())
+    private fun gauges(root: View) = all(root).filterIsInstance<SimpleDrivingPage>()
 
-        val dNormal = ShadowDialog.getLatestDialog()
-        assertNotNull("options dialog shown in Normal mode", dNormal)
-        assertTrue(dNormal.isShowing)
-        val dvNormal = dNormal.window!!.decorView
-        val labelsNormal = all(dvNormal).filterIsInstance<TextView>().map { it.text.toString() }.toSet()
-        assertTrue("core HV option present", a.getString(R.string.sg_hv) in labelsNormal)
-        assertFalse("sg_layout hidden in Normal", a.getString(R.string.sg_layout) in labelsNormal)
-        assertFalse("sg_accent hidden in Normal", a.getString(R.string.sg_accent) in labelsNormal)
-        assertFalse("sg_regen_color hidden in Normal", a.getString(R.string.sg_regen_color) in labelsNormal)
-        assertFalse("sg_needle hidden in Normal", a.getString(R.string.sg_needle) in labelsNormal)
-        assertFalse("sg_finish hidden in Normal", a.getString(R.string.sg_finish) in labelsNormal)
+    /** Everything is set in Settings › Car › Gauges, then seen on the Vehicle page. */
+    @Test fun allTheOptionsAreInTheSettings() {
+        prefs.raw.edit().clear().putInt("home_style", 1).putInt("bar_side", 1).putBoolean("tutorial_shortcuts_seen", true).commit()
+        val sc = Robolectric.buildActivity(app.mg4dash.settings.SettingsActivity::class.java,
+            android.content.Intent().putExtra(app.mg4dash.settings.SettingsActivity.EXTRA_TAB, app.mg4dash.settings.SettingsActivity.TAB_CAR)).setup().visible()
+        try {
+            val a = sc.get(); bench.idle()
+            row(a.window.decorView, a.getString(R.string.sg_gauges)).performClick(); bench.idle()
+            val d = ShadowDialog.getLatestDialog(); val dv = d.window!!.decorView
+            val labels = all(dv).filterIsInstance<TextView>().map { it.text.toString() }
+            for (res in listOf(R.string.sg_where, R.string.sg_on_left, R.string.sg_on_right, R.string.sg_cluster_project, R.string.sg_look, R.string.sg_hv, R.string.sg_unit, R.string.sg_cons, R.string.sg_shift, R.string.sg_sweep, R.string.sg_reset_peaks))
+                assertTrue(a.getString(res), a.getString(res) in labels)
+            dv.measure(View.MeasureSpec.makeMeasureSpec(if (d.window!!.attributes.width > 0) d.window!!.attributes.width else 1920, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.AT_MOST))
+            assertTrue("fits the screen: ${dv.measuredHeight}", dv.measuredHeight <= 720)
+            row(dv, a.getString(R.string.sg_hv)).performClick(); bench.idle()
+            assertTrue(prefs.simpleGaugeHv)
+            val reset = app.mg4dash.ui.DriftPowerGaugeView.peaksReset
+            all(dv).first { it is TextView && it.text.toString() == a.getString(R.string.sg_reset_peaks_btn) }.performClick()
+            assertEquals(reset + 1, app.mg4dash.ui.DriftPowerGaugeView.peaksReset)
+            d.dismiss()
+        } finally { sc.pause().stop().destroy() }
+    }
 
-        // Toggle Live HV voltage gauge row
-        var row: View? = all(dvNormal).first { it is TextView && it.text.toString() == a.getString(R.string.sg_hv) }
-        while (row != null && !row.hasOnClickListeners()) row = row.parent as? View
-        assertNotNull(row)
-        row!!.performClick()
-        bench.idle()
-        assertTrue(prefs.simpleGaugeHv)
-        dNormal.dismiss()
-        bench.idle()
-        assertTrue(page.gauge.showHvGauge)
-
-        // 2. Custom mode (7): unlocks all 5 visual customizer rows inside popup
-        ShadowDialog.reset()
-        bench.car.value = bench.car.value.copy(driveMode = DriftGaugeThemes.MODE_CUSTOM)
-        bench.idle()
-        layoutActivity(a)
-        draw(page.gauge)
-        tapAt(page.gauge, page.gauge.hitGearRect.centerX(), page.gauge.hitGearRect.centerY())
-
-        val dCustom = ShadowDialog.getLatestDialog()
-        assertNotNull("options dialog shown in Custom mode", dCustom)
-        assertTrue(dCustom.isShowing)
-        val dvCustom = dCustom.window!!.decorView
-        val labelsCustom = all(dvCustom).filterIsInstance<TextView>().map { it.text.toString() }.toSet()
-        for (res in listOf(
-            R.string.sg_layout,
-            R.string.sg_accent,
-            R.string.sg_regen_color,
-            R.string.sg_needle,
-            R.string.sg_finish,
-        )) {
-            assertTrue("Custom popup must show ${a.getString(res)}", a.getString(res) in labelsCustom)
+    @Test fun leftRightOrBothAsChosen() {
+        val sides = app.mg4dash.ui.GaugeSides.values()
+        for (bar in listOf(1, 2)) for (side in sides) {
+            prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("tutorial_shortcuts_seen", true).commit()
+            prefs.barSide = bar
+            side.save(prefs)
+            assertEquals(side, app.mg4dash.ui.GaugeSides.of(prefs))
+            val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
+            try {
+                val a = c.get(); bench.idle(1); layoutActivity(a)
+                val root = a.window.decorView
+                val lefts = SimpleHomeBench.shown(root).filter { it.isClickable && it.contentDescription == a.getString(R.string.sg_tab) }.map { SimpleHomeBench.at(it).left < 960 }.toSet()
+                val said = app.mg4dash.ui.SimpleGaugeOptions.where(a)
+                val expected = when (said) {
+                    a.getString(R.string.sg_left) -> setOf(true); a.getString(R.string.sg_right) -> setOf(false)
+                    a.getString(R.string.sg_both) -> setOf(true, false); else -> emptySet()
+                }
+                assertEquals("bar $bar $side: $said", expected, lefts)
+                assertEquals(expected.size, gauges(root).size)
+            } finally { c.pause().stop().destroy() }
         }
+    }
 
-        dvCustom.measure(
-            View.MeasureSpec.makeMeasureSpec(if (dCustom.window!!.attributes.width > 0) dCustom.window!!.attributes.width else 1920, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.AT_MOST),
-        )
-        dvCustom.layout(0, 0, dvCustom.measuredWidth, dvCustom.measuredHeight)
-        assertTrue("dialog fits 720 px height (got ${dvCustom.measuredHeight})", dvCustom.measuredHeight <= 720)
-
-        for (s in all(dvCustom).filterIsInstance<ScrollView>()) {
-            val child = s.getChildAt(0) ?: continue
-            if (child.height > s.height) {
-                s.scrollTo(0, child.height)
-                assertTrue(s.scrollY + s.height >= child.height - 2)
+    /** No frame: along its four sides the gauge is the page itself. */
+    @Test fun theEdgesAreThePage() {
+        for (light in listOf(false, true)) {
+            val (_, page) = openDriving(light = light)
+            val back = app.mg4dash.ui.Themes.color(page.context, R.color.bg_bottom) or (0xFF shl 24)
+            for (v in listOf<View>(page.gauge, PowerGaugeTextTest.openTabs(page.rootView).last().simple)) {
+                val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); bmp.eraseColor(back); v.draw(Canvas(bmp))
+                fun near(c: Int) = listOf(16, 8, 0).all { kotlin.math.abs((c shr it and 255) - (back shr it and 255)) <= 6 }
+                for (i in 0..20) {
+                    val x = (v.width - 1) * i / 20; val y = (v.height - 1) * i / 20
+                    for ((px, py) in listOf(x to 0, x to v.height - 1, 0 to y, v.width - 1 to y)) assertTrue("light $light ${v.javaClass.simpleName} $px,$py ${Integer.toHexString(bmp.getPixel(px, py))}", near(bmp.getPixel(px, py)))
+                }
+                bmp.recycle()
             }
         }
-        dCustom.dismiss()
     }
 
-    @Test fun driveModeAndRegenChipsWorkAndPollingStopsOnHide() {
+    /** The gauge and nothing else on its tab: the drive mode and the regeneration are on the Driving tab. */
+    @Test fun theGaugeFillsItsPaneAndPollingStopsOnHide() {
         val (a, page) = openDriving()
         assertTrue("polling running while visible", page.pollingActive)
-        assertEquals(5, page.modeChips.size)
-        assertTrue(page.regenChips.size >= 4)
-
-        page.modeChips[3].performClick()
-        bench.idle()
-        assertEquals(4, bench.car.value.driveMode)
-
-        page.regenChips[2].performClick()
-        bench.idle()
-        assertEquals(2, bench.car.value.regenLevel)
+        assertTrue("nothing but the gauges", all(page).none { it is TextView })
+        assertEquals("the whole pane", listOf(page.width, page.height), listOf(page.gauge.width, page.gauge.height))
+        val pane = page.parent as View
+        assertEquals("no margin around", listOf(pane.width, pane.height), listOf(page.width, page.height))
+        assertTrue("${page.width} x ${page.height}", page.height > 560 && page.width > 560)
+        assertTrue(a.window.decorView.isShown)
 
         page.shown(false)
         assertFalse("polling cancelled when hidden", page.pollingActive)
     }
 
-    @Test fun simpleVehicleDrivingTabMirrorsDriftGauge() {
+    @Test fun aGaugeTabOnEachSideAndTheUsualPanesStay() {
+        prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("simple_gauge", true).putBoolean("tutorial_shortcuts_seen", true).commit()
+        val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
+        controllers += c
+        val a = c.get(); val root = a.window.decorView
+        bench.idle(1); layoutActivity(a)
+        val pages = all(root).filterIsInstance<SimpleDrivingPage>()
+        assertEquals("one gauge on each side", 2, pages.size)
+        assertTrue("closed until asked for", pages.none { it.isShown || it.pollingActive })
+        assertTrue("Driving is still the first tab", SimpleHomeBench.texts(root).contains(a.getString(R.string.vh_drive_mode)))
+        assertEquals("the big dial for the driver, a simple gauge on the other side", listOf(GaugeKind.DIAL, GaugeKind.CONSUMPTION), pages.map { it.kind })
+        val tabs = SimpleHomeBench.shown(root).filter { it.isClickable && it.contentDescription == a.getString(R.string.sg_tab) }.sortedBy { SimpleHomeBench.at(it).left }
+        assertEquals(2, tabs.size)
+        assertTrue("one on each side of the middle", SimpleHomeBench.at(tabs[0]).right < 960 && SimpleHomeBench.at(tabs[1]).left > 960)
+        tabs[1].performClick(); bench.idle(1)
+        assertEquals("only the side opened reads the car", 1, pages.count { it.pollingActive })
+        tabs[0].performClick(); bench.idle(1)
+        assertEquals(2, pages.count { it.pollingActive })
+    }
+
+    @Test fun pollingStopsOnAnotherTab() {
         prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("simple_gauge", true).putBoolean("simple_gauge_sweep", false).putBoolean("tutorial_shortcuts_seen", true).commit()
         val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
         try {
@@ -246,29 +254,10 @@ class SimpleDrivingGaugeTest {
             bench.idle(1)
             repeat(2) { ClimatePageBench.layout(a.window.decorView) }
 
-            val page = all(a.window.decorView).filterIsInstance<SimpleDrivingPage>().single()
-            assertTrue("polling running while on Vehicle Driving tab", page.pollingActive)
+            val page = PowerGaugeTextTest.openTabs(a.window.decorView).first()
+            bench.idle(1)
+            assertTrue("polling running while on the Gauge tab", page.pollingActive)
             draw(page.gauge)
-
-            val gr = page.gauge.hitGearRect
-            assertFalse("gear hit target populated", gr.isEmpty)
-            ShadowDialog.reset()
-            tapAt(page.gauge, gr.centerX(), gr.centerY())
-
-            val d = ShadowDialog.getLatestDialog()
-            assertNotNull("opens SimpleGaugeOptions popup", d)
-            assertTrue(d.isShowing)
-
-            val dv = d.window!!.decorView
-            var row: View? = all(dv).first { it is TextView && it.text.toString() == a.getString(R.string.sg_hv) }
-            while (row != null && !row.hasOnClickListeners()) row = row.parent as? View
-            assertNotNull(row)
-            row!!.performClick()
-            bench.idle()
-            assertTrue(prefs.simpleGaugeHv)
-            d.dismiss()
-            bench.idle()
-            assertTrue("HV option synced to mirrored Vehicle gauge", page.gauge.showHvGauge)
 
             val aidsTab = SimpleHomeBench.shown(a.window.decorView).first {
                 it.isClickable && SimpleHomeBench.at(it).top >= 600 && it.contentDescription == a.getString(R.string.simple_aids)
@@ -284,8 +273,8 @@ class SimpleDrivingGaugeTest {
     @Test fun usualPaneUnlessChosenAndNothingMovesByDefault() {
         assertFalse("off by default", prefs.simpleGauge)
         val (a, page) = openDriving()
-        for (chip in page.modeChips) {
-            chip.performClick(); bench.idle()
+        for (mode in listOf(6, 2, 3, 4, 7)) {
+            bench.car.value = bench.car.value.copy(driveMode = mode); bench.idle()
             assertEquals(app.mg4dash.ui.DriftGaugeThemes.FxLevel.OFF, page.activeTheme().fxLevel)
         }
         prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("tutorial_shortcuts_seen", true).commit()
@@ -294,6 +283,7 @@ class SimpleDrivingGaugeTest {
         bench.idle(1)
         val views = all(c.get().window.decorView)
         assertTrue("no gauge", views.none { it is SimpleDrivingPage })
+        assertTrue("no tab", views.none { it.contentDescription == a.getString(R.string.sg_tab) })
         assertTrue("usual pane", views.any { it is TextView && it.text.toString() == a.getString(R.string.vh_drive_mode) })
     }
 }

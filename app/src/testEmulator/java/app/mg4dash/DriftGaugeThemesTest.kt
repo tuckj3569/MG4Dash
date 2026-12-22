@@ -12,7 +12,6 @@ import app.mg4dash.ui.DriftGaugeThemes.FxKind
 import app.mg4dash.ui.DriftGaugeThemes.FxLevel
 import app.mg4dash.ui.DriftGaugeThemes.ModeLayout
 import app.mg4dash.ui.DriftGaugeThemes.NeedleStyle
-import app.mg4dash.ui.DriftGaugeThemes.OverrideColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -58,124 +57,6 @@ class DriftGaugeThemesTest {
         assertEquals(ModeLayout.NORMAL_ARC, DriftGaugeThemes.resolve(null).layout)
         assertEquals(ModeLayout.NORMAL_ARC, DriftGaugeThemes.resolve(99).layout)
         assertTrue(DriftGaugeThemes.sameVisuals(normal, DriftGaugeThemes.resolve(null)))
-    }
-
-    @Test fun lockedModesIgnoreAllCustomOverridesIncludingFxLevel() {
-        val lockedModes = listOf(
-            DriftGaugeThemes.MODE_SNOW to ModeLayout.SNOW_DIAL,
-            DriftGaugeThemes.MODE_ECO to ModeLayout.ECO_BALANCE,
-            DriftGaugeThemes.MODE_NORMAL to ModeLayout.NORMAL_ARC,
-            DriftGaugeThemes.MODE_SPORT to ModeLayout.SPORT_IMPACT,
-        )
-
-        for ((mode, expectedLayout) in lockedModes) {
-            val base = DriftGaugeThemes.modeFor(mode).toResolved()
-            assertEquals(expectedLayout, base.layout)
-            assertFalse(base.hasOverrides)
-
-            for (fx in FxLevel.entries) {
-                val resolved = DriftGaugeThemes.resolve(
-                    driveMode = mode,
-                    customLayout = ModeLayout.CUSTOM_DRIFT.id + 1,
-                    accentOverride = OverrideColor.MAGENTA.id,
-                    regenOverride = OverrideColor.YELLOW.id,
-                    needleOverride = NeedleStyle.TWIN_ARROW.id + 1,
-                    finishOverride = FaceFinish.CRT_GRID.id + 1,
-                    fxLevelId = fx.id,
-                )
-                assertFalse("locked mode $mode must not flag overrides", resolved.hasOverrides)
-                assertEquals("locked mode $mode preserves layout", expectedLayout, resolved.layout)
-                assertEquals("locked mode $mode preserves built-in fxLevel", base.fxLevel, resolved.fxLevel)
-                assertTrue(
-                    "locked mode $mode must match default visuals exactly",
-                    DriftGaugeThemes.sameVisuals(base, resolved),
-                )
-            }
-        }
-    }
-
-    @Test fun customModeUnlocksAndAppliesAllSixOverrides() {
-        val base = DriftGaugeThemes.modeFor(DriftGaugeThemes.MODE_CUSTOM).toResolved()
-        assertEquals(ModeLayout.CUSTOM_DRIFT, base.layout)
-        assertFalse(base.hasOverrides)
-
-        for (layout in ModeLayout.entries) {
-            val r = DriftGaugeThemes.resolve(
-                driveMode = DriftGaugeThemes.MODE_CUSTOM,
-                customLayout = layout.id + 1,
-            )
-            assertEquals(layout, r.layout)
-            if (layout != ModeLayout.CUSTOM_DRIFT) assertTrue(r.hasOverrides)
-        }
-
-        for (accent in OverrideColor.entries) {
-            val r = DriftGaugeThemes.resolve(
-                driveMode = DriftGaugeThemes.MODE_CUSTOM,
-                accentOverride = accent.id,
-            )
-            if (accent == OverrideColor.PRESET) {
-                assertEquals(base.accent, r.accent)
-            } else {
-                assertTrue(r.hasOverrides)
-                assertEquals(accent.argb, r.accent)
-                assertEquals(accent.argb, r.cruise)
-                assertEquals(accent.argb, r.needleGlow)
-            }
-        }
-
-        for (regen in OverrideColor.entries) {
-            val r = DriftGaugeThemes.resolve(
-                driveMode = DriftGaugeThemes.MODE_CUSTOM,
-                regenOverride = regen.id,
-            )
-            if (regen == OverrideColor.PRESET) {
-                assertEquals(base.regen, r.regen)
-            } else {
-                assertTrue(r.hasOverrides)
-                assertEquals(regen.argb, r.regen)
-            }
-        }
-
-        for (needle in NeedleStyle.entries) {
-            val r = DriftGaugeThemes.resolve(
-                driveMode = DriftGaugeThemes.MODE_CUSTOM,
-                needleOverride = needle.id + 1,
-            )
-            assertEquals(needle, r.needleStyle)
-        }
-
-        for (finish in FaceFinish.entries) {
-            val r = DriftGaugeThemes.resolve(
-                driveMode = DriftGaugeThemes.MODE_CUSTOM,
-                finishOverride = finish.id + 1,
-            )
-            assertEquals(finish, r.faceFinish)
-        }
-
-        for (fx in FxLevel.entries) {
-            val r = DriftGaugeThemes.resolve(
-                driveMode = DriftGaugeThemes.MODE_CUSTOM,
-                fxLevelId = fx.id,
-            )
-            assertEquals(fx, r.fxLevel)
-        }
-
-        val combo = DriftGaugeThemes.resolve(
-            driveMode = DriftGaugeThemes.MODE_CUSTOM,
-            customLayout = ModeLayout.SNOW_DIAL.id + 1,
-            accentOverride = OverrideColor.CYAN.id,
-            regenOverride = OverrideColor.ACID.id,
-            needleOverride = NeedleStyle.KATANA_BLADE.id + 1,
-            finishOverride = FaceFinish.CARBON_WEAVE.id + 1,
-            fxLevelId = FxLevel.SUBTLE.id,
-        )
-        assertTrue(combo.hasOverrides)
-        assertEquals(ModeLayout.SNOW_DIAL, combo.layout)
-        assertEquals(OverrideColor.CYAN.argb, combo.accent)
-        assertEquals(OverrideColor.ACID.argb, combo.regen)
-        assertEquals(NeedleStyle.KATANA_BLADE, combo.needleStyle)
-        assertEquals(FaceFinish.CARBON_WEAVE, combo.faceFinish)
-        assertEquals(FxLevel.SUBTLE, combo.fxLevel)
     }
 
     @Test fun lerpInterpolatesCleanlyAndSnapsDiscreteEnumsAtHalf() {

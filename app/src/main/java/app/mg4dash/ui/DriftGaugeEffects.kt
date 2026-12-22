@@ -596,6 +596,10 @@ object DriftGaugeEffects {
         drawNeedleSpan(canvas, cx, cy, startR = innerR, endR = outerR, angleRad, coreColor, glowColor, style, density, isRim = true)
     }
 
+    /** False on the 7" cluster and on the classic dials: a needle without its halo. */
+    var needleHalo = true
+    private fun halo(color: Int, alpha: Int) = ColorUtils.setAlphaComponent(color, if (needleHalo) alpha else 0)
+
     private fun drawNeedleSpan(
         canvas: Canvas,
         cx: Float,
@@ -623,9 +627,29 @@ object DriftGaugeEffects {
             NeedleStyle.LASER_HALO -> drawLaserHalo(canvas, startR, endR, len, d, coreColor, glowColor, hotCore)
             NeedleStyle.SPLIT_HOLLOW -> drawSplitHollow(canvas, startR, endR, len, d, coreColor, glowColor, hotCore, isRim)
             NeedleStyle.TWIN_ARROW -> drawTwinArrow(canvas, startR, endR, len, d, coreColor, glowColor, hotCore, isRim)
+            NeedleStyle.LONG_HAND -> drawHand(canvas, startR, endR, len, d, coreColor, ring = false)
+            NeedleStyle.RING_HAND -> drawHand(canvas, startR, endR, len, d, coreColor, ring = true)
         }
 
         canvas.restoreToCount(save)
+    }
+
+    /** A hand of a watch or of an old car: plain, thin, its tail wider; [ring] near its tip. */
+    private fun drawHand(c: Canvas, startR: Float, endR: Float, len: Float, d: Float, color: Int, ring: Boolean) {
+        val base = 3.0f * d; val tip = 0.9f * d
+        fillP.shader = null; fillP.color = color
+        val hole = (len * 0.055f).coerceAtLeast(3.4f * d)
+        val at = endR - len * 0.24f
+        path.reset()
+        path.moveTo(startR, -base); path.lineTo(if (ring) at - hole else endR, -tip); path.lineTo(if (ring) at - hole else endR, tip); path.lineTo(startR, base); path.close()
+        c.drawPath(path, fillP)
+        if (startR < 0f) c.drawRect(startR, -base * 1.7f, startR * 0.45f, base * 1.7f, fillP)
+        if (ring) {
+            strokeP.strokeWidth = 2.2f * d; strokeP.color = color
+            c.drawCircle(at, 0f, hole, strokeP)
+            path.reset(); path.moveTo(at + hole, -tip * 1.6f); path.lineTo(endR, -tip * 0.5f); path.lineTo(endR, tip * 0.5f); path.lineTo(at + hole, tip * 1.6f); path.close()
+            c.drawPath(path, fillP)
+        }
     }
 
     private fun drawClassicTaper(
@@ -647,10 +671,10 @@ object DriftGaugeEffects {
         strokeP.strokeJoin = Paint.Join.ROUND
         strokeP.strokeCap = Paint.Cap.ROUND
         strokeP.strokeWidth = 9.5f * d
-        strokeP.color = ColorUtils.setAlphaComponent(glowColor, 46)
+        strokeP.color = halo(glowColor, 46)
         c.drawPath(path, strokeP)
         strokeP.strokeWidth = 4.6f * d
-        strokeP.color = ColorUtils.setAlphaComponent(glowColor, 108)
+        strokeP.color = halo(glowColor, 108)
         c.drawPath(path, strokeP)
 
         // Primary needle body
@@ -699,10 +723,10 @@ object DriftGaugeEffects {
         // Outer neon hamon glow along blade
         strokeP.strokeJoin = Paint.Join.ROUND
         strokeP.strokeWidth = 9.0f * d
-        strokeP.color = ColorUtils.setAlphaComponent(glowColor, 44)
+        strokeP.color = halo(glowColor, 44)
         c.drawPath(path, strokeP)
         strokeP.strokeWidth = 4.2f * d
-        strokeP.color = ColorUtils.setAlphaComponent(glowColor, 102)
+        strokeP.color = halo(glowColor, 102)
         c.drawPath(path, strokeP)
 
         // Dark brushed steel mune/body
@@ -741,11 +765,11 @@ object DriftGaugeEffects {
         strokeP.strokeCap = Paint.Cap.ROUND
         // 4-pass incandescent plasma beam bloom
         strokeP.strokeWidth = 15f * d
-        strokeP.color = ColorUtils.setAlphaComponent(glowColor, 26)
+        strokeP.color = halo(glowColor, 26)
         c.drawLine(startR, 0f, endR, 0f, strokeP)
 
         strokeP.strokeWidth = 9.0f * d
-        strokeP.color = ColorUtils.setAlphaComponent(glowColor, 58)
+        strokeP.color = halo(glowColor, 58)
         c.drawLine(startR, 0f, endR, 0f, strokeP)
 
         strokeP.strokeWidth = 4.6f * d
@@ -763,7 +787,7 @@ object DriftGaugeEffects {
         // Diamond laser focus flare at the tip
         val flare = 5.4f * d
         fillP.shader = null
-        fillP.color = ColorUtils.setAlphaComponent(glowColor, 95)
+        fillP.color = halo(glowColor, 95)
         c.drawCircle(endR, 0f, flare * 1.15f, fillP)
         strokeP.strokeWidth = 1.2f * d
         strokeP.color = Color.WHITE
@@ -784,7 +808,7 @@ object DriftGaugeEffects {
         // Soft glowing core slot aura
         strokeP.strokeCap = Paint.Cap.ROUND
         strokeP.strokeWidth = 7.5f * d
-        strokeP.color = ColorUtils.setAlphaComponent(glowColor, 44)
+        strokeP.color = halo(glowColor, 44)
         c.drawLine(startR, 0f, endR, 0f, strokeP)
 
         // Top rail
@@ -808,7 +832,7 @@ object DriftGaugeEffects {
         // Outer neon stroke around both twin rails
         strokeP.strokeJoin = Paint.Join.ROUND
         strokeP.strokeWidth = 3.2f * d
-        strokeP.color = ColorUtils.setAlphaComponent(glowColor, 92)
+        strokeP.color = halo(glowColor, 92)
         c.drawPath(path, strokeP)
         c.drawPath(path2, strokeP)
 
@@ -851,10 +875,10 @@ object DriftGaugeEffects {
         // Glow halo
         strokeP.strokeJoin = Paint.Join.MITER
         strokeP.strokeWidth = 8.5f * d
-        strokeP.color = ColorUtils.setAlphaComponent(glowColor, 46)
+        strokeP.color = halo(glowColor, 46)
         c.drawPath(path, strokeP)
         strokeP.strokeWidth = 4.0f * d
-        strokeP.color = ColorUtils.setAlphaComponent(glowColor, 112)
+        strokeP.color = halo(glowColor, 112)
         c.drawPath(path, strokeP)
 
         fillP.shader = null

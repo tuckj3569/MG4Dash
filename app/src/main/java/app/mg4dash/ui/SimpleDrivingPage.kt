@@ -1,26 +1,15 @@
 package app.mg4dash.ui
 
 import android.app.Activity
-import android.content.res.ColorStateList
-import android.graphics.Typeface
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
-import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.core.graphics.ColorUtils
+import android.widget.FrameLayout
 import app.mg4dash.BuildConfig
-import app.mg4dash.R
 import app.mg4dash.car.CarBridge
 import app.mg4dash.car.CarProps
-import app.mg4dash.car.DriveSettings
-import app.mg4dash.car.OnePedalConfig
 import app.mg4dash.car.VehicleState
+import app.mg4dash.cluster.ClusterHardware
 import app.mg4dash.energy.EnergyMonitor
 import app.mg4dash.energy.InstantCons
 import app.mg4dash.system.Prefs
@@ -40,367 +29,53 @@ import kotlinx.coroutines.withContext
 import kotlin.math.sin
 
 /**
- * The Vehicle page's Driving pane when the driver chose the power gauge ([Prefs.simpleGauge], off by default): live motorsport-EV [DriftPowerGaugeView] (with optional
- * live HV pack voltage gauge) occupying the upper ~74%, paired with full Drive Mode and Regen
- * (KERS) chip rows pinned underneath.
+ * The Gauge tab, one on each side of the Vehicle page, when the driver chose it ([Prefs.simpleGauge], off by default): a gauge
+ * filling the whole pane. [chosen] reads what this side shows: the big dial ([DriftPowerGaugeView]), or a [SimpleGaugeView] in
+ * its place. It is only looked at: which sides have one, what it shows and its look are in Settings › Car › Gauges ([SimpleGaugeOptions]).
  */
-class SimpleDrivingPage(private val a: Activity) : LinearLayout(a) {
+class SimpleDrivingPage(private val a: Activity, private val chosen: (Prefs) -> Int = { GaugeKind.DIAL.id }) : FrameLayout(a) {
     private val prefs = Prefs(a)
-    private val d = resources.displayMetrics.density
-    private fun dp(v: Int) = (v * d).toInt()
-    private fun color(res: Int) = Themes.color(a, res)
+    private val looks = GaugeLooks(prefs)
 
     internal val gauge = DriftPowerGaugeView(a)
-    var onCustomAdjust: (() -> Unit)? = null
-    /** The option switched off from the gauge itself: the page puts its usual pane back. */
-    var onTurnedOff: (() -> Unit)? = null
+    internal val simple = SimpleGaugeView(a)
+    internal var kind = GaugeKind.DIAL; private set
     private val instantCons = InstantCons()
     private var scope: CoroutineScope? = null
     private var xpowerHits = 0
     private var lastTripSeq = -1
     private var demoTick = 0
     private var lastRenderedDriveMode: Int? = null
-    private var lastModeChipKey: Long = Long.MIN_VALUE
-    private var lastRegenChipKey: Long = Long.MIN_VALUE
-    private val medTypeface: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    private val regTypeface: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-
-    internal val modeChips = mutableListOf<TextView>()
-    internal val regenChips = mutableListOf<TextView>()
-    private val modeRow = LinearLayout(a).apply { orientation = HORIZONTAL; isBaselineAligned = false }
-    private val regenRow = LinearLayout(a).apply { orientation = HORIZONTAL; isBaselineAligned = false }
-    private var onePedalShown: Boolean? = null
 
     init {
-        orientation = VERTICAL
-        // Let parent SwipeBox detect horizontal swipes starting anywhere between chips.
-        isClickable = true
-
-        gauge.onCycleCons = {
-            val next = GaugeConsSource.next(GaugeConsSource.of(prefs.simpleGaugeCons))
-            prefs.simpleGaugeCons = next.id
-            pushCurrentTelemetry()
-        }
-        gauge.onOpenOptions = {
-            SimpleGaugeOptions.show(
-                a,
-                customMode = CarBridge.state.value.driveMode == DriftGaugeThemes.MODE_CUSTOM,
-                onResetPeaks = { gauge.resetSessionPeaks() },
-            ) {
-                if (!prefs.simpleGauge) onTurnedOff?.invoke() else refreshOptions()
-            }
-        }
-
-        addView(gauge, LayoutParams(-1, 0, 1f))
-        buildModeRow()
-        buildRegenRow()
-        addView(modeRow, LayoutParams(-1, dp(MODE_CHIP_H_DP)).apply { topMargin = dp(10) })
-        addView(regenRow, LayoutParams(-1, dp(REGEN_CHIP_H_DP)).apply { topMargin = dp(8) })
-
+        addView(gauge, LayoutParams(-1, -1))
+        addView(simple, LayoutParams(-1, -1))
         refreshOptions()
-    }
-
-    private fun buildModeRow() {
-        modeRow.removeAllViews()
-        modeChips.clear()
-        val labels = listOf(
-            a.getString(R.string.dm_snow),
-            a.getString(R.string.dm_eco),
-            a.getString(R.string.simple_mode_normal),
-            a.getString(R.string.dm_sport),
-            a.getString(R.string.simple_mode_custom),
-        )
-        labels.forEachIndexed { i, label ->
-            val chip = makeChip(label, MODE_CHIP_MAX_SP, MODE_CHIP_MIN_SP, MODE_CHIP_WRAP_SP, padHDp = MODE_CHIP_PAD_H_DP) {
-                val target = DriveSettings.DRIVE_MODES[i]
-                if (target == 7 && CarBridge.state.value.driveMode == 7 && onCustomAdjust != null) {
-                    onCustomAdjust?.invoke()
-                } else {
-                    CarBridge.setDriveMode(target)
-                    render(CarBridge.state.value)
-                }
-            }
-            modeChips += chip
-            modeRow.addView(chip, LayoutParams(0, -1, 1f).apply { if (i > 0) leftMargin = dp(CHIP_GAP_DP) })
-        }
-        FitText.together(modeChips)
-    }
-
-    private fun buildRegenRow() {
-        regenRow.removeAllViews()
-        regenChips.clear()
-        onePedalShown = OnePedalConfig.offered()
-        val labels = buildList {
-            add(a.getString(R.string.rg_low))
-            add(a.getString(R.string.rg_medium))
-            add(a.getString(R.string.rg_high))
-            add(a.getString(R.string.rg_adaptive))
-            if (onePedalShown == true) add(a.getString(R.string.rg_one_pedal))
-        }
-        labels.forEachIndexed { i, label ->
-            val chip = makeChip(label, REGEN_CHIP_MAX_SP, REGEN_CHIP_MIN_SP, REGEN_CHIP_WRAP_SP, padHDp = REGEN_CHIP_PAD_H_DP) {
-                if (i == 4) CarBridge.setOnePedal() else CarBridge.setRegenLevel(i)
-                render(CarBridge.state.value)
-            }
-            regenChips += chip
-            regenRow.addView(chip, LayoutParams(0, -1, 1f).apply { if (i > 0) leftMargin = dp(CHIP_GAP_DP) })
-        }
-        FitText.together(regenChips)
-    }
-
-    private fun makeChip(
-        label: String,
-        maxSp: Float,
-        minSp: Float,
-        wrapBelowSp: Float,
-        padHDp: Int,
-        onClick: () -> Unit,
-    ): TextView = TextView(a).apply {
-        text = label
-        gravity = Gravity.CENTER
-        isClickable = true
-        isFocusable = true
-        includeFontPadding = false
-        setPadding(dp(padHDp), dp(2), dp(padHDp), dp(2))
-        foreground = RippleDrawable(
-            ColorStateList.valueOf((color(R.color.text_value) and 0x00FFFFFF) or (0x40 shl 24)),
-            null,
-            GradientDrawable().apply { corners(a, dp(14).toFloat()); setColor(0xFF000000.toInt()) },
-        )
-        setOnClickListener { if (isEnabled) onClick() }
-        FitText.apply(this, maxSp, minSp, lines = 2, wrapBelow = wrapBelowSp)
     }
 
     internal fun activeTheme(): DriftGaugeThemes.ResolvedTheme = resolveTheme(CarBridge.state.value.driveMode)
 
-    private fun resolveTheme(driveMode: Int?): DriftGaugeThemes.ResolvedTheme = DriftGaugeThemes.resolve(
-        driveMode = driveMode,
-        customLayout = prefs.simpleGaugeLayout,
-        accentOverride = prefs.simpleGaugeAccent,
-        regenOverride = prefs.simpleGaugeRegenColor,
-        needleOverride = prefs.simpleGaugeNeedle,
-        finishOverride = prefs.simpleGaugeFinish,
-    ).let { t ->
-        // Off unless chosen: nothing moves on the dial but the power. A mode without effects (Normal) never gets any
-        val chosen = DriftGaugeThemes.FxLevel.of(prefs.simpleGaugeFx)
-        if (t.fxLevel == DriftGaugeThemes.FxLevel.OFF) t else t.copy(fxLevel = chosen)
-    }
-
-    private fun withAlpha(color: Int, alpha: Int): Int =
-        (color and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
-
-    /** Ensures bright neon accents stay crisp and high-contrast against light chip frames. */
-    private fun readableLightAccent(accent: Int): Int {
-        val opaque = withAlpha(accent, 0xFF)
-        val lum = ColorUtils.calculateLuminance(opaque)
-        return when {
-            lum > 0.65 -> ColorUtils.blendARGB(opaque, 0xFF0F172A.toInt(), 0.58f)
-            lum > 0.42 -> ColorUtils.blendARGB(opaque, 0xFF0F172A.toInt(), 0.36f)
-            lum > 0.25 -> ColorUtils.blendARGB(opaque, 0xFF0F172A.toInt(), 0.16f)
-            else -> opaque
-        }
-    }
-
-    /** Ensures active dark-mode chip labels hit strong legibility against the tinted active fill. */
-    private fun readableOnDarkFill(accent: Int, bg: Int): Int {
-        val opaque = withAlpha(accent, 0xFF)
-        val bgOpaque = withAlpha(bg, 0xFF)
-        var c = if (ColorUtils.calculateLuminance(opaque) < 0.26) {
-            ColorUtils.blendARGB(opaque, 0xFFFFFFFF.toInt(), 0.45f)
-        } else {
-            opaque
-        }
-        if (ColorUtils.calculateContrast(c, bgOpaque) < 4.5) {
-            c = ColorUtils.blendARGB(c, 0xFFFFFFFF.toInt(), 0.55f)
-        }
-        return c
-    }
-
-    private fun chipBackground(
-        theme: DriftGaugeThemes.ResolvedTheme,
-        on: Boolean,
-        enabled: Boolean,
-        waiting: Boolean,
-        light: Boolean,
-        soft: Boolean,
-    ): Drawable {
-        if (!on) {
-            return GradientDrawable().apply {
-                corners(a, dp(14).toFloat())
-                if (light) {
-                    val lightAccent = readableLightAccent(theme.accent)
-                    setColor(color(R.color.button_idle))
-                    edge(
-                        a,
-                        (1.5f * d).toInt().coerceAtLeast(1),
-                        if (enabled) withAlpha(lightAccent, 0x55) else color(R.color.panel_border),
-                    )
-                } else {
-                    setColor(if (enabled) theme.chipBg else withAlpha(theme.chipBg, 0x99))
-                    edge(
-                        a,
-                        (1.5f * d).toInt().coerceAtLeast(1),
-                        if (enabled) theme.chipStroke else color(R.color.panel_border),
-                    )
-                }
-            }
-        }
-
-        if (light) {
-            val lightAccent = readableLightAccent(theme.accent)
-            return GradientDrawable().apply {
-                corners(a, dp(14).toFloat())
-                if (soft) {
-                    val base = ColorUtils.blendARGB(withAlpha(theme.chipActiveBg, 0xFF), lightAccent, 0.22f)
-                    setColor(if (waiting) withAlpha(base, 0xA6) else base)
-                } else {
-                    val fill = ColorUtils.blendARGB(0xFFFFFFFF.toInt(), lightAccent, if (waiting) 0.10f else 0.18f)
-                    setColor(fill)
-                    if (waiting) {
-                        setStroke(dp(2), lightAccent, dp(6).toFloat(), dp(4).toFloat())
-                    } else {
-                        edge(a, dp(2), lightAccent)
-                    }
-                }
-            }
-        }
-
-        val glowStroke = withAlpha(theme.chipActiveGlow, 0xFF)
-        if (soft) {
-            val top = ColorUtils.blendARGB(withAlpha(theme.chipActiveBg, 0xFF), withAlpha(theme.chipActiveGlow, 0xFF), 0.22f)
-            val bottom = ColorUtils.blendARGB(withAlpha(theme.chipActiveBg, 0xFF), withAlpha(theme.accent, 0xFF), 0.14f)
-            return GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    if (waiting) withAlpha(top, 0x99) else top,
-                    if (waiting) withAlpha(bottom, 0x99) else bottom,
-                ),
-            ).apply {
-                corners(a, dp(14).toFloat())
-            }
-        }
-
-        val innerBg = withAlpha(theme.chipActiveBg, if (waiting) 0x99 else 0xFF)
-        val inner = GradientDrawable().apply {
-            corners(a, dp(12).toFloat())
-            setColor(innerBg)
-            if (waiting) {
-                setStroke(dp(2), glowStroke, dp(6).toFloat(), dp(4).toFloat())
-            } else {
-                edge(a, dp(2), glowStroke)
-            }
-        }
-        val halo = GradientDrawable().apply {
-            corners(a, dp(14).toFloat())
-            setColor(withAlpha(theme.chipActiveGlow, if (waiting) 0x22 else 0x48))
-        }
-        val inset = dp(2)
-        return LayerDrawable(arrayOf(halo, inner)).apply {
-            setLayerInset(1, inset, inset, inset, inset)
-        }
-    }
-
-    private fun paintChipRow(
-        chips: List<TextView>,
-        selected: Int?,
-        enabled: Boolean,
-        pendingFields: List<String>,
-        theme: DriftGaugeThemes.ResolvedTheme,
-    ) {
-        val waiting = pendingFields.any { it in CarBridge.drivePending.value }
-        val light = Themes.isLight(a)
-        val soft = Soft.on(a)
-        val lightAccent = readableLightAccent(theme.accent)
-        val softLightBg = ColorUtils.blendARGB(withAlpha(theme.chipActiveBg, 0xFF), lightAccent, 0.22f)
-        val softDarkBg = ColorUtils.blendARGB(withAlpha(theme.chipActiveBg, 0xFF), withAlpha(theme.chipActiveGlow, 0xFF), 0.20f)
-        chips.forEachIndexed { i, c ->
-            val on = enabled && i == selected
-            c.isEnabled = enabled
-            c.isSelected = on
-            c.setTextColor(
-                when {
-                    !enabled -> color(R.color.text_disabled)
-                    on && light && soft -> Themes.on(softLightBg)
-                    on && light -> ColorUtils.blendARGB(lightAccent, 0xFF0F172A.toInt(), 0.25f)
-                    on && soft -> Themes.on(softDarkBg)
-                    on -> readableOnDarkFill(theme.accent, theme.chipActiveBg)
-                    light -> color(R.color.text_value)
-                    else -> theme.chipText
-                },
-            )
-            c.typeface = if (on) medTypeface else regTypeface
-            c.background = chipBackground(theme, on, enabled, waiting, light, soft)
-            c.tag = if (on && waiting) DrivingCard.PENDING else null
-        }
-    }
+    private fun resolveTheme(driveMode: Int?): DriftGaugeThemes.ResolvedTheme = looks.theme(driveMode)
 
     fun render(s: VehicleState = CarBridge.state.value) {
-        if (onePedalShown != null && onePedalShown != OnePedalConfig.offered()) {
-            buildRegenRow()
-            lastRegenChipKey = Long.MIN_VALUE
-        }
         val prevMode = lastRenderedDriveMode
         if (s.driveMode != null) lastRenderedDriveMode = s.driveMode
         val modeChanged = prevMode != null && s.driveMode != null && prevMode != s.driveMode
 
         val theme = resolveTheme(s.driveMode)
         gauge.setTheme(theme, animate = true)
+        simple.theme = theme
         if (modeChanged) {
             gauge.triggerModeSweepIfEnabled()
         }
-
-        val modeSel = s.driveMode?.let { DriveSettings.DRIVE_MODES.indexOf(it) }?.takeIf { it >= 0 }
-        val modeEnabled = s.driveMode != null
-        val modeWaiting = "driveMode" in CarBridge.drivePending.value
-        val modeKey = chipStateKey(modeSel, modeEnabled, modeWaiting, theme)
-        if (modeKey != lastModeChipKey) {
-            lastModeChipKey = modeKey
-            paintChipRow(
-                chips = modeChips,
-                selected = modeSel,
-                enabled = modeEnabled,
-                pendingFields = listOf("driveMode"),
-                theme = theme,
-            )
-        }
-        val regen = when {
-            s.onePedal == 1 || s.regenLevel == DriveSettings.REGEN_ONE_PEDAL -> 4
-            s.regenLevel in 0..3 -> s.regenLevel
-            else -> null
-        }
-        val regenEnabled = s.regenLevel != null || s.onePedal != null
-        val regenWaiting = CarBridge.drivePending.value.let { "regenLevel" in it || "onePedal" in it }
-        val regenKey = chipStateKey(regen, regenEnabled, regenWaiting, theme)
-        if (regenKey != lastRegenChipKey) {
-            lastRegenChipKey = regenKey
-            paintChipRow(
-                chips = regenChips,
-                selected = regen,
-                enabled = regenEnabled,
-                pendingFields = listOf("regenLevel", "onePedal"),
-                theme = theme,
-            )
-        }
-    }
-
-    private fun chipStateKey(
-        selected: Int?,
-        enabled: Boolean,
-        waiting: Boolean,
-        theme: DriftGaugeThemes.ResolvedTheme,
-    ): Long {
-        var h = (selected ?: -1).toLong() * 31L
-        h = h * 31L + (if (enabled) 1L else 0L)
-        h = h * 31L + (if (waiting) 1L else 0L)
-        h = h * 31L + theme.accent.toLong()
-        h = h * 31L + theme.chipActiveBg.toLong()
-        h = h * 31L + theme.chipText.toLong()
-        h = h * 31L + (if (Themes.isLight(a)) 1L else 0L)
-        h = h * 31L + (if (Soft.on(a)) 1L else 0L)
-        return h
     }
 
     fun refreshOptions() {
+        kind = GaugeKind.of(chosen(prefs))
+        gauge.visibility = if (kind == GaugeKind.DIAL) View.VISIBLE else View.GONE
+        simple.visibility = if (kind == GaugeKind.DIAL) View.GONE else View.VISIBLE
+        if (kind != GaugeKind.DIAL) simple.kind = kind
+        gauge.followPeaksReset()
         gauge.showHvGauge = prefs.simpleGaugeHv
         gauge.powerUnit = PowerUnit.of(prefs.simpleGaugeUnit)
         gauge.shiftLights = prefs.simpleGaugeShift
@@ -408,6 +83,7 @@ class SimpleDrivingPage(private val a: Activity) : LinearLayout(a) {
         val remembered = prefs.raw.getFloat("power_scale_kw", 0f)
         gauge.powerScale = PowerScale.forModel(prefs.batteryModel, prefs.xpower, remembered)
         gauge.voltageRange = VoltageRange.forModel(prefs.batteryModel)
+        simple.maxKw = gauge.powerScale.peakKw
         render(CarBridge.state.value)
         pushCurrentTelemetry()
     }
@@ -431,11 +107,10 @@ class SimpleDrivingPage(private val a: Activity) : LinearLayout(a) {
                     }
                 }
             }
-            s.launch { CarBridge.drivePending.collect { render() } }
             s.launch {
                 while (isActive) {
-                    pollTelemetryOnce()
-                    delay(POLL_MS)
+                    if (kind == GaugeKind.DIAL) pollTelemetryOnce() else pollSimpleOnce()
+                    delay(if (kind == GaugeKind.DIAL) POLL_MS else SIMPLE_POLL_MS)
                 }
             }
         }
@@ -449,6 +124,16 @@ class SimpleDrivingPage(private val a: Activity) : LinearLayout(a) {
     private var lastKw: Float? = null
     private var lastVolts: Float? = null
     private var lastAmps: Float? = null
+
+    /** A simple gauge reads what the 7" cluster's does. */
+    private suspend fun pollSimpleOnce() {
+        if (gauge.staticForTest) return
+        val max = simple.maxKw.toInt()
+        simple.snapshot = if (BuildConfig.MOCK && !isRobolectric) {
+            val (volts, amps) = mockDemoSample(); val kw = volts * amps / 1000f
+            ClusterHardware.demoSnapshot(a, max).copy(powerKw = kw, consPer100 = (kw / 82f * 100f).coerceIn(-14f, 38f))
+        } else withContext(Dispatchers.IO) { ClusterHardware.readTelemetry(a, max) }
+    }
 
     private suspend fun pollTelemetryOnce() {
         if (gauge.staticForTest) return
@@ -553,17 +238,7 @@ class SimpleDrivingPage(private val a: Activity) : LinearLayout(a) {
 
     companion object {
         private const val POLL_MS = 160L
-        private const val MODE_CHIP_H_DP = 62
-        private const val REGEN_CHIP_H_DP = 58
-        private const val CHIP_GAP_DP = 6
-        private const val MODE_CHIP_PAD_H_DP = 4
-        private const val REGEN_CHIP_PAD_H_DP = 4
-        private const val MODE_CHIP_MAX_SP = 26f
-        private const val MODE_CHIP_WRAP_SP = 22f
-        private const val MODE_CHIP_MIN_SP = 20f
-        private const val REGEN_CHIP_MAX_SP = 22f
-        private const val REGEN_CHIP_WRAP_SP = 21f
-        private const val REGEN_CHIP_MIN_SP = 20f
+        private const val SIMPLE_POLL_MS = 500L
         private val isRobolectric: Boolean
             get() = Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
     }

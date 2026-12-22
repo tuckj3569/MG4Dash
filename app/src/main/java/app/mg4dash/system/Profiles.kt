@@ -27,6 +27,7 @@ object Profiles {
         "home_style", "simple_pages", "simple_start", "simple_heating",
         "simple_gauge", "simple_gauge_hv", "simple_gauge_unit", "simple_gauge_cons", "simple_gauge_shift", "simple_gauge_sweep", "simple_gauge_layout",
         "simple_gauge_accent", "simple_gauge_regen_color", "simple_gauge_needle", "simple_gauge_finish", "simple_gauge_fx",
+        "simple_gauge_driver", "simple_gauge_other", "simple_gauge_sides",
         "start_page", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
         "stack_auto", "weather_page", "shortcuts_page", "energy_card_power", "conn_icons_hidden", "conn_icons_hidden_simple", "conn_usb_shown", "fav_phone_count",
         // Look: theme, background, colour, transitions, night at sunset, effects and their volume
@@ -55,7 +56,7 @@ object Profiles {
     )
 
     /** The settings that follow the profile, by family. */
-    val PERSONAL_PREFIXES = listOf("slots_", "slot_now_", "conn_slot_", "wc_", "sc_", "fav_phone_", "radar_snd_", "radar_vol_", "radar_rep_",
+    val PERSONAL_PREFIXES = listOf("gauge_look_", "slots_", "slot_now_", "conn_slot_", "wc_", "sc_", "fav_phone_", "radar_snd_", "radar_vol_", "radar_rep_",
         // The smart brightness's learnt curves (one per light / dark look)
         "bright_curve_",
         // The cards switched off (Settings › Home › Cards offered)
@@ -96,8 +97,8 @@ object Profiles {
         "last_playing", "last_playing_at", "playing_before", "tutorial_pending", "tutorial_shortcuts_seen", app.mg4dash.ui.HomeChooser.PENDING,
     )
 
-    /** Shared, by family: the energy monitor, the consumption curve, the car's windows, the trips list, the tutorial's steps seen. */
-    val SHARED_PREFIXES = listOf("em_", "cc_", "chg_", "win_", "trip_", "trips_", "tutorial_", "profile_",
+    /** Shared, by family: the energy monitor, the consumption curve, the car's windows, the trips list, the tutorial's steps seen, the 7" cluster. */
+    val SHARED_PREFIXES = listOf("em_", "cc_", "chg_", "win_", "trip_", "trips_", "tutorial_", "profile_", "cluster_",
         // Each profile's own drive choice (24/11), kept in the profiles' file with the profile
         "drive_on_", "wheel_shortcut_")
 

@@ -2,6 +2,7 @@ package app.mg4dash.system
 
 import app.mg4dash.car.CarProps
 import app.mg4dash.car.SaicHvacPage
+import app.mg4dash.cluster.ClusterOverlayController
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -79,8 +80,12 @@ object StarKey {
                     if (down) Log.i(TAG, "steering wheel on the driver's display or climate window: button ignored")
                     // On the climate: the centre pressed again in AUTO goes back to manual, held switches it off (30/11)
                     WheelCentre.key(app, function, code, down, long)
+                    // On the driver's display: the right joystick, up and down, goes through MG4Dash's gauges
+                    ClusterOverlayController.onSteeringWheelKey(app, code, down, long, function)
                     return
                 }
+                // SWI133: the wheel's function may only be readable through the old VPM, off this thread and with a gauge shown
+                if ((code == 297 || code == 298) && ClusterOverlayController.isGaugeVisible()) ClusterOverlayController.onSteeringWheelKey(app, code, down, long, null)
                 // Radio Dash on old firmware: right joystick, or media keys depending on wheel versions
                 if (down && !long && code in setOf(JOY_LEFT, JOY_RIGHT, JOY_OK, KEY_MEDIA_PREVIOUS, KEY_MEDIA_NEXT) && MediaHub.radioDashNeedsWheelKeys()) {
                     Log.i(TAG, "steering wheel button $code sent to Radio Dash")

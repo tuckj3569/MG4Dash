@@ -22,6 +22,7 @@ import app.mg4dash.system.AidSwitch
 import app.mg4dash.system.Apps
 import app.mg4dash.system.Prefs
 import app.mg4dash.system.Units
+import app.mg4dash.ui.GaugeSides
 import app.mg4dash.ui.FitText
 import app.mg4dash.ui.Kit
 import app.mg4dash.ui.ProcessDialog
@@ -40,11 +41,11 @@ internal class SimpleVehicle(
     private val b = SimpleBoard(a)
     private var car = VehicleState()
     private var started = false
-    /** The power gauge in the Driving pane, only when the driver chose it: else the usual pane. */
-    private val gauge = if (Prefs(a).simpleGauge) SimpleDrivingPage(a).apply {
-        onCustomAdjust = { customize() }
-        onTurnedOff = { a.recreate() }
-    } else null
+    /** The gauges, a tab of its own on the driver's side, the other one or both, as chosen in the settings. */
+    private val gaugeSides = GaugeSides.of(Prefs(a))
+    private val gauges: List<Pair<SimpleBoard.Pane, SimpleDrivingPage>> = listOfNotNull(
+        if (gaugeSides.driver) b.driver to SimpleDrivingPage(a) { it.simpleGaugeDriver } else null,
+        if (gaugeSides.other) b.other to SimpleDrivingPage(a) { it.simpleGaugeOther } else null)
     private var locked: Boolean? = null
     private val wheels = listOf(R.string.vh_tire_fl, R.string.vh_tire_fr, R.string.vh_tire_rl, R.string.vh_tire_rr)
     private val speed = b.label(0, 31f)
@@ -63,14 +64,15 @@ internal class SimpleVehicle(
     private val state = b.label(0, 29f, R.color.text_sub, 2)
 
     fun mount(body: LinearLayout) {
-        b.driver.add(R.drawable.ic_speed, R.string.wc_driving, gauge?.let { g -> k.panel().apply { addView(g, k.lp(-1, 0, 1f)) } } ?: driving())
+        b.driver.add(R.drawable.ic_speed, R.string.wc_driving, driving())
         b.driver.add(R.drawable.ic_sc_adas, R.string.simple_aids, aids())
         b.driver.add(R.drawable.ic_sc_doors, R.string.simple_access, access())
         b.other.add(R.drawable.ic_car, R.string.flow_opt_tyres, tyres())
         b.other.add(R.drawable.ic_road, R.string.tr_filter_trips, trips())
         b.other.add(R.drawable.ic_settings, R.string.st_tab_system, system())
-        b.other.changed = { showState() }
-        b.driver.changed = { gauge?.shown(started && it == 0) }
+        gauges.forEach { (side, g) -> side.add(R.drawable.ic_cluster_gauge, R.string.sg_tab, g) }
+        b.driver.changed = { showGauges() }
+        b.other.changed = { showState(); showGauges() }
         val head = k.row()
         gear.gravity = Gravity.CENTER
         gear.setBackgroundResource(R.drawable.bg_chip); gear.isSelected = true
@@ -95,11 +97,14 @@ internal class SimpleVehicle(
         b.mount(body)
     }
 
-    /** The gauge reads the car only while it is seen; the option changed in the settings meanwhile: the page built again. */
+    /** A gauge reads the car only while its tab is the one open. */
+    private fun showGauges() = gauges.forEach { (side, g) -> g.shown(started && side.index == GAUGE_TAB) }
+
+    /** The option changed in the settings meanwhile: the page built again. */
     fun shown(on: Boolean) {
         started = on
-        if (on && Prefs(a).simpleGauge != (gauge != null)) { a.recreate(); return }
-        gauge?.shown(on && b.driver.index == 0)
+        if (on && GaugeSides.of(Prefs(a)) != gaugeSides) { a.recreate(); return }
+        showGauges()
     }
 
     private val adjust = b.button(R.string.simple_adjust) { customize() }
@@ -302,7 +307,8 @@ internal class SimpleVehicle(
 
     fun render(s: VehicleState) {
         car = s
-        if (gauge != null) gauge.render(s) else renderDriving(s)
+        renderDriving(s)
+        gauges.forEach { it.second.render(s) }
         cruise.view.visibility = if (s.cruiseMode != null) View.VISIBLE else View.GONE
         cruise.value.text = CruiseMode.label(s.cruiseMode)
         lane.enabled(s.lasMode != null); lane.value.text = VehicleState.lasLabel(s.lasMode)
@@ -315,5 +321,10 @@ internal class SimpleVehicle(
         average.value.text = ConsumptionEstimator.average.value?.let { "${Units.consText(a, it)} ${Units.consUnit(a)}" } ?: "—"
         distance.value.text = s.odometerKm?.let { String.format(Locale.getDefault(), "%,d %s", Math.round(Units.dist(a, it.toFloat())), Units.distUnit(a)) } ?: "—"
         showState()
+    }
+
+    private companion object {
+        /** After the three usual tabs of each side. */
+        const val GAUGE_TAB = 3
     }
 }

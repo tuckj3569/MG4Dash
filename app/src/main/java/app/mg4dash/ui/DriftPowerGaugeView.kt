@@ -14,9 +14,6 @@ import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.AttributeSet
-import android.view.GestureDetector
-import android.view.HapticFeedbackConstants
-import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -58,8 +55,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
 
-    var onCycleCons: (() -> Unit)? = null
-    var onOpenOptions: (() -> Unit)? = null
 
     var showHvGauge: Boolean = false
         set(v) {
@@ -85,6 +80,25 @@ class DriftPowerGaugeView @JvmOverloads constructor(
                 invalidate()
             }
         }
+
+    /**
+     * On the 7" cluster: the gauge alone in a 260 × 260 square, on the instruments' own black. No background, border or
+     * effect, no badge, and nothing to touch.
+     */
+    var clusterMode: Boolean = false
+        set(v) {
+            if (field != v) {
+                field = v
+                if (v) {
+                    isClickable = false
+                    isLongClickable = false
+                }
+                shadersDirty = true
+                invalidate()
+            }
+        }
+
+    var clusterBgColor: Int = Color.rgb(0x0C, 0x0C, 0x0C)
 
     var openingSweep: Boolean = true
 
@@ -112,7 +126,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     private var telemetry = DriftGaugeTelemetry()
     private var lastFrameMs = 0L
     private var hasPlayedSweep = false
-    private var consToastUntilMs = 0L
     private var shadersDirty = true
 
     // Theme & cross-fade state (default locked Normal theme until caller pushes live mode)
@@ -138,7 +151,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     }
 
     // UI style flag (cockpit well stays dark even when app is Light mode)
-    private val soft = Soft.on(context)
 
     // Cached typefaces
     private val d = resources.displayMetrics.density
@@ -164,7 +176,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     private val path = Path()
     private val gradMatrix = Matrix()
     private val tmpPt = FloatArray(2)
-    private val gearIcon = ContextCompat.getDrawable(context, R.drawable.ic_settings)?.mutate()
 
     // Cached cockpit panel background gradient
     private var wellBgShader: LinearGradient? = null
@@ -197,16 +208,10 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     private var cachedDrawMaxLabel = ""
     private val cachedTachLabels = arrayOf("", "0", "", "")
     private val cachedTachVals = FloatArray(4)
-    private var cachedThemeNameRes = 0
-    private var cachedThemeLabel = ""
     private var cachedPeakInt = -1
     private var cachedPeakFull = ""
     private var cachedPeakShort = ""
     private var cachedPeakNum = "0"
-
-    // Hit zones (updated each draw pass)
-    private val gearRect = RectF()
-    private val consHitRect = RectF()
 
     // Cached localized strings
     private val sPeak = context.getString(R.string.sg_peak_short)
@@ -228,45 +233,8 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     private val sRegenCaps = sRegen.uppercase(Locale.getDefault())
     private val sAmpsCaps = context.getString(R.string.sg_amps_short)
 
-    private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-        override fun onDown(e: MotionEvent): Boolean = true
-
-        override fun onSingleTapUp(e: MotionEvent): Boolean {
-            val x = e.x
-            val y = e.y
-            when {
-                gearRect.contains(x, y) -> {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    onOpenOptions?.invoke()
-                    return true
-                }
-                consHitRect.contains(x, y) -> {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    consToastUntilMs = SystemClock.uptimeMillis() + CONS_TOAST_MS
-                    onCycleCons?.invoke()
-                    invalidate()
-                    return true
-                }
-            }
-            return false
-        }
-
-        override fun onLongPress(e: MotionEvent) {
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            onOpenOptions?.invoke()
-        }
-    })
-
     init {
-        isClickable = true
-        isLongClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        refreshCachedThemeLabel(activeTheme.nameRes)
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        // Never disallow parent SwipeBox interception so horizontal page swipes remain smooth.
-        return gestures.onTouchEvent(event) || super.onTouchEvent(event)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -316,6 +284,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
 
     private fun canRunAmbientFx(): Boolean =
         !staticForTest &&
+            !clusterMode &&
             isAttachedToWindow &&
             windowVisibility == VISIBLE &&
             visibility == VISIBLE &&
@@ -340,7 +309,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             activeTheme = theme
             themeAnimating = false
             themeFadeStartMs = 0L
-            refreshCachedThemeLabel(theme.nameRes)
             shadersDirty = true
             if (isAttachedToWindow && visibility == VISIBLE && windowVisibility == VISIBLE) {
                 invalidate()
@@ -352,7 +320,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             targetTheme = theme
             if (!themeAnimating) {
                 activeTheme = theme
-                refreshCachedThemeLabel(theme.nameRes)
                 if (theme.fxLevel == FxLevel.OFF || theme.fxKind == FxKind.NONE) {
                     if (fxFrameScheduled) {
                         removeCallbacks(fxFrameRunnable)
@@ -382,7 +349,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         themeAnimating = false
         themeFadeStartMs = 0L
         testFxTimeMs = fxTimeMs
-        refreshCachedThemeLabel(theme.nameRes)
         shadersDirty = true
         invalidate()
     }
@@ -423,6 +389,10 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         if (!staticForTest) postInvalidateOnAnimation()
     }
 
+    /** The peaks set back to zero from the settings since they were last read here. */
+    fun followPeaksReset() { if (peaksSeen != peaksReset) { peaksSeen = peaksReset; resetSessionPeaks() } }
+    private var peaksSeen = peaksReset
+
     fun resetSessionPeaks() {
         physics.resetSessionPeaks()
         cachedPeakInt = -1
@@ -462,22 +432,10 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         invalidate()
     }
 
-    internal val hitGearRect: RectF get() = RectF(gearRect)
-    internal val hitConsRect: RectF get() = RectF(consHitRect)
     internal val currentShownKw: Float get() = physics.shownKw
     internal val currentSessionPeakKw: Float get() = physics.sessionPeakKw
     internal val currentTheme: ResolvedTheme get() = activeTheme
     internal val isThemeAnimating: Boolean get() = themeAnimating
-
-    private fun refreshCachedThemeLabel(nameRes: Int) {
-        if (nameRes == cachedThemeNameRes) return
-        cachedThemeNameRes = nameRes
-        cachedThemeLabel = try {
-            context.getString(nameRes).uppercase(Locale.getDefault())
-        } catch (_: Exception) {
-            ""
-        }
-    }
 
     private fun ensureScaleStringCache() {
         if (!tickCacheDirty) return
@@ -596,11 +554,10 @@ class DriftPowerGaugeView @JvmOverloads constructor(
                     keepAnimating = true
                     DriftGaugeThemes.lerp(prevTheme, targetTheme, eased)
                 }
-                refreshCachedThemeLabel(activeTheme.nameRes)
             }
         }
 
-        val theme = activeTheme
+        val theme = if (clusterMode) activeTheme else seated(activeTheme)
         val fxTime = if (staticForTest) testFxTimeMs else now
         ensureScaleStringCache()
 
@@ -628,26 +585,40 @@ class DriftPowerGaugeView @JvmOverloads constructor(
 
         if (physics.sessionPeakKw > 1f) ensurePeakStringCache(physics.sessionPeakKw)
 
-        // 1. Dark motorsport cockpit rounded panel + finish texture + FX + scanlines + vignette
-        drawCockpitPanel(canvas, w, h, theme, pFrac, rAmt, fxTime, redlinePulse)
+        if (clusterMode) {
+            // The instruments' own black, which also hides the car's tile underneath; then a square of 260 × 260
+            canvas.drawColor(clusterBgColor)
+            val minDim = min(w, h)
+            val scale = minDim / CLUSTER_SIDE
+            val save = canvas.save()
+            canvas.translate((w - minDim) / 2f, (h - minDim) / 2f)
+            canvas.scale(scale, scale)
 
-        consHitRect.setEmpty()
+            val cTheme = theme.copy(fxLevel = FxLevel.OFF)
+            DriftGaugeEffects.needleHalo = false
+            when (cTheme.layout) {
+                ModeLayout.NORMAL_ARC -> filling(canvas, 42f, 34f, 218f, 174f, cTheme) { drawClusterNormalArc(canvas, displayKw, holdDraw, redlinePulse, cTheme) }
+                ModeLayout.ECO_BALANCE -> filling(canvas, 70f, 42f, 190f, 144f, cTheme) { drawClusterEcoBalance(canvas, displayKw, holdDraw, holdRegen, cTheme) }
+                ModeLayout.SPORT_IMPACT -> filling(canvas, 8f, 30f, 252f, 236f, cTheme) { drawClusterSportImpact(canvas, displayKw, holdDraw, holdRegen, redlinePulse, cTheme) }
+                ModeLayout.SNOW_DIAL -> filling(canvas, 52f, 62f, 208f, 192f, cTheme) { drawClusterSnowDial(canvas, displayKw, holdDraw, holdRegen, redlinePulse, cTheme) }
+                ModeLayout.CUSTOM_DRIFT -> filling(canvas, 8f, 22f, 252f, 236f, cTheme) { drawClusterCustomDrift(canvas, displayKw, holdDraw, holdRegen, redlinePulse, cTheme) }
+                else -> drawClassic(canvas, CLUSTER_SIDE, CLUSTER_SIDE, displayKw, displayVolts, displayCons, holdDraw, holdRegen, redlinePulse, cTheme)
+            }
+            DriftGaugeEffects.needleHalo = true
+            canvas.restoreToCount(save)
+        } else {
+            // The background, melting into the page: no frame, no name, nothing to touch. Everything is set in the settings
+            edges.draw(canvas, w, h) { drawBackground(canvas, w, h, theme, pFrac, rAmt, fxTime) }
 
-        // 2. Clean header bar: mode badge (top-left) + options gear (top-right)
-        val (headerLeft, headerRight) = drawHeaderControls(canvas, w, theme)
+            when (theme.layout) {
+                ModeLayout.NORMAL_ARC -> drawNormalArc(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, redlinePulse, theme)
+                ModeLayout.ECO_BALANCE -> drawEcoBalance(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, holdRegen, theme)
+                ModeLayout.SPORT_IMPACT -> drawSportImpact(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, holdRegen, now, redlinePulse, theme)
+                ModeLayout.SNOW_DIAL -> drawSnowDial(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, holdRegen, now, redlinePulse, theme)
+                ModeLayout.CUSTOM_DRIFT -> drawCustomDrift(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, holdRegen, now, redlinePulse, theme)
+                else -> drawClassic(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, holdRegen, redlinePulse, theme)
+            }
 
-        // 3. Handcrafted Drive-Mode Layout
-        when (theme.layout) {
-            ModeLayout.NORMAL_ARC -> drawNormalArc(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, redlinePulse, theme)
-            ModeLayout.ECO_BALANCE -> drawEcoBalance(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, holdRegen, theme)
-            ModeLayout.SPORT_IMPACT -> drawSportImpact(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, holdRegen, now, redlinePulse, theme, headerLeft, headerRight)
-            ModeLayout.SNOW_DIAL -> drawSnowDial(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, holdRegen, now, redlinePulse, theme)
-            ModeLayout.CUSTOM_DRIFT -> drawCustomDrift(canvas, w, h, displayKw, displayVolts, displayCons, holdDraw, holdRegen, now, redlinePulse, theme, headerLeft, headerRight)
-        }
-
-        if (now < consToastUntilMs) {
-            drawConsSourceToast(canvas, w, now, theme)
-            keepAnimating = true
         }
 
         shadersDirty = false
@@ -685,15 +656,61 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     // Shared Themed Cockpit Panel Base
     // ─────────────────────────────────────────────────────────────────────────
 
-    private fun drawCockpitPanel(
-        c: Canvas, w: Float, h: Float,
-        theme: ResolvedTheme,
-        powerFrac: Float, redlineAmt: Float, fxTimeMs: Long,
-        redlinePulse: Boolean,
-    ) {
-        val inset = 2f * d
-        val rad = if (soft) 24f * d else 18f * d
-        panelRect.set(inset, inset, w - inset, h - inset)
+    private val classic = ClassicDials()
+    private var classicFrom: ResolvedTheme? = null
+    private lateinit var classicFace: DriftGaugeThemes.DialFace
+    private lateinit var classicBeside: DriftGaugeThemes.DialFace
+
+    /** The classic dials: on the page over the panel, on the cluster straight on its black. */
+    private fun drawClassic(c: Canvas, w: Float, h: Float, kw: Float, volts: Float?, cons: Float?, holdDraw: Float, holdRegen: Float, redlinePulse: Boolean, theme: ResolvedTheme) {
+        if (classicFrom != theme) {
+            classicFrom = theme
+            classicBeside = theme.dial.over(if (clusterMode) clusterBgColor else theme.wellTop)
+            classicFace = if (clusterMode) classicBeside else theme.dial
+        }
+        val known = telemetry.kw != null || staticForTest
+        val miles = app.mg4dash.system.Units.miles(context); val hp = powerUnit == PowerUnit.HP
+        val number = DriftGaugeMath.formatPower(if (known) kw else null, powerUnit)
+        classic.draw(
+            c, theme.layout, classicFace, classicBeside, theme.needleStyle,
+            ClassicDials.Reading(
+                kw = kw, value = if (known && kw < -0.5f) "−$number" else number, unit = if (hp) sUnitHp else sUnitKw,
+                second = if (powerUnit == PowerUnit.BOTH && known) "${DriftGaugeMath.hp(abs(kw))} $sUnitHp" else null, mul = if (hp) DriftGaugeMath.HP_PER_KW else 1f,
+                scale = powerScale, alert = redlinePulse, holdDraw = if (shiftLights) holdDraw else 0f, holdRegen = if (shiftLights) holdRegen else 0f,
+                cons = cons?.takeIf { it.isFinite() }?.let { if (!miles) it else if (it <= 0.5f) 8f else (100f / 1.609344f) / it }, consText = DriftGaugeMath.formatConsNumber(cons, miles), consUnit = consUnitShort(miles), miles = miles,
+                volts = volts, voltsText = DriftGaugeMath.formatVolts(volts, 0), ampsText = DriftGaugeMath.formatAmps(telemetry.amps), range = voltageRange, hv = showHvGauge,
+            ),
+            if (clusterMode) ClassicDials.Place(w, h, CLUSTER_MIN_TEXT, 1f, plain = true) else ClassicDials.Place(w, h, MIN_TEXT_SP * sp, d, plain = false),
+        )
+    }
+
+    /** What [draw] puts between these edges, made as large as the square allows; the voltage under it when it was asked for. */
+    private inline fun filling(c: Canvas, l: Float, t: Float, r: Float, b: Float, theme: ResolvedTheme, draw: () -> Unit) {
+        val volts = if (showHvGauge) physics.shownVolts ?: telemetry.volts else null
+        val room = CLUSTER_SIDE - 8f; val high = if (volts != null) room - 26f else room
+        val k = min(room / (r - l), high / (b - t))
+        val save = c.save()
+        c.translate(CLUSTER_SIDE / 2f, 4f + high / 2f); c.scale(k, k); c.translate(-(l + r) / 2f, -(t + b) / 2f)
+        draw()
+        c.restoreToCount(save)
+        if (volts != null) {
+            textP.typeface = boldFont; textP.textSize = 18f; textP.textAlign = Paint.Align.CENTER; textP.color = hvColorFor(volts, theme)
+            c.drawText("${volts.roundToInt()} V · ${DriftGaugeMath.formatAmps(telemetry.amps)}", CLUSTER_SIDE / 2f, 251f, textP)
+        }
+    }
+
+    /** The page the gauge is drawn on, and the look made for it. */
+    private val page = Themes.color(context, R.color.bg_bottom)
+    private val edges = EdgeFade()
+    private var seatedFrom: ResolvedTheme? = null
+    private lateinit var seatedTheme: ResolvedTheme
+    private fun seated(t: ResolvedTheme): ResolvedTheme {
+        if (seatedFrom != t) { seatedFrom = t; seatedTheme = DriftGaugeThemes.onPage(t, page) }
+        return seatedTheme
+    }
+
+    private fun drawBackground(c: Canvas, w: Float, h: Float, theme: ResolvedTheme, powerFrac: Float, redlineAmt: Float, fxTimeMs: Long) {
+        panelRect.set(0f, 0f, w, h)
 
         if (shadersDirty || wellBgShader == null ||
             cachedWellW != w || cachedWellH != h ||
@@ -712,13 +729,13 @@ class DriftPowerGaugeView @JvmOverloads constructor(
 
         fillP.shader = wellBgShader
         fillP.alpha = 255
-        c.drawRoundRect(panelRect, rad, rad, fillP)
+        c.drawRect(panelRect, fillP)
         fillP.shader = null
 
         DriftGaugeEffects.drawFaceOverlay(
             canvas = c,
             rect = panelRect,
-            cornerRadius = rad,
+            cornerRadius = 0f,
             theme = theme,
             powerFrac = powerFrac,
             redlineAmt = redlineAmt,
@@ -726,126 +743,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             density = d,
             drawFx = true,
         )
-
-        strokeP.strokeCap = Paint.Cap.ROUND
-        strokeP.strokeJoin = Paint.Join.ROUND
-        strokeP.strokeWidth = 2.0f * d
-        strokeP.color = if (redlinePulse) {
-            ColorUtils.setAlphaComponent(theme.redline, 235)
-        } else {
-            theme.bezelOuter
-        }
-        c.drawRoundRect(panelRect, rad, rad, strokeP)
-
-        val groove = 1.8f * d
-        rect2.set(panelRect.left + groove, panelRect.top + groove, panelRect.right - groove, panelRect.bottom - groove)
-        strokeP.strokeWidth = 1.1f * d
-        strokeP.color = ColorUtils.setAlphaComponent(theme.bezelInner, 210)
-        c.drawRoundRect(rect2, (rad - groove).coerceAtLeast(4f), (rad - groove).coerceAtLeast(4f), strokeP)
-
-        val hlInset = rad * 0.85f
-        if (panelRect.right - hlInset > panelRect.left + hlInset) {
-            strokeP.strokeWidth = 1.1f * d
-            strokeP.color = ColorUtils.setAlphaComponent(theme.bezelHighlight, 115)
-            c.drawLine(panelRect.left + hlInset, panelRect.top + 0.9f * d, panelRect.right - hlInset, panelRect.top + 0.9f * d, strokeP)
-        }
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // Clean Header Bar (Mode Badge top-left, Options Gear top-right)
-    // ─────────────────────────────────────────────────────────────────────────
-
-    private fun drawHeaderControls(c: Canvas, w: Float, theme: ResolvedTheme): Pair<Float, Float> {
-        val pillH = 34f * d
-        val topY = 8f * d
-        val pad = 10f * d
-        val rad = if (soft) pillH / 2f else 9f * d
-        val isNormal = theme.layout == ModeLayout.NORMAL_ARC
-
-        var leftEdge = pad
-        // Mode pill (top-left, subtle & ultra-clean on Normal)
-        if (cachedThemeLabel.isNotEmpty()) {
-            textP.typeface = boldFont
-            textP.textSize = MIN_TEXT_SP * sp
-            textP.letterSpacing = if (isNormal) 0.04f else 0.03f
-            val tw = textP.measureText(cachedThemeLabel)
-            val pillW = tw + 24f * d
-            rect.set(pad, topY + 1f * d, pad + pillW, topY + pillH - 1f * d)
-            textP.letterSpacing = 0f
-
-            fillP.shader = null
-            fillP.color = ColorUtils.setAlphaComponent(
-                if (isNormal) theme.wellTop else ColorUtils.blendARGB(theme.chipBg, theme.accent, 0.16f),
-                if (isNormal) 170 else 225,
-            )
-            c.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, fillP)
-            strokeP.strokeWidth = 1.0f * d
-            strokeP.color = ColorUtils.setAlphaComponent(theme.accent, if (isNormal) 95 else 170)
-            c.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, strokeP)
-
-            val dotX = rect.left + 9.5f * d
-            val dotY = rect.centerY()
-            if (!isNormal) {
-                fillP.color = ColorUtils.setAlphaComponent(theme.accent, 90)
-                c.drawCircle(dotX, dotY, 4.4f * d, fillP)
-            }
-            fillP.color = theme.accent
-            c.drawCircle(dotX, dotY, 2.3f * d, fillP)
-
-            textP.textSize = MIN_TEXT_SP * sp
-            textP.letterSpacing = if (isNormal) 0.04f else 0.03f
-            textP.textAlign = Paint.Align.CENTER
-            textP.color = if (isNormal) ColorUtils.setAlphaComponent(theme.textSub, 225) else ColorUtils.blendARGB(theme.chipText, theme.accent, 0.22f)
-            val bTextY = rect.centerY() - (textP.descent() + textP.ascent()) / 2f
-            c.drawText(cachedThemeLabel, rect.centerX() + 4.5f * d, bTextY, textP)
-            textP.letterSpacing = 0f
-            leftEdge = rect.right
-        }
-
-        // Gear options button (top-right)
-        val gSize = 38f * d
-        val gx = w - pad - gSize
-        rect.set(gx, 7f * d, gx + gSize, 7f * d + gSize)
-        fillP.color = ColorUtils.setAlphaComponent(theme.chipBg, if (isNormal) 180 else 232)
-        c.drawRoundRect(rect, rad, rad, fillP)
-        strokeP.strokeWidth = 1.1f * d
-        strokeP.color = if (isNormal) ColorUtils.setAlphaComponent(theme.bezelOuter, 190) else theme.chipStroke
-        c.drawRoundRect(rect, rad, rad, strokeP)
-        gearIcon?.let { ic ->
-            val inset = (7f * d).roundToInt()
-            ic.setBounds(
-                rect.left.roundToInt() + inset,
-                rect.top.roundToInt() + inset,
-                rect.right.roundToInt() - inset,
-                rect.bottom.roundToInt() - inset,
-            )
-            ic.setTint(if (isNormal) theme.textSub else theme.chipText)
-            ic.draw(c)
-        }
-        gearRect.set(rect.left - 10f * d, rect.top - 6f * d, rect.right + 6f * d, rect.bottom + 10f * d)
-        return leftEdge to (gx - 8f * d)
-    }
-
-    private fun drawConsSourceToast(c: Canvas, w: Float, now: Long, theme: ResolvedTheme) {
-        val left = (consToastUntilMs - now).toFloat()
-        val alpha = (left / 350f).coerceIn(0f, 1f)
-        val txt = context.getString(telemetry.consSource.labelRes)
-        textP.typeface = medFont
-        textP.textSize = MIN_TEXT_SP * sp
-        textP.textAlign = Paint.Align.CENTER
-        val tw = textP.measureText(txt)
-        val ph = 34f * d
-        val pw = tw + 28f * d
-        val top = 48f * d
-        rect.set(w / 2f - pw / 2f, top, w / 2f + pw / 2f, top + ph)
-        fillP.shader = null
-        fillP.color = ColorUtils.setAlphaComponent(theme.chipBg, (242 * alpha).toInt())
-        c.drawRoundRect(rect, ph / 2f, ph / 2f, fillP)
-        strokeP.strokeWidth = 1.3f * d
-        strokeP.color = ColorUtils.setAlphaComponent(theme.accent, (220 * alpha).toInt())
-        c.drawRoundRect(rect, ph / 2f, ph / 2f, strokeP)
-        textP.color = ColorUtils.setAlphaComponent(theme.textHero, (255 * alpha).toInt())
-        c.drawText(txt, rect.centerX(), rect.centerY() - (textP.descent() + textP.ascent()) / 2f, textP)
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -859,8 +756,8 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         theme: ResolvedTheme,
     ) {
         val cx = w * 0.50f
-        val cy = if (showHvGauge) h * 0.495f else h * 0.56f
-        val r = if (showHvGauge) min(w * 0.34f, h * 0.345f) else min(w * 0.39f, h * 0.435f)
+        val cy = if (showHvGauge) h * 0.43f else h * 0.53f
+        val r = if (showHvGauge) min(w * 0.36f, h * 0.37f) else min(w * 0.42f, h * 0.445f)
         val startDeg = 152f
         val zeroDeg = 192f
         val drawSweep = 196f
@@ -980,10 +877,10 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             val cardBot = h - 11f * d
             val gap = 10f * d
             val mid = w * 0.45f
-            drawTelemetryCard(c, 14f * d, cardTop, mid - gap / 2f, cardBot, isConsCard = true, theme = theme) { l, t, rr, b ->
+            drawTelemetryCard(c, 14f * d, cardTop, mid - gap / 2f, cardBot, theme = theme) { l, t, rr, b ->
                 drawConsCardContent(c, l, t, rr, b, cons, theme)
             }
-            drawTelemetryCard(c, mid + gap / 2f, cardTop, w - 14f * d, cardBot, isConsCard = false, theme = theme) { l, t, rr, b ->
+            drawTelemetryCard(c, mid + gap / 2f, cardTop, w - 14f * d, cardBot, theme = theme) { l, t, rr, b ->
                 drawHvBarCardContent(c, l, t, rr, b, volts, telemetry.amps, theme)
             }
         } else {
@@ -1001,16 +898,16 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         holdDraw: Float, holdRegen: Float,
         theme: ResolvedTheme,
     ) {
-        val podCy = h * 0.415f
+        val podCy = h * 0.385f
         if (showHvGauge) {
             val podR = min(w * 0.155f, h * 0.25f)
             drawEcoPowerPod(c, slot = 0, cx = w * 0.168f, cy = podCy, r = podR, kw = kw, holdDraw = holdDraw, holdRegen = holdRegen, theme = theme)
             drawEcoConsDeltaPod(c, slot = 1, cx = w * 0.50f, cy = podCy, r = podR, cons = cons, theme = theme)
             drawHvPod(c, slot = 2, cx = w * 0.832f, cy = podCy, r = podR, volts = volts, amps = telemetry.amps, theme = theme)
         } else {
-            val podR = min(w * 0.185f, h * 0.268f)
-            drawEcoPowerPod(c, slot = 0, cx = w * 0.28f, cy = podCy, r = podR, kw = kw, holdDraw = holdDraw, holdRegen = holdRegen, theme = theme)
-            drawEcoConsDeltaPod(c, slot = 1, cx = w * 0.72f, cy = podCy, r = podR, cons = cons, theme = theme)
+            val podR = min(w * 0.22f, h * 0.30f)
+            drawEcoPowerPod(c, slot = 0, cx = w * 0.258f, cy = podCy, r = podR, kw = kw, holdDraw = holdDraw, holdRegen = holdRegen, theme = theme)
+            drawEcoConsDeltaPod(c, slot = 1, cx = w * 0.742f, cy = podCy, r = podR, cons = cons, theme = theme)
         }
 
         // Prominent lower interactive Eco Balance Game deck
@@ -1196,21 +1093,12 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             c.drawText(small(deltaTxt), cx, baseY + 44f * d, textP)
         }
 
-        consHitRect.set(cx - r, cy - r, cx + r, cy + r)
     }
 
     private fun drawEcoBalanceBarDeck(
         c: Canvas, l: Float, t: Float, r: Float, b: Float,
         kw: Float, theme: ResolvedTheme,
     ) {
-        val rad = if (soft) 20f * d else 14f * d
-        rect.set(l, t, r, b)
-        fillP.color = ColorUtils.setAlphaComponent(theme.wellTop, 232)
-        c.drawRoundRect(rect, rad, rad, fillP)
-        strokeP.strokeWidth = 1.2f * d
-        strokeP.color = theme.bezelOuter
-        c.drawRoundRect(rect, rad, rad, strokeP)
-
         val pad = 16f * d
         val barL = l + pad
         val barR = r - pad
@@ -1354,23 +1242,18 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         holdDraw: Float, holdRegen: Float,
         now: Long, redlinePulse: Boolean,
         theme: ResolvedTheme,
-        headerLeftLimit: Float, headerRightLimit: Float,
     ) {
         val marginX = 20f * d
         val barLeft = marginX
         val barRight = w - marginX - 4f * d
         val maxSegH = (h * 0.118f).coerceIn(28f * d, 42f * d)
-        val peakY = 52f * d + maxSegH
+        val peakY = (if (shiftLights) 38f else 18f) * d + maxSegH
         val baseY = h * 0.425f
 
         // Punchy 8-LED linear shift-light bar centered in the header gap
         if (shiftLights) {
-            val gapW = headerRightLimit - headerLeftLimit - 24f * d
-            if (gapW >= 78f * d) {
-                val barW = gapW.coerceAtMost(220f * d)
-                val barX = headerLeftLimit + (headerRightLimit - headerLeftLimit - barW) / 2f
-                drawLinearShiftLights(c, barX, 16f * d, barW, 12f * d, 8, kw, now, redlinePulse, theme)
-            }
+            val barW = (w - 48f * d).coerceAtMost(220f * d)
+            drawLinearShiftLights(c, (w - barW) / 2f, 14f * d, barW, 12f * d, 8, kw, now, redlinePulse, theme)
         }
 
         val totalSeg = TACH_REGEN_SEGS + TACH_DRAW_SEGS
@@ -1559,14 +1442,14 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         val gap = 10f * d
         if (showHvGauge) {
             val mid = w * 0.44f
-            drawTelemetryCard(c, 12f * d, stripTop, mid - gap / 2f, stripBot, isConsCard = true, theme = theme) { l, t, rr, b ->
+            drawTelemetryCard(c, 12f * d, stripTop, mid - gap / 2f, stripBot, theme = theme) { l, t, rr, b ->
                 drawConsCardContent(c, l, t, rr, b, cons, theme)
             }
-            drawTelemetryCard(c, mid + gap / 2f, stripTop, w - 12f * d, stripBot, isConsCard = false, theme = theme) { l, t, rr, b ->
+            drawTelemetryCard(c, mid + gap / 2f, stripTop, w - 12f * d, stripBot, theme = theme) { l, t, rr, b ->
                 drawHvBarCardContent(c, l, t, rr, b, volts, telemetry.amps, theme)
             }
         } else {
-            drawTelemetryCard(c, 12f * d, stripTop, w - 12f * d, stripBot, isConsCard = true, theme = theme) { l, t, rr, b ->
+            drawTelemetryCard(c, 12f * d, stripTop, w - 12f * d, stripBot, theme = theme) { l, t, rr, b ->
                 drawConsCardContent(c, l, t, rr, b, cons, theme)
             }
         }
@@ -1599,8 +1482,8 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             r = min(w * 0.275f, h * 0.385f)
         } else {
             cx = w * 0.50f
-            cy = h * 0.56f
-            r = min(w * 0.345f, h * 0.405f)
+            cy = h * 0.49f
+            r = min(w * 0.40f, h * 0.41f)
         }
 
         if (shiftLights) {
@@ -1704,23 +1587,18 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         holdDraw: Float, holdRegen: Float,
         now: Long, redlinePulse: Boolean,
         theme: ResolvedTheme,
-        headerLeftLimit: Float, headerRightLimit: Float,
     ) {
         // Crown shift-light strip centered cleanly in header gap (zero collision with drift needle)
         if (shiftLights) {
-            val gapW = headerRightLimit - headerLeftLimit - 24f * d
-            if (gapW >= 78f * d) {
-                val barW = gapW.coerceAtMost(210f * d)
-                val barX = headerLeftLimit + (headerRightLimit - headerLeftLimit - barW) / 2f
-                drawLinearShiftLights(c, barX, 16f * d, barW, 11f * d, 7, kw, now, redlinePulse, theme)
-            }
+            val barW = (w - 48f * d).coerceAtMost(210f * d)
+            drawLinearShiftLights(c, (w - barW) / 2f, 14f * d, barW, 11f * d, 7, kw, now, redlinePulse, theme)
         }
 
         // 1. Wide sweeping top neon turbo/boost elliptical arc
         val arcRx = (w * 0.39f).coerceAtLeast(140f)
         val arcRy = (h * 0.34f).coerceAtLeast(95f)
         val arcCx = w * 0.50f
-        val arcCy = 52f * d + arcRy
+        val arcCy = (if (shiftLights) 46f else 26f) * d + arcRy
         val startDeg = 205f
         val endDeg = 335f
         val totalSweep = endDeg - startDeg // 130°
@@ -1937,14 +1815,14 @@ class DriftPowerGaugeView @JvmOverloads constructor(
 
         var x0 = sidePad
         // Tile 1: PEAK
-        drawDriftTile(c, x0, deckTop, x0 + tileW, deckBot, theme.boost, theme, isCons = false) { l, t, rr, b ->
+        drawDriftTile(c, x0, deckTop, x0 + tileW, deckBot, theme.boost, theme) { l, t, rr, b ->
             drawMiniStatTile(c, l, t, rr, b, sPeak.uppercase(Locale.getDefault()), if (physics.sessionPeakKw > 1f) cachedPeakNum else "—", sUnitKw, theme.boost, theme)
         }
         x0 += tileW + gap
 
         // Tile 2: AMPS
         val ampsCol = if ((telemetry.amps ?: 0f) < -0.5f) theme.regen else theme.cruise
-        drawDriftTile(c, x0, deckTop, x0 + tileW, deckBot, ampsCol, theme, isCons = false) { l, t, rr, b ->
+        drawDriftTile(c, x0, deckTop, x0 + tileW, deckBot, ampsCol, theme) { l, t, rr, b ->
             val aStr = telemetry.amps?.let {
                 val sign = if (it < -0.5f) "−" else ""
                 sign + String.format(Locale.getDefault(), "%.0f", abs(it))
@@ -1953,9 +1831,9 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         }
         x0 += tileW + gap
 
-        // Tile 3: CONS (tappable!)
+        // Tile 3: CONS
         val consCol = if (!miles && (cons ?: 0f) < -0.1f) theme.regen else theme.accent
-        drawDriftTile(c, x0, deckTop, x0 + tileW, deckBot, consCol, theme, isCons = true) { l, t, rr, b ->
+        drawDriftTile(c, x0, deckTop, x0 + tileW, deckBot, consCol, theme) { l, t, rr, b ->
             val cStr = DriftGaugeMath.formatConsNumber(cons, miles)
             drawMiniStatTile(c, l, t, rr, b, shortConsSourceLabel(telemetry.consSource).caps(context), cStr, consUnitShort(miles), consCol, theme)
         }
@@ -1964,7 +1842,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         // Tile 4: HV PACK (optional)
         if (showHvGauge) {
             val hvCol = hvColorFor(volts, theme)
-            drawDriftTile(c, x0, deckTop, x0 + tileW, deckBot, hvCol, theme, isCons = false) { l, t, rr, b ->
+            drawDriftTile(c, x0, deckTop, x0 + tileW, deckBot, hvCol, theme) { l, t, rr, b ->
                 val vStr = volts?.let { DriftGaugeMath.formatVolts(it, 0) } ?: "—"
                 val subTxt = physics.sessionMinVolts?.let { "V · $sMin ${it.roundToInt()}" } ?: "V"
                 drawMiniStatTile(c, l, t, rr, b, sHvPack, vStr, subTxt, hvCol, theme)
@@ -2039,21 +1917,15 @@ class DriftPowerGaugeView @JvmOverloads constructor(
 
     private fun drawDriftTile(
         c: Canvas, l: Float, t: Float, r: Float, b: Float,
-        accentCol: Int, theme: ResolvedTheme, isCons: Boolean,
+        accentCol: Int, theme: ResolvedTheme,
         content: (Float, Float, Float, Float) -> Unit,
     ) {
         val rad = 11f * d
         rect.set(l, t, r, b)
-        fillP.color = ColorUtils.setAlphaComponent(theme.wellBottom, 224)
-        c.drawRoundRect(rect, rad, rad, fillP)
-        strokeP.strokeWidth = 1.25f * d
-        strokeP.color = ColorUtils.setAlphaComponent(accentCol, 155)
-        c.drawRoundRect(rect, rad, rad, strokeP)
         // Neon top accent hairline
         strokeP.strokeWidth = 2.0f * d
         strokeP.color = accentCol
         c.drawLine(l + rad, t + 1f * d, r - rad, t + 1f * d, strokeP)
-        if (isCons) consHitRect.set(l, t, r, b)
         content(l, t, r, b)
     }
 
@@ -2469,16 +2341,10 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         textP.textSize = MIN_TEXT_SP * sp
         val mainW = textP.measureText(label)
         val fullW = mainW + textP.measureText(src) + 48f * d
-        // The source is told by a touch when there is no room for it
+        // Its source only when there is room for it
         val withSource = fullW <= maxW
         val pw = if (withSource) fullW else mainW + 36f * d
         rect.set(cx - pw / 2f, cy - h / 2f, cx + pw / 2f, cy + h / 2f)
-
-        fillP.color = ColorUtils.setAlphaComponent(theme.chipBg, 228)
-        c.drawRoundRect(rect, h / 2f, h / 2f, fillP)
-        strokeP.strokeWidth = 1.1f * d
-        strokeP.color = ColorUtils.setAlphaComponent(theme.bezelOuter, 220)
-        c.drawRoundRect(rect, h / 2f, h / 2f, strokeP)
 
         val ty = cy - (textP.descent() + textP.ascent()) / 2f
         val dotColor = if (!miles && (cons ?: 0f) < -0.1f) theme.regen else theme.accent
@@ -2496,7 +2362,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         textP.color = theme.textSub
         if (withSource) c.drawText(src, rect.right - 13f * d, ty + 1f * d, textP)
 
-        consHitRect.set(rect.left - 8f * d, rect.top - 8f * d, rect.right + 8f * d, rect.bottom + 8f * d)
     }
 
     private fun drawSmallBadge(
@@ -2525,18 +2390,10 @@ class DriftPowerGaugeView @JvmOverloads constructor(
 
     private fun drawTelemetryCard(
         c: Canvas, l: Float, t: Float, r: Float, b: Float,
-        isConsCard: Boolean,
         theme: ResolvedTheme,
         content: (Float, Float, Float, Float) -> Unit,
     ) {
-        val rad = if (soft) 18f * d else 13f * d
         rect.set(l, t, r, b)
-        fillP.color = ColorUtils.setAlphaComponent(theme.wellTop, 224)
-        c.drawRoundRect(rect, rad, rad, fillP)
-        strokeP.strokeWidth = 1.2f * d
-        strokeP.color = theme.bezelOuter
-        c.drawRoundRect(rect, rad, rad, strokeP)
-        if (isConsCard) consHitRect.set(l, t, r, b)
         content(l, t, r, b)
     }
 
@@ -2664,9 +2521,677 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         GaugeConsSource.CHARGE -> context.getString(R.string.en_since_charge)
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // COMPACT 260×260 7" INSTRUMENT CLUSTER RENDERER (True 1:1 High Fidelity)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private fun drawClusterCenterPower(
+        c: Canvas, cx: Float, cy: Float,
+        heroSize: Float, unitSize: Float,
+        kw: Float, redlinePulse: Boolean, theme: ResolvedTheme,
+    ) {
+        // No word says it here: the sign does
+        val heroStr = (if (kw < -0.5f) "−" else "") + DriftGaugeMath.formatPower(if (telemetry.kw == null && !staticForTest) null else kw, powerUnit)
+        textP.textAlign = Paint.Align.CENTER
+        val unitStr = if (powerUnit == PowerUnit.HP) sUnitHp else sUnitKw
+        textP.typeface = heroFont
+        textP.textSize = heroSize
+        val baseY = cy + heroSize * 0.30f
+        val heroCol = when {
+            kw < -0.5f -> theme.regen
+            redlinePulse -> theme.redline
+            else -> theme.textHero
+        }
+        textP.color = heroCol
+        c.drawText(heroStr, cx, baseY, textP)
+
+        textP.typeface = medFont
+        textP.textSize = unitSize
+        textP.color = theme.textSub
+        val subLine = if (powerUnit == PowerUnit.BOTH && (telemetry.kw != null || staticForTest)) {
+            "$unitStr · ${DriftGaugeMath.hp(abs(kw))} $sUnitHp"
+        } else {
+            unitStr
+        }
+        c.drawText(subLine, cx, baseY + unitSize * 1.30f, textP)
+    }
+
+    // ── Cluster Layout 1: NORMAL_ARC (OLED Luminous SweepGradient Arc) ──
+    private fun drawClusterNormalArc(
+        c: Canvas, kw: Float,
+        holdDraw: Float, redlinePulse: Boolean, theme: ResolvedTheme,
+    ) {
+        val cx = 130f
+        val cy = 124f
+        val r = 82f
+        val startDeg = 148f
+        val zeroDeg = 192f
+        val regenSweep = 44f
+        val drawSweep = 200f
+        val strokeW = r * 0.13f
+
+        if (shadersDirty || evSweepShader == null ||
+            cachedEvCx != cx || cachedEvCy != cy || cachedEvR != r ||
+            cachedEvCruise != theme.cruise || cachedEvBoost != theme.boost ||
+            cachedEvRedline != theme.redline || cachedEvRegen != theme.regen
+        ) {
+            cachedEvCx = cx
+            cachedEvCy = cy
+            cachedEvR = r
+            cachedEvCruise = theme.cruise
+            cachedEvBoost = theme.boost
+            cachedEvRedline = theme.redline
+            cachedEvRegen = theme.regen
+            val sg = SweepGradient(
+                cx, cy,
+                intArrayOf(theme.cruise, theme.boost, theme.redline, theme.redline, theme.regen, theme.cruise),
+                floatArrayOf(0f, 0.30f, 0.48f, 0.55f, 0.62f, 1f),
+            )
+            gradMatrix.setRotate(zeroDeg, cx, cy)
+            sg.setLocalMatrix(gradMatrix)
+            evSweepShader = sg
+        }
+
+        rect.set(cx - r, cy - r, cx + r, cy + r)
+        strokeP.shader = null
+        strokeP.strokeCap = Paint.Cap.ROUND
+        strokeP.strokeWidth = strokeW
+        strokeP.color = theme.trackOff
+        c.drawArc(rect, startDeg, regenSweep + drawSweep, false, strokeP)
+
+        fun angFor(v: Float) = if (v >= 0f) {
+            zeroDeg + (v / powerScale.maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f) * drawSweep
+        } else {
+            zeroDeg - (-v / powerScale.maxRegenKw.coerceAtLeast(1f)).coerceIn(0f, 1f) * regenSweep
+        }
+
+        val activeColor = drawColorFor(kw, theme)
+        val tipDeg = angFor(kw)
+        if (abs(kw) > 0.3f) {
+            val sweepDeg = tipDeg - zeroDeg
+            DriftGaugeEffects.drawBloomArc(
+                c, rect, zeroDeg, sweepDeg, strokeW, activeColor,
+                theme.bloomStrength * 0.95f, FxLevel.OFF, Paint.Cap.ROUND,
+            )
+            strokeP.strokeCap = Paint.Cap.ROUND
+            strokeP.strokeWidth = strokeW * 0.88f
+            if (kw > 0f) {
+                strokeP.shader = evSweepShader
+            } else {
+                strokeP.shader = null
+                strokeP.color = theme.regen
+            }
+            c.drawArc(rect, zeroDeg, sweepDeg, false, strokeP)
+            strokeP.shader = null
+
+            val tipRad = Math.toRadians(tipDeg.toDouble())
+            val tx = cx + cos(tipRad).toFloat() * r
+            val ty = cy + sin(tipRad).toFloat() * r
+            fillP.color = Color.WHITE
+            c.drawCircle(tx, ty, strokeW * 0.38f, fillP)
+        }
+
+        // Crisp zero hairline + peak-hold tick
+        val zRad = Math.toRadians(zeroDeg.toDouble())
+        strokeP.strokeCap = Paint.Cap.ROUND
+        strokeP.strokeWidth = 1.8f
+        strokeP.color = ColorUtils.setAlphaComponent(theme.textHero, 190)
+        c.drawLine(
+            cx + cos(zRad).toFloat() * (r - strokeW * 0.8f),
+            cy + sin(zRad).toFloat() * (r - strokeW * 0.8f),
+            cx + cos(zRad).toFloat() * (r + strokeW * 0.8f),
+            cy + sin(zRad).toFloat() * (r + strokeW * 0.8f),
+            strokeP,
+        )
+        if (shiftLights && holdDraw > kw + 3f && holdDraw > 1f) {
+            val pRad = Math.toRadians(angFor(holdDraw).toDouble())
+            strokeP.strokeWidth = 1.8f
+            strokeP.color = ColorUtils.setAlphaComponent(theme.textHero, 135)
+            c.drawLine(
+                cx + cos(pRad).toFloat() * (r - strokeW * 0.85f),
+                cy + sin(pRad).toFloat() * (r - strokeW * 0.85f),
+                cx + cos(pRad).toFloat() * (r + strokeW * 0.85f),
+                cy + sin(pRad).toFloat() * (r + strokeW * 0.85f),
+                strokeP,
+            )
+        }
+
+        drawClusterCenterPower(
+            c, cx, cy,
+            heroSize = 50f, unitSize = 11.2f,
+            kw = kw, redlinePulse = redlinePulse, theme = theme,
+        )
+    }
+
+    // ── Cluster Layout 2: ECO_BALANCE (Metallic Dial Pod + Glowing Sweet-Spot Game Deck) ──
+    private fun drawClusterEcoBalance(
+        c: Canvas, kw: Float,
+        holdDraw: Float, holdRegen: Float, theme: ResolvedTheme,
+    ) {
+        val cx = 130f
+        val cy = 102f
+        val r = 64f
+
+        val trackR = r * 0.82f
+        val trackW = r * 0.12f
+        rect.set(cx - trackR, cy - trackR, cx + trackR, cy + trackR)
+        strokeP.strokeCap = Paint.Cap.BUTT
+        strokeP.strokeWidth = trackW
+        strokeP.color = theme.trackOff
+        c.drawArc(rect, DEFI_ZERO_DEG - DEFI_REGEN_SWEEP, DEFI_REGEN_SWEEP + DEFI_DRAW_SWEEP, false, strokeP)
+
+        // Glowing green SWEET SPOT band (0..20 kW)
+        val sweetEndDeg = powerAngleDefi(ECO_SWEET_MAX_KW.coerceAtMost(powerScale.maxDrawKw))
+        val sweetR = trackR + trackW * 0.03f
+        rect2.set(cx - sweetR, cy - sweetR, cx + sweetR, cy + sweetR)
+        DriftGaugeEffects.drawBloomArc(
+            c, rect2, DEFI_ZERO_DEG, (sweetEndDeg - DEFI_ZERO_DEG).coerceAtLeast(6f),
+            trackW * 1.18f, ColorUtils.setAlphaComponent(theme.accent, 118),
+            theme.bloomStrength * 0.78f, FxLevel.OFF, Paint.Cap.BUTT,
+        )
+
+        val activeCol = when {
+            kw < -0.5f -> theme.regen
+            kw <= ECO_SWEET_MAX_KW -> theme.accent
+            else -> theme.boost
+        }
+        if (abs(kw) > 0.3f) {
+            DriftGaugeEffects.drawBloomArc(
+                c, rect, DEFI_ZERO_DEG, powerAngleDefi(kw) - DEFI_ZERO_DEG,
+                trackW, activeCol, theme.bloomStrength * 0.92f, theme.fxLevel, Paint.Cap.BUTT,
+            )
+        }
+
+        drawThinTickNeedle(c, cx, cy, r * 0.72f, r * 0.91f, DEFI_ZERO_DEG, 1.8f, theme.tickMajor)
+        drawThinTickNeedle(c, cx, cy, r * 0.74f, r * 0.91f, sweetEndDeg, 1.8f, theme.accent)
+        if (shiftLights && holdDraw > kw + 1f && holdDraw > 1f) {
+            drawThinTickNeedle(c, cx, cy, r * 0.72f, r * 0.88f, powerAngleDefi(holdDraw), 1.6f, ColorUtils.setAlphaComponent(theme.boost, 185))
+        }
+        if (shiftLights && holdRegen > 1f && -holdRegen < kw - 1f) {
+            drawThinTickNeedle(c, cx, cy, r * 0.72f, r * 0.88f, powerAngleDefi(-holdRegen), 1.6f, ColorUtils.setAlphaComponent(theme.regen, 185))
+        }
+
+        DriftGaugeEffects.drawRimNeedle(
+            c, cx, cy, r * 0.70f, r * 0.92f,
+            Math.toRadians(powerAngleDefi(kw).toDouble()).toFloat(),
+            theme.needleCore, activeCol, theme.needleStyle, density = 0.85f,
+        )
+
+        drawClusterCenterPower(
+            c, cx, cy - 3f,
+            heroSize = 34f, unitSize = 9.8f,
+            kw = kw, redlinePulse = false, theme = theme,
+        )
+    }
+
+    // ── Cluster Layout 3: SPORT_IMPACT (Carbon + Embers + 24-Seg Skewed LED Tach + Shift Lights) ──
+    private fun drawClusterSportImpact(
+        c: Canvas, kw: Float,
+        holdDraw: Float, holdRegen: Float, redlinePulse: Boolean,
+        theme: ResolvedTheme,
+    ) {
+        val barLeft = 14f
+        val barRight = 244f
+        val maxSegH = 48f
+        val peakY = 32f + maxSegH
+        val baseY = 142f
+        val regenSegs = 6
+        val drawSegs = 18
+        val totalSeg = regenSegs + drawSegs
+        val zeroSeg = regenSegs
+
+        val litDraw = if (kw > 0.3f) {
+            ((kw / powerScale.maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f) * drawSegs).roundToInt()
+        } else 0
+        val litRegen = if (kw < -0.3f) {
+            ((-kw / powerScale.maxRegenKw.coerceAtLeast(1f)).coerceIn(0f, 1f) * regenSegs).roundToInt()
+        } else 0
+        val holdDrawIdx = if (shiftLights && holdDraw > 1f) {
+            (zeroSeg + ((holdDraw / powerScale.maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f) * drawSegs).roundToInt() - 1)
+                .coerceIn(zeroSeg, totalSeg - 1)
+        } else -1
+        val holdRegenIdx = if (shiftLights && holdRegen > 1f) {
+            (zeroSeg - ((holdRegen / powerScale.maxRegenKw.coerceAtLeast(1f)).coerceIn(0f, 1f) * regenSegs).roundToInt())
+                .coerceIn(0, zeroSeg - 1)
+        } else -1
+
+        val contFrac = (powerScale.continuousKw / powerScale.maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        val redFrac = (powerScale.peakKw * 0.80f / powerScale.maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+        fillP.shader = null
+        strokeP.strokeJoin = Paint.Join.ROUND
+        strokeP.strokeCap = Paint.Cap.ROUND
+        for (i in 0 until totalSeg) {
+            val t0 = i.toFloat() / totalSeg
+            val t1 = (i + 0.72f) / totalSeg
+            writeTachPoint(t0, barLeft, barRight, baseY, peakY, tmpPt)
+            val x0 = tmpPt[0]
+            val y0 = tmpPt[1]
+            writeTachPoint(t1, barLeft, barRight, baseY, peakY, tmpPt)
+            val x1 = tmpPt[0]
+            val y1 = tmpPt[1]
+            val segH = maxSegH * (0.56f + 0.44f * t0)
+            val isRegen = i < zeroSeg
+            val drawIdx = i - zeroSeg
+            val drawFrac = drawIdx.toFloat() / drawSegs
+            val segColor = when {
+                isRegen -> theme.regen
+                drawFrac >= redFrac -> theme.redline
+                drawFrac >= contFrac -> theme.boost
+                else -> theme.cruise
+            }
+            val lit = if (isRegen) (zeroSeg - i) <= litRegen else drawIdx < litDraw
+            val isPeakHold = (i == holdDrawIdx && holdDrawIdx >= zeroSeg + litDraw) ||
+                (i == holdRegenIdx && holdRegenIdx < zeroSeg - litRegen)
+
+            val skew = 2.6f
+            path.reset()
+            path.moveTo(x0 + skew, y0 - segH)
+            path.lineTo(x1 + skew, y1 - segH)
+            path.lineTo(x1, y1)
+            path.lineTo(x0, y0)
+            path.close()
+
+            when {
+                isPeakHold -> {
+                    val holdCol = if (isRegen) theme.regen else ColorUtils.blendARGB(segColor, Color.WHITE, 0.32f)
+                    fillP.color = holdCol
+                    c.drawPath(path, fillP)
+                }
+                lit -> {
+                    fillP.color = segColor
+                    c.drawPath(path, fillP)
+                }
+                else -> {
+                    fillP.color = if (!isRegen && drawFrac >= redFrac) {
+                        ColorUtils.setAlphaComponent(theme.redline, 56)
+                    } else {
+                        theme.trackOff
+                    }
+                    c.drawPath(path, fillP)
+                }
+            }
+        }
+
+        // Zero notch + scale ticks under curve
+        writeTachPoint(zeroSeg.toFloat() / totalSeg, barLeft, barRight, baseY, peakY, tmpPt)
+        fillP.color = theme.textHero
+        c.drawRoundRect(tmpPt[0] - 1.6f, tmpPt[1] + 2f, tmpPt[0] + 1.6f, tmpPt[1] + 8f, 1.5f, 1.5f, fillP)
+
+        textP.typeface = medFont
+        textP.textSize = 14f
+        textP.textAlign = Paint.Align.CENTER
+        val zeroFrac = zeroSeg.toFloat() / totalSeg
+        val drawRangeFrac = drawSegs.toFloat() / totalSeg
+        for (i in 0 until 4) {
+            val kv = cachedTachVals[i]
+            val tt = if (kv < 0f) {
+                (1f - (-kv / powerScale.maxRegenKw.coerceAtLeast(1f))) * zeroFrac
+            } else {
+                zeroFrac + (kv / powerScale.maxDrawKw.coerceAtLeast(1f)) * drawRangeFrac
+            }
+            writeTachPoint(tt.coerceIn(0.05f, 0.92f), barLeft, barRight, baseY, peakY, tmpPt)
+            val tx = when {
+                kv < 0f -> (tmpPt[0] + 5f).coerceAtLeast(22f)
+                kv >= powerScale.maxDrawKw * 0.95f -> (tmpPt[0] - 4f).coerceAtMost(236f)
+                else -> tmpPt[0]
+            }
+            textP.color = if (kv < 0f) theme.regen else if (kv >= powerScale.maxDrawKw * 0.95f) theme.redline else theme.textSub
+            c.drawText(cachedTachLabels[i], tx, tmpPt[1] + 19f, textP)
+        }
+
+        // Giant high-impact Sport hero readout
+        val heroBaseline = 230f
+        val heroKw = (if (kw < -0.5f) "−" else "") + DriftGaugeMath.formatPower(if (telemetry.kw == null && !staticForTest) null else kw, powerUnit)
+        val unitStr = if (powerUnit == PowerUnit.HP) sUnitHp else sUnitKw
+        val numX = 16f
+        textP.typeface = heroFont
+        textP.textSize = 64f
+        textP.textAlign = Paint.Align.LEFT
+        textP.color = when {
+            kw < -0.5f -> theme.regen
+            redlinePulse -> theme.redline
+            else -> theme.textHero
+        }
+        c.drawText(heroKw, numX, heroBaseline, textP)
+        val numW = textP.measureText(heroKw)
+
+        // The unit beside the number, and the other one on the right when both were asked for
+        textP.typeface = boldFont
+        textP.textSize = 20f
+        textP.color = theme.textSub
+        c.drawText(unitStr, numX + numW + 5f, heroBaseline - 3f, textP)
+
+        if (powerUnit == PowerUnit.BOTH) {
+            textP.textAlign = Paint.Align.RIGHT
+            c.drawText("${DriftGaugeMath.hp(abs(kw))} $sUnitHp", 246f, heroBaseline - 30f, textP)
+        }
+    }
+
+    // ── Cluster Layout 4: SNOW_DIAL (Brushed Alloy + Frost + 250° Precision Analog Glacier Dial) ──
+    private fun drawClusterSnowDial(
+        c: Canvas, kw: Float,
+        holdDraw: Float, holdRegen: Float, redlinePulse: Boolean,
+        theme: ResolvedTheme,
+    ) {
+        val cx = 130f
+        val cy = 140f
+        val r = 84f
+
+        val trackR = r * 0.855f
+        val trackW = r * 0.092f
+        rect.set(cx - trackR, cy - trackR, cx + trackR, cy + trackR)
+
+        strokeP.strokeCap = Paint.Cap.BUTT
+        strokeP.strokeWidth = trackW
+        strokeP.color = theme.trackOff
+        c.drawArc(rect, DEFI_ZERO_DEG - DEFI_REGEN_SWEEP, DEFI_REGEN_SWEEP + DEFI_DRAW_SWEEP, false, strokeP)
+
+        // Ice-blue low-grip traction envelope (0..45% draw)
+        val tractEnd = powerAngleDefi(powerScale.maxDrawKw * 0.45f)
+        val envR = trackR + trackW * 0.40f
+        rect2.set(cx - envR, cy - envR, cx + envR, cy + envR)
+        strokeP.strokeWidth = trackW * 0.36f
+        strokeP.color = ColorUtils.setAlphaComponent(theme.accent, 145)
+        c.drawArc(rect2, DEFI_ZERO_DEG, (tractEnd - DEFI_ZERO_DEG).coerceAtLeast(4f), false, strokeP)
+
+        // Redline eyebrow
+        val redStart = powerAngleDefi(powerScale.peakKw * 0.80f)
+        val redEnd = DEFI_ZERO_DEG + DEFI_DRAW_SWEEP
+        strokeP.strokeWidth = trackW * 0.40f
+        strokeP.color = ColorUtils.setAlphaComponent(theme.redline, 165)
+        c.drawArc(rect2, redStart, (redEnd - redStart).coerceAtLeast(2f), false, strokeP)
+
+        if (kw > 0.3f) {
+            drawPowerSegmentedArc(c, rect, kw, trackW, theme)
+        } else if (kw < -0.3f) {
+            DriftGaugeEffects.drawBloomArc(
+                c, rect, DEFI_ZERO_DEG, powerAngleDefi(kw) - DEFI_ZERO_DEG,
+                trackW, theme.regen, theme.bloomStrength, theme.fxLevel, Paint.Cap.BUTT,
+            )
+        }
+
+        // Precision radial ticks + numerals sized cleanly for 260×260
+        val outerR = r * 0.91f
+        val majorIn = r * 0.77f
+        val minorIn = r * 0.83f
+        val labelR = r * 0.62f
+        val maxD = powerScale.maxDrawKw
+        val step = if (maxD >= 300f) 100f else 50f
+        val minorStep = step / 5f
+        strokeP.strokeCap = Paint.Cap.ROUND
+        for (i in 0..2) {
+            val v = -powerScale.maxRegenKw * i / 2f
+            val a = Math.toRadians(powerAngleDefi(v).toDouble())
+            val major = i != 1
+            strokeP.color = if (i == 0) theme.tickMajor else theme.regen
+            strokeP.strokeWidth = if (major) 1.8f else 1.0f
+            val inR = if (major) majorIn else minorIn
+            c.drawLine(cx + cos(a).toFloat() * inR, cy + sin(a).toFloat() * inR, cx + cos(a).toFloat() * outerR, cy + sin(a).toFloat() * outerR, strokeP)
+        }
+        var v = 0f
+        while (v <= maxD + 0.1f) {
+            val isMajor = abs(v / step - (v / step).roundToInt()) < 0.05f
+            val a = Math.toRadians(powerAngleDefi(v).toDouble())
+            strokeP.color = when {
+                v >= powerScale.peakKw * 0.80f -> theme.redline
+                v > powerScale.continuousKw -> theme.boost
+                v == 0f -> theme.textHero
+                isMajor -> theme.tickMajor
+                else -> theme.tickMinor
+            }
+            strokeP.strokeWidth = if (isMajor) 1.8f else 0.9f
+            val inR = if (isMajor) majorIn else minorIn
+            c.drawLine(cx + cos(a).toFloat() * inR, cy + sin(a).toFloat() * inR, cx + cos(a).toFloat() * outerR, cy + sin(a).toFloat() * outerR, strokeP)
+            v += minorStep
+        }
+        textP.typeface = medFont
+        textP.textSize = 10.5f
+        textP.textAlign = Paint.Align.CENTER
+        fun tickLbl(txt: String, deg: Float, col: Int) {
+            val a = Math.toRadians(deg.toDouble())
+            val tx = cx + cos(a).toFloat() * labelR
+            val ty = cy + sin(a).toFloat() * labelR - (textP.descent() + textP.ascent()) / 2f
+            textP.color = col
+            c.drawText(txt, tx, ty, textP)
+        }
+        tickLbl(cachedRegenLabel, powerAngleDefi(-powerScale.maxRegenKw), theme.regen)
+        tickLbl("0", powerAngleDefi(0f), theme.textHero)
+        var lv = step
+        while (lv <= maxD + 0.1f) {
+            tickLbl(lv.toInt().toString(), powerAngleDefi(lv), if (lv >= powerScale.peakKw * 0.80f) theme.redline else theme.textSub)
+            lv += step
+        }
+
+        if (shiftLights && holdDraw > 1f && holdDraw > kw + 1f) {
+            drawThinTickNeedle(c, cx, cy, r * 0.72f, r * 0.88f, powerAngleDefi(holdDraw), 1.8f, ColorUtils.setAlphaComponent(theme.boost, 200))
+        }
+        if (shiftLights && holdRegen > 1f && -holdRegen < kw - 1f) {
+            drawThinTickNeedle(c, cx, cy, r * 0.72f, r * 0.88f, powerAngleDefi(-holdRegen), 1.8f, ColorUtils.setAlphaComponent(theme.regen, 200))
+        }
+
+        // Smooth laser-halo precision needle
+        DriftGaugeEffects.drawRimNeedle(
+            c, cx, cy, r * 0.66f, r * 0.90f,
+            Math.toRadians(powerAngleDefi(kw).toDouble()).toFloat(),
+            theme.needleCore,
+            if (abs(kw) < 0.5f) theme.needleGlow else needleGlowFor(kw, theme),
+            theme.needleStyle,
+            density = 0.9f,
+        )
+
+        drawClusterCenterPower(
+            c, cx, cy - 3f,
+            heroSize = 29f, unitSize = 11f,
+            kw = kw, redlinePulse = redlinePulse, theme = theme,
+        )
+    }
+
+    // ── Cluster Layout 5: CUSTOM_DRIFT (Signature Outrun / JDM Drift Cockpit!) ──
+    private fun drawClusterCustomDrift(
+        c: Canvas, kw: Float,
+        holdDraw: Float, holdRegen: Float, redlinePulse: Boolean,
+        theme: ResolvedTheme,
+    ) {
+        // 1. Wide sweeping top neon elliptical boost arc
+        val arcRx = 100f
+        val arcRy = 74f
+        val arcCx = 130f
+        val arcCy = 32f + arcRy
+        val startDeg = 205f
+        val endDeg = 335f
+        val totalSweep = endDeg - startDeg
+        val zeroDeg = 228f
+        val drawSweep = endDeg - zeroDeg
+        val regenSweep = zeroDeg - startDeg
+        val arcW = 11f
+
+        fun driftAng(v: Float): Float = if (v >= 0f) {
+            zeroDeg + (v / powerScale.maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f) * drawSweep
+        } else {
+            zeroDeg - (-v / powerScale.maxRegenKw.coerceAtLeast(1f)).coerceIn(0f, 1f) * regenSweep
+        }
+
+        rect.set(arcCx - arcRx, arcCy - arcRy, arcCx + arcRx, arcCy + arcRy)
+        strokeP.strokeCap = Paint.Cap.ROUND
+        strokeP.strokeWidth = arcW
+        strokeP.color = theme.trackOff
+        c.drawArc(rect, startDeg, totalSweep, false, strokeP)
+
+        val redStartDeg = driftAng(powerScale.peakKw * 0.80f)
+        val redExpand = arcW * 0.82f
+        rect2.set(arcCx - arcRx - redExpand, arcCy - arcRy - redExpand, arcCx + arcRx + redExpand, arcCy + arcRy + redExpand)
+        DriftGaugeEffects.drawBloomArc(
+            c, rect2, redStartDeg, (endDeg - redStartDeg).coerceAtLeast(4f),
+            2.4f, theme.redline, theme.bloomStrength * 0.85f, theme.fxLevel, Paint.Cap.ROUND,
+        )
+
+        if (kw > 0.3f) {
+            val cont = powerScale.continuousKw
+            val red = powerScale.peakKw * 0.80f
+            val p1 = kw.coerceAtMost(cont)
+            if (p1 > 0.1f) {
+                DriftGaugeEffects.drawBloomArc(
+                    c, rect, zeroDeg, driftAng(p1) - zeroDeg, arcW, theme.cruise,
+                    theme.bloomStrength * 1.05f, theme.fxLevel, Paint.Cap.BUTT,
+                )
+            }
+            if (kw > cont) {
+                val a1 = driftAng(cont)
+                val p2 = kw.coerceAtMost(red)
+                DriftGaugeEffects.drawBloomArc(
+                    c, rect, a1, (driftAng(p2) - a1).coerceAtLeast(0.6f), arcW, theme.boost,
+                    theme.bloomStrength * 1.1f, theme.fxLevel, Paint.Cap.BUTT,
+                )
+            }
+            if (kw > red) {
+                val a2 = driftAng(red)
+                DriftGaugeEffects.drawBloomArc(
+                    c, rect, a2, (driftAng(kw) - a2).coerceAtLeast(0.6f), arcW, theme.redline,
+                    theme.bloomStrength * 1.25f, theme.fxLevel, Paint.Cap.BUTT,
+                )
+            }
+        } else if (kw < -0.3f) {
+            DriftGaugeEffects.drawBloomArc(
+                c, rect, zeroDeg, driftAng(kw) - zeroDeg, arcW, theme.regen,
+                theme.bloomStrength * 1.05f, theme.fxLevel, Paint.Cap.BUTT,
+            )
+        }
+
+        // Precision inner neon pips
+        strokeP.strokeCap = Paint.Cap.ROUND
+        strokeP.strokeWidth = 1.3f
+        for (i in 0..8) {
+            val deg = startDeg + totalSweep * (i / 8f)
+            val rad = Math.toRadians(deg.toDouble())
+            val cosA = cos(rad).toFloat()
+            val sinA = sin(rad).toFloat()
+            strokeP.color = when {
+                abs(deg - zeroDeg) < 8f -> theme.textHero
+                deg >= redStartDeg -> theme.redline
+                deg < zeroDeg -> theme.regen
+                else -> theme.tickMinor
+            }
+            c.drawLine(
+                arcCx + cosA * (arcRx - arcW * 0.9f),
+                arcCy + sinA * (arcRy - arcW * 0.9f),
+                arcCx + cosA * (arcRx - arcW * 1.45f),
+                arcCy + sinA * (arcRy - arcW * 1.45f),
+                strokeP,
+            )
+        }
+
+        // Custom-styled needle pointer + hot tip orb along boost arc
+        val tipDeg = driftAng(kw)
+        val tipRad = Math.toRadians(tipDeg.toDouble()).toFloat()
+        val activeCol = drawColorFor(kw, theme)
+        val px = arcCx + cos(tipRad) * arcRx
+        val py = arcCy + sin(tipRad) * arcRy
+        val needleLen = 22f
+        DriftGaugeEffects.drawRimNeedle(
+            c,
+            px - cos(tipRad) * (arcW + needleLen),
+            py - sin(tipRad) * (arcW + needleLen),
+            needleLen * 0.14f,
+            needleLen + arcW * 1.35f,
+            tipRad,
+            theme.needleCore,
+            if (abs(kw) < 0.5f) theme.needleGlow else needleGlowFor(kw, theme),
+            theme.needleStyle,
+            density = 0.8f,
+        )
+        fillP.color = theme.needleCore
+        c.drawCircle(px, py, arcW * 0.36f, fillP)
+
+        if (shiftLights && holdDraw > kw + 1f && holdDraw > 1f) {
+            val hRad = Math.toRadians(driftAng(holdDraw).toDouble()).toFloat()
+            fillP.color = theme.boost
+            c.drawCircle(arcCx + cos(hRad) * arcRx, arcCy + sin(hRad) * arcRy, 3.0f, fillP)
+        }
+
+        // 2. Angled Twin-Rail RX-7 Flank Bars (Regen left / Power right)
+        val railTop = 104f
+        val railBot = 218f
+        val railW = 18f
+        val railSlant = 9f
+        val regenFrac = if (kw < -0.3f) (-kw / powerScale.maxRegenKw.coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f
+        val drawFrac = if (kw > 0.3f) (kw / powerScale.maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f
+        val holdDrawFrac = if (shiftLights && holdDraw > 1f) (holdDraw / powerScale.maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f
+        val holdRegenFrac = if (shiftLights && holdRegen > 1f) (holdRegen / powerScale.maxRegenKw.coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f
+
+        drawClusterAngledRail(
+            c, leftSide = true, xBot = 12f, xTop = 12f + railSlant,
+            yTop = railTop, yBot = railBot, barW = railW, segs = 10,
+            fillFrac = regenFrac, holdFrac = holdRegenFrac, theme = theme,
+        )
+        drawClusterAngledRail(
+            c, leftSide = false, xBot = CLUSTER_SIDE - 12f - railW, xTop = CLUSTER_SIDE - 12f - railW - railSlant,
+            yTop = railTop, yBot = railBot, barW = railW, segs = 10,
+            fillFrac = drawFrac, holdFrac = holdDrawFrac, theme = theme,
+        )
+
+        // 3. Dead-center oversized neon Drift hero readout
+        drawClusterCenterPower(
+            c, arcCx, 168f,
+            heroSize = 60f, unitSize = 17f,
+            kw = kw, redlinePulse = redlinePulse, theme = theme,
+        )
+    }
+
+    private fun drawClusterAngledRail(
+        c: Canvas, leftSide: Boolean,
+        xBot: Float, xTop: Float, yTop: Float, yBot: Float, barW: Float,
+        segs: Int, fillFrac: Float, holdFrac: Float,
+        theme: ResolvedTheme,
+    ) {
+        val litCount = (fillFrac * segs).roundToInt()
+        val holdIdx = if (holdFrac > 0.02f) ((holdFrac * segs).roundToInt() - 1).coerceIn(0, segs - 1) else -1
+        val stepH = (yBot - yTop) / segs
+        val gapH = stepH * 0.25f
+        fillP.shader = null
+        strokeP.strokeJoin = Paint.Join.ROUND
+        for (i in 0 until segs) {
+            val f0 = i.toFloat() / segs
+            val f1 = (i + 1f) / segs
+            val syBot = yBot - i * stepH
+            val syTop = syBot - (stepH - gapH)
+            val sxBot = xBot + (xTop - xBot) * f0
+            val sxTop = xBot + (xTop - xBot) * (f1 - 0.02f)
+            val segColor = when {
+                leftSide -> theme.regen
+                f0 >= 0.78f -> theme.redline
+                f0 >= 0.48f -> theme.boost
+                else -> theme.cruise
+            }
+            val lit = i < litCount
+            val isHold = i == holdIdx && holdIdx >= litCount
+            path.reset()
+            path.moveTo(sxTop, syTop)
+            path.lineTo(sxTop + barW, syTop)
+            path.lineTo(sxBot + barW, syBot)
+            path.lineTo(sxBot, syBot)
+            path.close()
+            if (lit || isHold) {
+                val col = if (isHold) ColorUtils.blendARGB(segColor, Color.WHITE, 0.35f) else segColor
+                fillP.color = col
+                c.drawPath(path, fillP)
+            } else {
+                fillP.color = ColorUtils.setAlphaComponent(theme.trackOff, 210)
+                c.drawPath(path, fillP)
+            }
+        }
+    }
+
     companion object {
-        /** Nothing is written smaller on the Vehicle page, the drawn texts included. */
+        /** Counts the times the peaks were set back to zero in the settings. */
+        @Volatile var peaksReset = 0
+
+        /** The side of the cluster's tile, the space its dials are drawn in. */
+        private const val CLUSTER_SIDE = 260f
+        /** Nothing is written smaller on the Vehicle page, the drawn texts included (the cluster's tile, 260 px wide, has its own sizes). */
         const val MIN_TEXT_SP = 20f
+        /** In the 260 of the cluster's square. */
+        private const val CLUSTER_MIN_TEXT = 14f
         private const val DEFI_ZERO_DEG = 180f
         private const val DEFI_REGEN_SWEEP = 40f
         private const val DEFI_DRAW_SWEEP = 210f
@@ -2675,7 +3200,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         private const val ECO_SWEET_MAX_KW = 20f
         private const val ECO_ZERO_POS = 0.24f
         private const val ECO_SWEET_POS = 0.56f
-        private const val CONS_TOAST_MS = 1_800L
         private const val THEME_FADE_MS = 320L
         private const val AMBIENT_FX_FRAME_MS = 33L
     }

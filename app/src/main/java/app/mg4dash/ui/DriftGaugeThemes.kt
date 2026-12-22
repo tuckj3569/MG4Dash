@@ -1,27 +1,11 @@
 package app.mg4dash.ui
 
-import android.graphics.Color
 import androidx.core.graphics.ColorUtils
 import app.mg4dash.R
 
 /**
- * Pure 5-mode theme and layout catalog for [DriftPowerGaugeView] and Simple Home drive/regen
- * chips. No Android View dependencies.
- *
- * Locked mode rule:
- * - Snow (6) -> [ModeLayout.SNOW_DIAL] (locked glacier analog dial, frost crystals)
- * - Eco (2) -> [ModeLayout.ECO_BALANCE] (locked emerald balance-game cockpit, bio orbs)
- * - Normal (3) -> [ModeLayout.NORMAL_ARC] (locked ultra-clean luminous EV arc, zero FX)
- * - Sport (4) -> [ModeLayout.SPORT_IMPACT] (locked high-impact carbon LED tach, embers)
- * - Custom (7) -> starts on [ModeLayout.CUSTOM_DRIFT] and unlocks layout, accent, regen,
- *   needle, face finish, and FX level customization.
- *
- * Override ID convention (shared with Prefs & SimpleGaugeOptions):
- * - `customLayout`: 0 = Custom Drift default, 1..5 = [ModeLayout.id] + 1.
- * - `accentOverride`, `regenOverride`: 0 = default, 1..10 = [OverrideColor.id].
- * - `needleOverride`: 0 = default, 1..5 = [NeedleStyle.id] + 1.
- * - `finishOverride`: 0 = default, 1..6 = [FaceFinish.id] + 1.
- * - `fxLevelId`: [FxLevel.id] (0 = OFF, 1 = SUBTLE, 2 = ARCADE_MAX).
+ * The five looks the gauges come with, one per drive mode, and what they are made of. Pure: no view here.
+ * Each is only a starting point: every part can be changed in every mode, see [GaugeLook] and [GaugeLooks].
  */
 object DriftGaugeThemes {
 
@@ -32,13 +16,23 @@ object DriftGaugeThemes {
     const val MODE_SNOW = 6
     const val MODE_CUSTOM = 7
 
-    /** Distinct gauge layout rendered for each MG4 drive mode (selectable in Custom mode). */
+    /** Distinct gauge layout rendered for each MG4 drive mode (selectable in every mode). */
     enum class ModeLayout(val id: Int, val labelRes: Int) {
         CUSTOM_DRIFT(0, R.string.sg_t_custom),
         NORMAL_ARC(1, R.string.sg_t_normal),
         ECO_BALANCE(2, R.string.sg_t_eco),
         SPORT_IMPACT(3, R.string.sg_t_sport),
-        SNOW_DIAL(4, R.string.sg_t_snow);
+        SNOW_DIAL(4, R.string.sg_t_snow),
+
+        // The classic dials, drawn by [ClassicDials]
+        CLASSIC_ROUND(5, R.string.sg_t_round),
+        CLASSIC_HALF(6, R.string.sg_t_half),
+        CLASSIC_TWIN(7, R.string.sg_t_twin),
+        CLASSIC_CHRONO(8, R.string.sg_t_chrono),
+        CLASSIC_RIBBON(9, R.string.sg_t_ribbon);
+
+        /** A dial with a printed face and a hand, whose face, numerals, marks and rim can be chosen. */
+        val classic: Boolean get() = id >= 5
 
         companion object {
             fun of(id: Int): ModeLayout = entries.firstOrNull { it.id == id } ?: CUSTOM_DRIFT
@@ -55,7 +49,9 @@ object DriftGaugeThemes {
         KATANA_BLADE(1, R.string.sg_n_katana),
         LASER_HALO(2, R.string.sg_n_laser),
         SPLIT_HOLLOW(3, R.string.sg_n_split),
-        TWIN_ARROW(4, R.string.sg_n_arrow);
+        TWIN_ARROW(4, R.string.sg_n_arrow),
+        LONG_HAND(5, R.string.sg_n_long),
+        RING_HAND(6, R.string.sg_n_ring);
 
         companion object {
             fun of(id: Int): NeedleStyle = entries.firstOrNull { it.id == id } ?: CLASSIC_TAPER
@@ -84,7 +80,84 @@ object DriftGaugeThemes {
         }
     }
 
-    /** FX intensity (locked per built-in mode; user-selectable in Custom mode). */
+    /** The letters of a classic dial. */
+    enum class Numerals(val id: Int, val labelRes: Int) {
+        MODERN(0, R.string.sg_num_modern),
+        SERIF(1, R.string.sg_num_serif),
+        NARROW(2, R.string.sg_num_narrow),
+        ITALIC(3, R.string.sg_num_italic);
+
+        companion object { fun of(id: Int): Numerals = entries.firstOrNull { it.id == id } ?: MODERN }
+    }
+
+    /** The marks around a classic dial. */
+    enum class Marks(val id: Int, val labelRes: Int) {
+        LINES(0, R.string.sg_m_lines),
+        BATONS(1, R.string.sg_m_batons),
+        DOTS(2, R.string.sg_m_dots),
+        RAILWAY(3, R.string.sg_m_railway);
+
+        companion object { fun of(id: Int): Marks = entries.firstOrNull { it.id == id } ?: LINES }
+    }
+
+    /** The ring around a classic dial, in the rim's colour. */
+    enum class Bezel(val id: Int, val labelRes: Int) {
+        CHROME(0, R.string.sg_b_chrome),
+        FLAT(1, R.string.sg_b_flat),
+        NONE(2, R.string.sg_e_none);
+
+        companion object { fun of(id: Int): Bezel = entries.firstOrNull { it.id == id } ?: CHROME }
+    }
+
+    /**
+     * What a classic dial is painted with. Its face may be light, unlike the background of the drawn ones: the colours here
+     * are the look's, made lighter or darker as reading them on [face] needs.
+     */
+    data class DialFace(
+        val face: Int, val ink: Int, val sub: Int, val tick: Int, val redline: Int, val cruise: Int, val regen: Int, val hv: Int,
+        val needle: Int, val rim: Int, val numerals: Numerals, val marks: Marks, val bezel: Bezel,
+    ) {
+        /** The same printed straight on [back]: the cluster, where no face is drawn. Dark on a light face turns into the face's own colour. */
+        fun over(back: Int): DialFace {
+            fun light(c: Int) = ColorUtils.calculateLuminance(c or (0xFF shl 24))
+            val turned = light(face) > 0.18 && light(back) < 0.18
+            fun ink(c: Int) = if (turned && light(c) < 0.05) face else c
+            return copy(face = back, ink = onFace(ink(ink), back, 9.0), sub = onFace(ink(sub), back, 7.0), tick = onFace(ink(tick), back, 7.0), redline = onFace(redline, back, 4.5),
+                cruise = onFace(ink(cruise), back, 4.5), regen = onFace(regen, back, 4.5), hv = onFace(hv, back, 4.5), needle = onFace(ink(needle), back, 4.5))
+        }
+
+        companion object {
+            const val METAL = 0xFFC9D0D6.toInt()
+
+            fun of(face: Int, ink: Int, sub: Int, tick: Int, redline: Int, cruise: Int, regen: Int, hv: Int, needle: Int, rim: Int = METAL,
+                numerals: Numerals = Numerals.MODERN, marks: Marks = Marks.LINES, bezel: Bezel = Bezel.CHROME) =
+                DialFace(face, onFace(ink, face, 7.0), onFace(sub, face, 4.6), onFace(tick, face, 4.6), onFace(redline, face, 3.2), onFace(cruise, face, 3.2),
+                    onFace(regen, face, 3.2), onFace(hv, face, 3.2), onFace(needle, face, 3.2), rim, numerals, marks, bezel)
+
+            fun lerp(a: DialFace, b: DialFace, k: Float): DialFace {
+                fun mix(x: Int, y: Int) = ColorUtils.blendARGB(x, y, k)
+                return (if (k >= 0.5f) b else a).copy(face = mix(a.face, b.face), ink = mix(a.ink, b.ink), sub = mix(a.sub, b.sub), tick = mix(a.tick, b.tick), redline = mix(a.redline, b.redline),
+                    cruise = mix(a.cruise, b.cruise), regen = mix(a.regen, b.regen), hv = mix(a.hv, b.hv), needle = mix(a.needle, b.needle), rim = mix(a.rim, b.rim))
+            }
+
+            /** [colour] taken toward white or black, whichever is read best on [back], until the contrast is there. */
+            fun onFace(colour: Int, back: Int, contrast: Double): Int {
+                val b = back or (0xFF shl 24)
+                val end = if (ColorUtils.calculateContrast(0xFFFFFFFF.toInt(), b) >= ColorUtils.calculateContrast(0xFF000000.toInt(), b)) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+                var c = colour or (0xFF shl 24)
+                if (ColorUtils.calculateContrast(c, b) >= contrast) return c
+                // A colour is first made brighter, so a red stays a red
+                if (end == 0xFFFFFFFF.toInt()) {
+                    val hsv = FloatArray(3); android.graphics.Color.colorToHSV(c, hsv)
+                    if (hsv[1] > 0.4f) while (hsv[2] < 1f && ColorUtils.calculateContrast(c, b) < contrast) { hsv[2] = (hsv[2] + 0.08f).coerceAtMost(1f); c = android.graphics.Color.HSVToColor(hsv) }
+                }
+                repeat(12) { if (ColorUtils.calculateContrast(c, b) >= contrast) return c; c = ColorUtils.blendARGB(c, end, 0.18f) }
+                return if (ColorUtils.calculateContrast(c, b) >= contrast) c else end
+            }
+        }
+    }
+
+    /** Strength of the moving effects. */
     enum class FxLevel(val id: Int, val labelRes: Int) {
         OFF(0, R.string.sg_fx_off),
         SUBTLE(1, R.string.sg_fx_subtle),
@@ -96,16 +169,18 @@ object DriftGaugeThemes {
     }
 
     /** Ambient procedural FX signature rendered inside the gauge well. */
-    enum class FxKind {
-        NONE,
-        FROST,
-        BIO_ORBS,
-        EMBERS,
-        RETRO_GRID,
-        SPEED_LINES,
+    enum class FxKind(val id: Int, val labelRes: Int) {
+        NONE(0, R.string.sg_e_none),
+        FROST(1, R.string.sg_e_frost),
+        BIO_ORBS(2, R.string.sg_e_orbs),
+        EMBERS(3, R.string.sg_e_embers),
+        RETRO_GRID(4, R.string.sg_e_grid),
+        SPEED_LINES(5, R.string.sg_e_lines);
+
+        companion object { fun of(id: Int): FxKind = entries.firstOrNull { it.id == id } ?: NONE }
     }
 
-    /** Accent & regen override palette unlocked in Custom drive mode. */
+    /** The colours offered in one touch, for any part of the look. */
     enum class OverrideColor(val id: Int, val labelRes: Int, val argb: Int) {
         PRESET(0, R.string.sg_preset, 0),
         CYAN(1, R.string.sg_c_cyan, 0xFF00E5FF.toInt()),
@@ -200,6 +275,30 @@ object DriftGaugeThemes {
             faceFinish = faceFinish,
             fxKind = fxKind,
             fxLevel = fxLevel,
+            dial = DialFace.of(ColorUtils.blendARGB(wellTop, 0xFFFFFFFF.toInt(), 0.04f), textHero, textSub, tickMajor, redline, cruise, regen, hv, needleCore),
+        )
+    }
+
+    /**
+     * [t] drawn straight on a page of the colour [page]: the looks are made for a dark one. On a light page the background keeps
+     * a trace of its hue, and what is written on it is darkened until it is read.
+     */
+    fun onPage(t: ResolvedTheme, page: Int): ResolvedTheme {
+        val paper = page or (0xFF shl 24)
+        if (ColorUtils.calculateLuminance(paper) < 0.35) return t
+        fun ink(c: Int, contrast: Double = 4.5) = DialFace.onFace(c, paper, contrast + 0.7)
+        fun shade(k: Float) = ColorUtils.blendARGB(paper, 0xFF000000.toInt(), k)
+        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(t.wellTop, hsv)
+        val tint = ColorUtils.blendARGB(paper, android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], hsv[1] * 0.16f, 1f)), 0.75f)
+        // Near white between two colours says nothing on paper: the cruise's colour, deeper
+        android.graphics.Color.colorToHSV(t.boost, hsv)
+        val boost = if (hsv[1] < 0.2f) ColorUtils.blendARGB(t.cruise, 0xFF000000.toInt(), 0.5f) else t.boost
+        return t.copy(
+            wellTop = tint, wellBottom = tint, wellAmbient = ColorUtils.setAlphaComponent(t.wellAmbient, 24), bezelOuter = shade(0.22f), bezelInner = shade(0.08f), bezelHighlight = 0,
+            accent = ink(t.accent), cruise = ink(t.cruise), boost = ink(boost), redline = ink(t.redline), regen = ink(t.regen), hv = ink(t.hv),
+            trackOff = shade(0.13f), tickMinor = shade(0.38f), tickMajor = ink(t.tickMajor), textHero = ink(t.textHero, 9.0), textSub = ink(t.textSub, 5.5),
+            needleCore = ink(t.needleCore), needleGlow = ink(t.needleGlow), chipBg = shade(0.05f), chipText = ink(t.chipText),
+            scanlineAlpha = 0f, faceFinish = FaceFinish.OLED_PURE,
         )
     }
 
@@ -241,6 +340,7 @@ object DriftGaugeThemes {
         val faceFinish: FaceFinish,
         val fxKind: FxKind,
         val fxLevel: FxLevel,
+        val dial: DialFace,
     )
 
     // -------------------------------------------------------------------------
@@ -461,120 +561,8 @@ object DriftGaugeThemes {
         else -> NORMAL_THEME
     }
 
-    /**
-     * Resolves the active drive-mode theme & layout.
-     *
-     * Locked rule: Snow (6), Eco (2), Normal (3), Sport (4), and null/unknown ALWAYS return their
-     * exact locked layout, palette, finish, needle, and built-in [FxLevel], ignoring all overrides.
-     * Custom (7) starts from [CUSTOM_THEME] ([ModeLayout.CUSTOM_DRIFT]) and applies layout, accent,
-     * regen, needle, face finish, and FX level overrides.
-     */
-    fun resolve(
-        driveMode: Int?,
-        customLayout: Int = 0,
-        accentOverride: Int = 0,
-        regenOverride: Int = 0,
-        needleOverride: Int = 0,
-        finishOverride: Int = 0,
-        fxLevelId: Int = FxLevel.ARCADE_MAX.id,
-    ): ResolvedTheme {
-        if (driveMode != MODE_CUSTOM) {
-            return modeFor(driveMode).toResolved(hasOverrides = false)
-        }
-
-        val base = CUSTOM_THEME
-        val layoutOv = ModeLayout.fromOverride(customLayout)
-        val accentOv = OverrideColor.of(accentOverride)
-        val regenOv = OverrideColor.of(regenOverride)
-        val needleOv = NeedleStyle.fromOverride(needleOverride)
-        val finishOv = FaceFinish.fromOverride(finishOverride)
-        val fx = FxLevel.of(fxLevelId)
-
-        val hasOverrides = layoutOv != null ||
-            accentOv != OverrideColor.PRESET ||
-            regenOv != OverrideColor.PRESET ||
-            needleOv != null ||
-            finishOv != null ||
-            fx != base.fxLevel
-
-        if (!hasOverrides) {
-            return base.toResolved(hasOverrides = false)
-        }
-
-        val accentColor = if (accentOv != OverrideColor.PRESET) accentOv.argb else base.accent
-        val cruiseColor = if (accentOv != OverrideColor.PRESET) accentOv.argb else base.cruise
-        val boostColor = if (accentOv != OverrideColor.PRESET) {
-            ColorUtils.blendARGB(accentOv.argb, Color.WHITE, 0.25f)
-        } else {
-            base.boost
-        }
-        val needleGlowColor = if (accentOv != OverrideColor.PRESET) accentOv.argb else base.needleGlow
-        val bezelHi = if (accentOv != OverrideColor.PRESET) {
-            ColorUtils.setAlphaComponent(ColorUtils.blendARGB(accentOv.argb, Color.WHITE, 0.30f), 210)
-        } else {
-            base.bezelHighlight
-        }
-        val ambient = if (accentOv != OverrideColor.PRESET) {
-            ColorUtils.setAlphaComponent(accentOv.argb, 72)
-        } else {
-            base.wellAmbient
-        }
-        val chipStroke = if (accentOv != OverrideColor.PRESET) {
-            ColorUtils.setAlphaComponent(accentOv.argb, 190)
-        } else {
-            base.chipStroke
-        }
-        val chipActiveBg = if (accentOv != OverrideColor.PRESET) {
-            ColorUtils.blendARGB(accentOv.argb, Color.BLACK, 0.70f)
-        } else {
-            base.chipActiveBg
-        }
-        val chipActiveGlow = if (accentOv != OverrideColor.PRESET) {
-            ColorUtils.setAlphaComponent(accentOv.argb, 224)
-        } else {
-            base.chipActiveGlow
-        }
-        val regenColor = if (regenOv != OverrideColor.PRESET) regenOv.argb else base.regen
-
-        return ResolvedTheme(
-            sourceId = base.id,
-            nameRes = base.nameRes,
-            layout = layoutOv ?: base.layout,
-            hasOverrides = true,
-            wellTop = base.wellTop,
-            wellBottom = base.wellBottom,
-            wellAmbient = ambient,
-            bezelOuter = base.bezelOuter,
-            bezelInner = base.bezelInner,
-            bezelHighlight = bezelHi,
-            accent = accentColor,
-            cruise = cruiseColor,
-            boost = boostColor,
-            redline = base.redline,
-            regen = regenColor,
-            hv = base.hv,
-            trackOff = base.trackOff,
-            tickMinor = base.tickMinor,
-            tickMajor = base.tickMajor,
-            textHero = base.textHero,
-            textSub = base.textSub,
-            needleCore = base.needleCore,
-            needleGlow = needleGlowColor,
-            chipBg = base.chipBg,
-            chipStroke = chipStroke,
-            chipText = base.chipText,
-            chipActiveBg = chipActiveBg,
-            chipActiveGlow = chipActiveGlow,
-            bloomStrength = base.bloomStrength.coerceIn(0.4f, 1.4f),
-            scanlineAlpha = base.scanlineAlpha.coerceIn(0f, 0.35f),
-            gridAlpha = base.gridAlpha.coerceIn(0f, 0.4f),
-            vignettePulse = base.vignettePulse.coerceIn(0f, 0.8f),
-            needleStyle = needleOv ?: base.needleStyle,
-            faceFinish = finishOv ?: base.faceFinish,
-            fxKind = base.fxKind,
-            fxLevel = fx,
-        )
-    }
+    /** [driveMode]'s look with the driver's changes, in every mode; null or unknown: Normal. */
+    fun resolve(driveMode: Int?, look: GaugeLook = GaugeLook()): ResolvedTheme = look.resolve(driveMode)
 
     /**
      * Smoothly interpolates visual colors and float strengths between [a] and [b] at fraction [t].
@@ -622,12 +610,14 @@ object DriftGaugeThemes {
             faceFinish = snap.faceFinish,
             fxKind = snap.fxKind,
             fxLevel = snap.fxLevel,
+            dial = DialFace.lerp(a.dial, b.dial, k),
         )
     }
 
     /** Returns true if [a] and [b] produce identical rendered visuals (ignoring identity metadata). */
     fun sameVisuals(a: ResolvedTheme, b: ResolvedTheme): Boolean =
         a.layout == b.layout &&
+            a.dial == b.dial &&
             a.fxLevel == b.fxLevel &&
             a.needleStyle == b.needleStyle &&
             a.faceFinish == b.faceFinish &&

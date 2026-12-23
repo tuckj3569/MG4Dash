@@ -8,7 +8,6 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
-import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
 import androidx.core.graphics.ColorUtils
@@ -16,24 +15,24 @@ import app.mg4dash.R
 import app.mg4dash.energy.PowerTrace
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
- * The Live gauge, drawn for [SimpleGaugeView] in its colours: a glass ball filled as high as the power goes, and under it the two
- * minutes that led there. Both are one drawing: the same colours at the same powers, and the end of the curve goes with the level.
+ * The Live gauge, drawn for [SimpleGaugeView] in its colours: a loop of lightning around the power, and under it the two minutes that
+ * led there. Both are one drawing: the same colours at the same powers, and the end of the curve goes with the loop.
  *
- * The liquid turns green for the regeneration. It is moved by [WaveMotion]: calm under a constant load, rough when the power changes.
+ * Thin and calm at a low power, wild at a high one, with sparks going out for the power and in for the regeneration. A change of the
+ * power stirs it too ([WaveMotion]). It moves at half the screen's pace: enough for lightning, and light to draw.
  */
-internal class LiveOrb(private val v: SimpleGaugeView) {
+internal class LiveRing(private val v: SimpleGaugeView) {
     private val d = v.d
     private val t get() = v.theme
-    private val r = RectF()
+    private val bolt = Path()
     private val curve = Path()
     private val area = Path()
-    private val glass = Path()
     private val soft = Paint(Paint.ANTI_ALIAS_FLAG)
     private var faded = 0f
     private val fade = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
@@ -46,7 +45,7 @@ internal class LiveOrb(private val v: SimpleGaugeView) {
             val now = SystemClock.uptimeMillis()
             at = if (at.isNaN() || !v.isAttachedToWindow) to else to + (at - to) * exp(-(now - ms).coerceAtLeast(0L) / tau)
             ms = now
-            if (abs(at - to) > near) v.postInvalidateOnAnimation() else at = to
+            if (abs(at - to) <= near) at = to else if (since >= STALE_MS) v.postInvalidateOnAnimation()
             return at
         }
     }
@@ -54,37 +53,37 @@ internal class LiveOrb(private val v: SimpleGaugeView) {
     private val high = Glide(260f, 0.1f)
     private val low = Glide(260f, 0.1f)
 
-    /** The values shown last, and since when: the curve goes on to the left, and the liquid moves, until the next ones. */
+    /** The values shown last, and since when: the curve goes on to the left, and the loop moves, until the next ones. */
     private var shown: Any? = null
     private var shownAt = 0L
     private var since = 0L
 
     private val motion = WaveMotion()
     private var movedAt = 0L
-    /** Where the surface and the bubbles are, 0 to 1. */
-    private var surface = 0f
-    private var rise = 0f
+    /** What turns the strands, over and over [TURN]; which of the [NOISE] the lightning takes, and how far it is on the way to the next. */
+    private var clock = 0f
+    private var jolt = 0
+    private var between = 0f
 
     fun reset() { level.reset(); movedAt = 0L; high.reset(); low.reset(); shown = null }
 
     fun draw(c: Canvas, w: Float, h: Float, small: Boolean) {
         val radius = min(w * 0.47f, h * 0.35f); val cx = w / 2; val cy = radius + (if (small) 5 else 8) * d
-        val kw = v.snapshot.powerKw?.let { level.to(it) }
-        val colour = if (kw == null) t.textSub else colourAt(kw)
-
         val ms = SystemClock.uptimeMillis()
         if (shown !== v.snapshot.energy) { shown = v.snapshot.energy; shownAt = ms }
         since = ms - shownAt
+        val kw = v.snapshot.powerKw?.let { level.to(it) }
+        val colour = if (kw == null) t.textSub else colourAt(kw)
         move(kw ?: 0f, ms)
 
         c.save(); c.translate(cx, cy)
-        orb(c, radius, kw, colour)
-        figures(c, radius)
+        ring(c, radius, kw, colour, small)
+        figures(c, radius, colour, small)
         c.restore()
 
         val side = (if (small) 12 else 16) * d
         val top = cy + radius + (if (small) 6 else 10) * d
-        // In the corners the ball leaves free
+        // In the corners the loop leaves free
         val peak = v.snapshot.energy.power.maxOf { it }
         val row = cy + radius - (if (small) 0 else 2) * d
         v.write(c, v.context.getString(R.string.cc_min, PowerTrace.SECONDS / 60), side, row, 20f, t.textSub, w * 0.25f, Paint.Align.LEFT)
@@ -114,80 +113,78 @@ internal class LiveOrb(private val v: SimpleGaugeView) {
         if (!v.isAttachedToWindow) return motion.snap(kw, v.snapshot.scale)   // a still picture
         val dt = if (movedAt == 0L) 0.016f else ((ms - movedAt) / 1000f).coerceIn(0f, 0.1f); movedAt = ms
         motion.step(kw, dt, v.snapshot.scale)
-        surface = (surface + motion.top.hz * 0.55f * dt) % 1f; rise = (rise + (0.10f + 0.09f * motion.top.hz) * dt) % 1f
-        if (since < STALE_MS) { if (motion.quick) v.postInvalidateOnAnimation() else v.postInvalidateDelayed(FRAME_MS) }
+        clock = (clock + dt * (0.7f + 0.8f * motion.top.hz)) % TURN
+        between += dt * (7f + 3f * motion.top.hz); while (between >= 1f) { between -= 1f; jolt = (jolt + 1) % NOISE.size }
+        if (since < STALE_MS) v.postInvalidateDelayed(FRAME_MS)
     }
 
-    // ── The ball ──
+    // ── The lightning ──
 
-    private var glassOf: List<Any>? = null
-    private lateinit var empty: Shader
-    private var liquidOf: List<Any>? = null
-    private lateinit var front: Shader
-    private lateinit var back: Shader
+    private var haloOf = 0
+    private var haloR = 0f
+    private var halo: Shader? = null
 
-    private fun orb(c: Canvas, radius: Float, kw: Float?, colour: Int) {
-        val s = v.snapshot.scale; val ball = radius * 0.93f; val inside = ball * 0.955f; val behind = t.wellTop or OPAQUE; val light = ColorUtils.calculateLuminance(behind) > 0.35
-        listOf(t, radius).let { of -> if (glassOf != of) {
-            glassOf = of; glass.rewind(); glass.addCircle(0f, 0f, inside, Path.Direction.CW)
-            empty = RadialGradient(0f, -radius * 0.25f, radius * 1.25f, intArrayOf(ColorUtils.blendARGB(behind, Color.WHITE, if (light) 0.5f else 0.07f), behind, ColorUtils.blendARGB(behind, Color.BLACK, if (light) 0.06f else 0.55f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-        } }
-        listOf(t, radius, colour).let { of -> if (liquidOf != of) {
-            liquidOf = of
-            // Deep enough for what is written on it, whatever its colour
-            val top = ColorUtils.blendARGB(colour, behind, if (light) 0.60f else 0.26f); val low = ColorUtils.blendARGB(top, t.wellBottom or OPAQUE, if (light) 0.35f else 0.72f)
-            front = LinearGradient(0f, -ball, 0f, ball, ColorUtils.setAlphaComponent(top, 245), ColorUtils.setAlphaComponent(low, 245), Shader.TileMode.CLAMP)
-            back = LinearGradient(0f, -ball, 0f, ball, ColorUtils.setAlphaComponent(top, 120), ColorUtils.setAlphaComponent(low, 120), Shader.TileMode.CLAMP)
-        } }
+    private fun ring(c: Canvas, radius: Float, kw: Float?, colour: Int, small: Boolean) {
+        val s = v.snapshot.scale; val light = ColorUtils.calculateLuminance(v.page or OPAQUE) > 0.35
         val load = if (kw == null) 0f else (abs(kw) / if (kw < 0f) s.maxRegenKw else s.maxDrawKw).coerceIn(0f, 1f)
         val rough = ((motion.top.hz - WaveMotion.CRUISE_HZ) / (WaveMotion.MAX_HZ - WaveMotion.CRUISE_HZ)).coerceIn(0f, 1f)
-        // Quickly off the bottom, then slower: a gentle drive is seen too
-        val at = ball * (0.80f - 1.62f * sqrt(load)); val high = ball * (0.022f + 0.020f * load + 0.055f * rough)
+        val wild = radius * (0.012f + 0.062f * load + 0.020f * rough)
 
-        glow(c, 0f, 0f, radius * 1.14f, colour, (45 + 90 * load).toInt())
-        v.fill.shader = empty; c.drawCircle(0f, 0f, ball, v.fill)
-        c.save(); c.clipPath(glass)
-        if (kw != null) {
-            // Two surfaces going through each other
-            v.fill.shader = back; c.drawPath(surface(ball, at - ball * 0.03f, high * 1.15f, 3.4f, 0.35f - surface), v.fill)
-            v.fill.shader = front; val body = surface(ball, at, high, 4.4f, surface); c.drawPath(body, v.fill); v.fill.shader = null
-            v.line.strokeWidth = radius * 0.012f; v.line.color = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(colour, Color.WHITE, 0.45f), 210); c.drawPath(body, v.line)
-            c.clipPath(body); bubbles(c, ball, at)
+        if (haloOf != colour || haloR != radius) {
+            haloOf = colour; haloR = radius; val none = ColorUtils.setAlphaComponent(colour, 0)
+            halo = RadialGradient(0f, 0f, radius * HALO, intArrayOf(none, none, colour, none), floatArrayOf(0f, 0.46f, BASE / HALO, 1f), Shader.TileMode.CLAMP)
         }
-        c.restore(); v.fill.shader = null
+        soft.shader = halo; soft.alpha = ((if (light) 26 else 34) + 48 * load).toInt(); c.drawCircle(0f, 0f, radius * HALO, soft)
 
-        // The glass: its edge, and the light on it
-        val line = v.line
-        line.strokeWidth = radius * 0.055f; line.color = ColorUtils.setAlphaComponent(colour, 60); c.drawCircle(0f, 0f, ball, line)
-        line.strokeWidth = radius * 0.018f; line.color = ColorUtils.blendARGB(colour, if (light) colour else Color.WHITE, 0.25f); c.drawCircle(0f, 0f, ball, line)
-        val x = ball * 0.87f; r.set(-x, -x, x, x)
-        line.strokeWidth = radius * 0.03f; line.color = ColorUtils.setAlphaComponent(Color.WHITE, if (light) 170 else 75); c.drawArc(r, 208f, 40f, false, line); c.drawArc(r, 256f, 4f, false, line)
+        // Hot in the middle; on a light page the colour itself is what is seen
+        val hot = if (light) colour else ColorUtils.blendARGB(colour, Color.WHITE, 0.65f); val warm = if (light) colour else ColorUtils.blendARGB(colour, Color.WHITE, 0.22f)
+        val thin = radius * (if (small) 0.010f else 0.007f)
+        for (strand in STRANDS - 1 downTo 0) {
+            strand(radius * BASE, wild * if (strand == 0) 0.55f else 1f, strand)
+            if (strand == 0) light(c, colour, hot, radius * (if (small) 0.020f else 0.015f), 255) else light(c, colour, warm, thin, (125 + 90 * load).toInt())
+        }
+        if (kw == null) return
+        // The sparks: away from the loop, or into it
+        bolt.rewind()
+        for (i in 0 until (SPARKS * load + 2 * rough).toInt()) {
+            val from = noise(i * 13 + jolt * 57) * 2 * PI.toFloat(); var a = from; var out = radius * BASE
+            bolt.moveTo(out * cos(a), out * sin(a))
+            for (k in 1..4) {
+                out += (if (kw < 0f) -0.75f else 1f) * radius * (0.016f + 0.026f * noise(i * 29 + k * 7 + jolt * 57)); a += (noise(i * 41 + k * 11 + jolt * 57) - 0.5f) * 0.14f
+                bolt.lineTo(out * cos(a), out * sin(a))
+            }
+        }
+        light(c, colour, hot, thin, 235)
     }
 
-    /** What is under a surface at [at], its waves [high], [bends] of them (in radians over half the ball), moved by [phase] turns. */
-    private fun surface(ball: Float, at: Float, high: Float, bends: Float, phase: Float): Path = curve.apply {
-        rewind(); moveTo(-ball * 1.1f, ball * 1.1f)
-        for (i in 0..POINTS) { val x = -1.1f + 2.2f * i / POINTS; lineTo(ball * x, at + high * sin(bends * x + 2 * PI.toFloat() * phase)) }
-        lineTo(ball * 1.1f, ball * 1.1f); close()
+    /** One closed line around [base], at most [wild] away from it: slow waves, and the jolts over them. */
+    private fun strand(base: Float, wild: Float, n: Int) {
+        bolt.rewind()
+        for (i in 0 until POINTS) {
+            val slow = sin(2 * PI.toFloat() * (3 + n) * i / POINTS + (if (n % 2 == 0) 1f else -1f) * clock * (1.3f + 0.5f * n)) * 0.7f
+            val a = noise(i + jolt * 131 + n * 331); val b = noise(i + (jolt + 1) % NOISE.size * 131 + n * 331)
+            val out = base + wild * (slow + 1.5f * (a + (b - a) * between - 0.5f))
+            if (i == 0) bolt.moveTo(out * COS[i], out * SIN[i]) else bolt.lineTo(out * COS[i], out * SIN[i])
+        }
+        bolt.close()
     }
 
-    /** Small ones, faint, from the bottom up to the surface. */
-    private fun bubbles(c: Canvas, ball: Float, at: Float) {
-        if (at > ball * 0.6f) return
-        for (i in 0 until BUBBLES) {
-            val up = (rise + i * 0.381966f) % 1f; val x = ball * (0.72f * sin(i * 2.4f) + 0.03f * sin(2 * PI.toFloat() * (up * 2 + i * 0.3f)))
-            v.fill.color = ColorUtils.setAlphaComponent(Color.WHITE, (75 * sin(PI.toFloat() * up)).toInt())
-            c.drawCircle(x, ball * 0.92f + (at - ball * 0.92f) * up, ball * (0.012f + 0.006f * (i % 3)), v.fill)
-        }
+    private fun noise(i: Int) = NOISE[Math.floorMod(i * 31, NOISE.size)]
+
+    /** [bolt] in [core], with the light of [colour] around it. */
+    private fun light(c: Canvas, colour: Int, core: Int, wide: Float, alpha: Int) {
+        val line = v.line; line.strokeJoin = Paint.Join.ROUND
+        line.strokeWidth = wide * 3.6f; line.color = ColorUtils.setAlphaComponent(colour, alpha / 5); c.drawPath(bolt, line)
+        line.strokeWidth = wide; line.color = ColorUtils.setAlphaComponent(core, alpha); c.drawPath(bolt, line)
     }
 
     /** What it is doing, the power, its unit. */
-    private fun figures(c: Canvas, radius: Float) {
-        val small = radius < 150 * d; val kw = v.snapshot.powerKw; val size = radius * (if (small) 0.56f else 0.60f)
-        val word = v.text(if (v.snapshot.charging) R.string.charge_btn else if (kw == null || abs(kw) <= 0.5f) R.string.ch_ready else if (kw < 0f) R.string.sg_regen_short else R.string.ch_power)
-        v.write(c, word, 0f, -size * 0.52f - (if (small) 4 else 8) * d, 20f, t.textHero, radius * 1.2f, face = v.medium)
-        v.write(c, v.power(kw).first.removePrefix("−"), 0f, size * 0.34f, size / v.sp, t.textHero, radius * 1.45f, face = v.medium)
-        v.write(c, v.text(R.string.sg_unit_kw), 0f, size * 0.34f + (if (small) 32 else 42) * d, if (small) 20f else 22f, t.textHero, radius)
+    private fun figures(c: Canvas, radius: Float, colour: Int, small: Boolean) {
+        val kw = v.snapshot.powerKw; val size = radius * 0.52f; val still = kw == null || abs(kw) <= 0.5f
+        val word = v.text(if (v.snapshot.charging) R.string.charge_btn else if (still) R.string.ch_ready else if (kw!! < 0f) R.string.sg_regen_short else R.string.ch_power)
+        v.write(c, word, 0f, -size * 0.52f - (if (small) 4 else 8) * d, 20f, if (still) t.textSub else colour, radius * 0.95f, face = v.medium)
+        v.write(c, v.power(kw).first.removePrefix("−"), 0f, size * 0.34f, size / v.sp, t.textHero, radius * 1.22f, face = v.medium)
+        v.write(c, v.text(R.string.sg_unit_kw), 0f, size * 0.34f + (if (small) 32 else 42) * d, if (small) 20f else 22f, t.textSub, radius)
     }
 
     // ── The two minutes ──
@@ -209,7 +206,23 @@ internal class LiveOrb(private val v: SimpleGaugeView) {
         val late = (e.powerAgeMs + since.coerceAtMost(STALE_MS)) / 1000f
 
         shades(zero, y(most), y(-least), most)
-        val layer = c.saveLayer(left, top - 8 * d, right, bottom + 8 * d, null)
+        // Only the end that fades needs a layer of its own
+        val clear = left + (right - left) * 0.22f; val over = top - 8 * d; val below = bottom + 8 * d
+        c.save(); c.clipRect(clear, over, right, below); curve(c, kw, now, end, step, late, zero, ::y); c.restore()
+        val layer = c.saveLayer(left, over, clear, below, null)
+        curve(c, kw, now, end, step, late, zero, ::y)
+        if (faded != clear) { faded = clear; fade.shader = LinearGradient(left, 0f, clear, 0f, 0x18000000, OPAQUE, Shader.TileMode.CLAMP) }
+        c.drawRect(left, over, clear, below, fade)
+        c.restoreToCount(layer)
+
+        if (now != null) {
+            glow(c, end, y(now), 13 * d, colour, 190)
+            v.fill.color = t.needleCore; c.drawCircle(end, y(now), 4.5f * d, v.fill)
+        }
+    }
+
+    private fun curve(c: Canvas, kw: List<Float?>, now: Float?, end: Float, step: Float, late: Float, zero: Float, y: (Float) -> Float) {
+        val line = v.line
         var i = 0
         while (i < kw.size) {
             if (kw[i] == null) { i++; continue }
@@ -224,7 +237,7 @@ internal class LiveOrb(private val v: SimpleGaugeView) {
             if (i - from < 2) continue
             area.set(curve); area.lineTo(px, zero); area.lineTo(x(from), zero); area.close()
             for (up in listOf(true, false)) {
-                c.save(); if (up) c.clipRect(left, top - 8 * d, right, zero) else c.clipRect(left, zero, right, bottom + 8 * d)
+                c.save(); if (up) c.clipRect(-FAR, -FAR, FAR, zero) else c.clipRect(-FAR, zero, FAR, FAR)
                 v.fill.shader = if (up) shade else under; v.fill.color = OPAQUE; c.drawPath(area, v.fill); v.fill.shader = null
                 line.shader = if (up) above else null
                 line.color = if (up) OPAQUE else t.regen; line.alpha = 60; line.strokeWidth = 8 * d; c.drawPath(curve, line)
@@ -232,21 +245,13 @@ internal class LiveOrb(private val v: SimpleGaugeView) {
                 c.restore()
             }
         }
-        if (faded != right) { faded = right; fade.shader = LinearGradient(left, 0f, left + (right - left) * 0.22f, 0f, 0x18000000, OPAQUE, Shader.TileMode.CLAMP) }
-        c.drawRect(left, top - 8 * d, right, bottom + 8 * d, fade)
-        c.restoreToCount(layer)
-
-        if (now != null) {
-            glow(c, end, y(now), 13 * d, colour, 190)
-            v.fill.color = t.needleCore; c.drawCircle(end, y(now), 4.5f * d, v.fill)
-        }
     }
 
     private var shadesOf: List<Any>? = null
     private lateinit var above: Shader
     private lateinit var shade: Shader
     private lateinit var under: Shader
-    /** The curve's colours: the ball's at the same powers. */
+    /** The curve's colours: the loop's at the same powers. */
     private fun shades(zero: Float, top: Float, bottom: Float, most: Float) {
         val s = v.snapshot.scale; val of = listOf(t, zero, top, bottom, most, s); if (shadesOf == of) return
         shadesOf = of
@@ -278,10 +283,21 @@ internal class LiveOrb(private val v: SimpleGaugeView) {
         /** The least the curve's height stands for: small values stay small. */
         private const val KW_LEAST = 50f
         private const val OPAQUE = 0xFF shl 24
-        /** The liquid and the curve move at this pace while calm, and stops without news for this long. */
+        /** The loop and the curve move at this pace, and stops without news for this long. */
         private const val FRAME_MS = 33L
         private const val STALE_MS = 1_500L
-        private const val POINTS = 48
-        private const val BUBBLES = 11
+        private const val FAR = 10_000f
+        /** The middle of the loop, of the gauge's radius. */
+        private const val BASE = 0.82f
+        /** As far as its light goes: up to the top of the gauge, not cut there. */
+        private const val HALO = 1.03f
+        private const val STRANDS = 4
+        private const val POINTS = 108
+        private const val SPARKS = 11
+        /** After this the strands are all where they were. */
+        private const val TURN = (20 * PI).toFloat()
+        private val NOISE = java.util.Random(4).let { any -> FloatArray(4093) { any.nextFloat() } }
+        private val COS = FloatArray(POINTS) { cos(2 * PI * it / POINTS).toFloat() }
+        private val SIN = FloatArray(POINTS) { sin(2 * PI * it / POINTS).toFloat() }
     }
 }

@@ -1,5 +1,6 @@
 package app.mg4dash.ui
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -10,6 +11,7 @@ import android.os.SystemClock
 import androidx.core.graphics.ColorUtils
 import app.mg4dash.R
 import app.mg4dash.energy.DriveEnergy
+import app.mg4dash.energy.DrivePeak
 import app.mg4dash.energy.PowerTrace
 import app.mg4dash.ui.DriftGaugeThemes.ResolvedTheme
 import kotlin.math.exp
@@ -30,9 +32,10 @@ enum class Strip(val id: Int, val nameRes: Int) {
 
 /**
  * The small graph under a gauge, the same for all of them, on a side and on the cluster: one thin line in the gauge's colours, faint, gone
- * towards the past. It is there to be glanced at: no grid, and the only thing written is the battery's voltage, which no gauge tells.
+ * towards the past. It is there to be glanced at: no grid, and little written: the battery's voltage, which no gauge tells, and the
+ * drive's highest power when it is pinned there, with the seconds around it as a ghost behind the power's line.
  */
-internal class GaugeStrip(private val d: Float, private val sp: Float) {
+internal class GaugeStrip(private val context: Context, private val d: Float, private val sp: Float) {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textSize = 20f * sp; fontFeatureSettings = "tnum" }
@@ -71,23 +74,32 @@ internal class GaugeStrip(private val d: Float, private val sp: Float) {
         if (shown !== energy) { shown = energy; shownAt = ms }
         // The readings go on to the left until the next ones
         val late = (energy.powerAgeMs + (if (still) 0L else (ms - shownAt).coerceAtMost(STALE_MS))) / 1000f
-        val left = w * SIDE; val right = w - left
+        val right = w * (1 - SIDE); var left = w * SIDE
+        words.color = t.textSub; val base = (top + bottom) / 2 + 7 * sp
+        val peak = energy.peak?.takeIf { t.peak }
+        if (peak != null) {
+            val said = context.getString(R.string.sg_peak_kw, peak.kw.roundToInt()); val wide = words.measureText(said)
+            // Alone there, it is in the middle
+            c.drawText(said, if (kind == Strip.OFF) (w - wide) / 2 else left, base, words); left += wide + 10 * d
+        }
         when (kind) {
             Strip.OFF -> {}
             Strip.POWER -> {
-                val most = high.to(maxOf(KW_LEAST, energy.power.most { it }, kw ?: 0f) * 1.06f, still)
+                val most = high.to(maxOf(KW_LEAST, energy.power.most { it }, kw ?: 0f, peak?.kw ?: 0f) * 1.06f, still)
                 val least = low.to(maxOf(KW_LEAST / 3f, energy.power.most { -it }, -(kw ?: 0f)) * 1.06f, still)
                 val zero = top + (bottom - top) * most / (most + least)
                 line.shader = fade(t.tickMinor, 70, left, right); line.strokeWidth = d; c.drawLine(left, zero, right, zero, line)
+                if (peak != null) ghost(c, peak, left, right, t) { zero - it / (most + least) * (bottom - top) }
                 curve(c, energy.power, kw, left, right, late, zero, listOf(t.cruise, t.regen)) { zero - it / (most + least) * (bottom - top) }
             }
             Strip.BATTERY -> {
                 val now = energy.volts.lastOrNull { it != null } ?: return
                 val some = energy.volts.filterNotNull(); val middle = (some.max() + some.min()) / 2; val half = maxOf(VOLTS_LEAST, some.max() - some.min()) / 2 * 1.06f
                 val most = high.to(middle + half, still); val least = low.to(middle - half, still)
-                words.color = t.textSub; val said = "${now.roundToInt()} V"
-                c.drawText(said, left, (top + bottom) / 2 + 7 * sp, words)
-                curve(c, energy.volts, energy.volts.last(), left + words.measureText(said) + 10 * d, right, late, bottom, listOf(t.hv)) { bottom - (it - least) / (most - least) * (bottom - top) }
+                // At the line's end: it is the value now
+                val said = "${now.roundToInt()} V"; val wide = words.measureText(said)
+                c.drawText(said, right - wide, base, words)
+                curve(c, energy.volts, energy.volts.last(), left, right - wide - 8 * d, late, bottom, listOf(t.hv)) { bottom - (it - least) / (most - least) * (bottom - top) }
             }
             Strip.CONSUMPTION -> bars(c, energy, left, top, right, bottom, t)
         }
@@ -121,6 +133,21 @@ internal class GaugeStrip(private val d: Float, private val sp: Float) {
         if (now != null) { fill.shader = null; fill.color = ColorUtils.setAlphaComponent(colours[if (colours.size > 1 && now < 0f) 1 else 0], 220); c.drawCircle(end, y(now), 3 * d, fill) }
     }
 
+    /** The seconds around the drive's highest power, over the whole width: still, behind the line that moves, at the same height for the same power. */
+    private fun ghost(c: Canvas, peak: DrivePeak, left: Float, right: Float, t: ResolvedTheme, y: (Float) -> Float) {
+        val step = (right - left) / (peak.around.size - 1); var px = 0f; var py = 0f; var on = false
+        curve.rewind()
+        peak.around.forEachIndexed { i, kw ->
+            if (kw == null) { on = false; return@forEachIndexed }
+            val x = left + i * step; val at = y(kw)
+            // Through each value, level there: the peak is as high as it was
+            if (on) curve.cubicTo((px + x) / 2, py, (px + x) / 2, at, x, at) else curve.moveTo(x, at)
+            px = x; py = at; on = true
+        }
+        line.shader = null; line.color = ColorUtils.setAlphaComponent(t.textSub, 75); line.strokeWidth = 1.5f * d; c.drawPath(curve, line)
+        fill.shader = null; fill.color = ColorUtils.setAlphaComponent(t.textSub, 190); c.drawCircle(left + DrivePeak.AROUND * step, y(peak.kw), 2.5f * d, fill)
+    }
+
     /** A thin bar for each km, and the trip's average across them. */
     private fun bars(c: Canvas, e: DriveEnergy, left: Float, top: Float, right: Float, bottom: Float, t: ResolvedTheme) {
         val full = maxOf(CONS_LEAST, (e.lastKms.maxOrNull() ?: 0f) * 1.05f); val slot = (right - left) / DriveEnergy.KMS; val wide = slot * 0.42f
@@ -138,7 +165,7 @@ internal class GaugeStrip(private val d: Float, private val sp: Float) {
 
     companion object {
         /** Its height, and what is free above and under it: in all, what the gauge leaves. */
-        private const val HEIGHT = 38f; private const val HEIGHT_CLUSTER = 30f
+        private const val HEIGHT = 38f; private const val HEIGHT_CLUSTER = 30f; private const val HEIGHT_TEXT = 18f
         private const val ABOVE = 8f; private const val UNDER = 14f; private const val UNDER_CLUSTER = 8f
         private const val SIDE = 0.12f
         /** The least the height stands for: small values stay small. */
@@ -148,8 +175,9 @@ internal class GaugeStrip(private val d: Float, private val sp: Float) {
         private const val STALE_MS = 1_500L
         private const val FAR = 10_000f
 
-        /** The height [strip] takes from a gauge. */
-        fun room(strip: Strip, cluster: Boolean, d: Float): Float = if (strip == Strip.OFF) 0f else if (cluster) (ABOVE + HEIGHT_CLUSTER + UNDER_CLUSTER) * d else (ABOVE + HEIGHT + UNDER) * d
+        /** The height taken from a gauge in the look [t]: a graph's, or one line of text's. */
+        fun room(t: ResolvedTheme, cluster: Boolean, d: Float): Float = if (!t.under) 0f else
+            (ABOVE + (if (t.strip == Strip.OFF) HEIGHT_TEXT else if (cluster) HEIGHT_CLUSTER else HEIGHT)) * d + under(cluster, d)
         fun under(cluster: Boolean, d: Float) = (if (cluster) UNDER_CLUSTER else UNDER) * d
         fun above(d: Float) = ABOVE * d
     }

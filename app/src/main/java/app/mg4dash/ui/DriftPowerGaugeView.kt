@@ -58,7 +58,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         }
 
     /** For the small graph under it only: not needed without one. */
-    internal var energy = DriveEnergy(); set(v) { if (field !== v) { field = v; if (targetTheme.strip != Strip.OFF) invalidate() } }
+    internal var energy = DriveEnergy(); set(v) { if (field !== v) { field = v; if (targetTheme.under) invalidate() } }
 
     internal var staticForTest = false
     private val physics = DriftGaugePhysics()
@@ -77,7 +77,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     // Cached typefaces
     private val d = if (cluster) 1f else resources.displayMetrics.density
     private val sp = if (cluster) 1f else resources.displayMetrics.scaledDensity
-    private val strip = GaugeStrip(d, sp)
+    private val strip = GaugeStrip(context, d, sp)
     private val heroFont: Typeface = Themes.valueFont(context)
     private val medFont: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val boldFont: Typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -357,7 +357,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
 
         val theme = seated(activeTheme)
         // What the small graph leaves for the gauge
-        val free = h - GaugeStrip.room(theme.strip, cluster, d)
+        val free = h - GaugeStrip.room(theme, cluster, d)
         ensureScaleStringCache()
 
         val displayKw = physics.shownKw

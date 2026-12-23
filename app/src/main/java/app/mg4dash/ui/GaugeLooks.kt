@@ -14,6 +14,8 @@ enum class GaugePart(val key: String, val colour: Boolean = true) {
     THEME("set", colour = false),
     /** The small graph under one gauge ([Strip]). */
     STRIP("strip", colour = false),
+    /** 1: the drive's highest power is pinned under one gauge. */
+    PEAK("peak", colour = false),
 
     // What a theme gives: the needle, the red zone and the regeneration, the lit power and its glow, a colour for each drive mode, then what goes with them
     NEEDLE_COLOUR("ndl"), REDLINE("red"), REGEN("regen"),
@@ -113,6 +115,10 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
     fun stripOf(gauge: Gauge): Strip = Strip.of(of(gauge, GaugePart.STRIP)) ?: gauge.strip
     fun with(gauge: Gauge, strip: Strip): GaugeLook = with(gauge, GaugePart.STRIP, strip.id.takeIf { strip != gauge.strip })
 
+    /** Whether the drive's highest power is pinned under [gauge]. */
+    fun peakOf(gauge: Gauge): Boolean = of(gauge, GaugePart.PEAK) == 1
+    fun withPeak(gauge: Gauge, on: Boolean): GaugeLook = with(gauge, GaugePart.PEAK, 1.takeIf { on })
+
     /** Saved as "set=7;arc.set=4;arc.strip=1". */
     fun encode(): String {
         fun Map<GaugePart, Int>.said(of: String) = GaugePart.entries.mapNotNull { p -> this[p]?.let { "$of${p.key}=$it" } }
@@ -147,7 +153,7 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
         t = t.copy(accent = lit, cruise = lit, boost = ColorUtils.blendARGB(lit, Color.WHITE, 0.30f), needleGlow = lit, wellAmbient = ColorUtils.setAlphaComponent(lit, 60))
 
         return t.copy(
-            strip = stripOf(gauge),
+            strip = stripOf(gauge), peak = peakOf(gauge),
             textHero = readable(t.textHero, back, 4.5), textSub = readable(t.textSub, back, 4.5), chipText = readable(t.chipText, back, 4.5),
             accent = readable(t.accent, back, 3.1), cruise = readable(t.cruise, back, 3.1), boost = readable(t.boost, back, 3.1), needleCore = readable(t.needleCore, back, 3.1),
             redline = readable(t.redline, back, 3.1), regen = readable(t.regen, back, 3.1), hv = readable(t.hv, back, 3.1), tickMajor = readable(t.tickMajor, back, 3.1),
@@ -176,6 +182,7 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
                 val gauge = if ('.' in name) Gauge.of(name.substringBefore('.')) ?: return@forEach else null
                 when (name.substringAfter('.')) {
                     GaugePart.THEME.key -> ColourTheme.entries.firstOrNull { it.id == value }?.let { look = if (gauge == null) look.with(it) else look.with(gauge, it) }
+                    GaugePart.PEAK.key -> if (gauge != null && value == 1) look = look.withPeak(gauge, true)
                     GaugePart.STRIP.key -> if (gauge != null) Strip.of(value)?.takeIf { it in gauge.strips }?.let { look = look.with(gauge, it) }
                 }
             }

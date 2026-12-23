@@ -81,7 +81,7 @@ class PowerGaugeTextTest {
     private fun cluster(bad: MutableSet<String>) {
         val tile = app.mg4dash.cluster.ClusterGaugeView(RuntimeEnvironment.getApplication()).at(260, 260)
         for (g in Gauge.entries) for (strip in STRIPS) for (kw in listOf(null, -48.4f, 0f, 13f, 148.6f)) {
-            tile.bind(g.onCluster, sample(kw).copy(packVolts = 374f, packAmps = (kw ?: 0f) * 2.67f, speedKmh = 80f, driveMode = 3, driftTheme = GaugeLook().with(g, strip).theme(g, 3)), animateMs = 0L)
+            tile.bind(g.onCluster, sample(kw).copy(packVolts = 374f, packAmps = (kw ?: 0f) * 2.67f, speedKmh = 80f, driveMode = 3, driftTheme = GaugeLook().with(g, strip.first).withPeak(g, strip.second).theme(g, 3)), animateMs = 0L)
             if (g.dial) tile.dial.setSnapshotForTest(DriftGaugeTelemetry(kw = kw, amps = (kw ?: 0f) * 2.67f, consPer100 = if ((kw ?: 0f) < 0) -12.4f else 16.4f, tripAvgPer100 = 15.6f, speedKmh = 80f), peakDrawKw = 148f)
             val at = "cluster $g $strip $kw"; val texts = solid(draw(tile, 1f, at, bad))
             assertTrue("$at: ${texts.map { it.text }}", texts.size >= 3)
@@ -146,7 +146,7 @@ class PowerGaugeTextTest {
     private fun dials(page: SimpleDrivingPage, density: Float, bad: MutableSet<String>) {
         val g = page.gauge
         for (dial in Gauge.DIALS) for (strip in STRIPS) for (kw in listOf(-48.4f, 0f, 13f, 148.6f)) {
-            pose(page, dial, kw, look = GaugeLook().with(dial, strip)); g.energy = sample(kw).energy
+            pose(page, dial, kw, look = GaugeLook().with(dial, strip.first).withPeak(dial, strip.second)); g.energy = sample(kw).energy
             val at = "$dial $strip $kw"
             val texts = solid(draw(g, density, at, bad))
             assertTrue("$at: ${texts.map { it.text }}", texts.size >= 3)
@@ -172,7 +172,7 @@ class PowerGaugeTextTest {
         val g = page.simple
         assertTrue("shown on the other side", g.isShown && g.width > 300)
         for (gauge in Gauge.entries.filter { !it.dial }) for (strip in STRIPS) for (kw in listOf(null, -48.4f, 148.6f)) {
-            g.kind = gauge.kind; g.theme = GaugeLook().with(gauge, strip).theme(gauge, 3); g.snapshot = sample(kw)
+            g.kind = gauge.kind; g.theme = GaugeLook().with(gauge, strip.first).withPeak(gauge, strip.second).theme(gauge, 3); g.snapshot = sample(kw)
             val texts = draw(g, density, "$gauge $kw", bad)
             assertTrue("$gauge $strip $kw", texts.size >= 3)
             rules(texts, g, "$gauge $strip $kw", bad)
@@ -227,7 +227,7 @@ class PowerGaugeTextTest {
 
     companion object {
         /** The whole room, then what the small graphs leave: the one with something written stands for them all. */
-        private val STRIPS = listOf(Strip.OFF, Strip.BATTERY)
+        private val STRIPS = listOf(Strip.OFF to false, Strip.OFF to true, Strip.BATTERY to false, Strip.BATTERY to true)
 
         /** [gauge] on the Tyres tab, first of [all]; null: none there. */
         fun choose(prefs: Prefs, gauge: Gauge?, all: List<Gauge> = listOfNotNull(gauge)) = GaugeSet(prefs).run {

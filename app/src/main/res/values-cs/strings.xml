@@ -2086,6 +2086,8 @@
     <string name="sg_preset">Původní</string>
     <string name="sg_same">Jako všechny</string>
     <string name="sg_hold">Podržením ukazatele mu dáte vlastní barvy a malý graf</string>
+    <string name="sg_peak_pin">Špička jízdy</string>
+    <string name="sg_peak_kw">Špička %1$d kW</string>
     <string name="sg_strip">Malý graf pod ním</string>
     <string name="sg_strip_hv">VN baterie</string>
     <string name="sg_c_amber">Jantarová</string>

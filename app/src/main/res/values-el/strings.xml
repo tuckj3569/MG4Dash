@@ -2086,6 +2086,8 @@
     <string name="sg_preset">Αρχικά</string>
     <string name="sg_same">Όπως όλες</string>
     <string name="sg_hold">Κρατήστε πατημένη μια ένδειξη για χρώματα και μικρό γράφημα</string>
+    <string name="sg_peak_pin">Αιχμή διαδρομής</string>
+    <string name="sg_peak_kw">Αιχμή %1$d kW</string>
     <string name="sg_strip">Μικρό γράφημα από κάτω</string>
     <string name="sg_strip_hv">Μπαταρία HV</string>
     <string name="sg_c_amber">Κεχριμπαρί</string>

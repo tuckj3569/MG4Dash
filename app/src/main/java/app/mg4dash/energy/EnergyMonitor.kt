@@ -264,7 +264,7 @@ object EnergyMonitor {
                     _sinceStart.value = Totals()
                     _tripStartSoc.value = soc
                     tripStartedAt = now; tripStartedTick = tick
-                    tripSeq++
+                    tripSeq++; PowerTrace.newDrive()
                 } else if (step == TripStep.START_KM && km != null) {
                     startKm = km
                 }

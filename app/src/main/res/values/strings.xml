@@ -2086,6 +2086,8 @@
     <string name="sg_preset">Original</string>
     <string name="sg_same">Same as all</string>
     <string name="sg_hold">Hold a gauge for its own colours and small graph</string>
+    <string name="sg_peak_pin">Peak of the drive</string>
+    <string name="sg_peak_kw">Peak %1$d kW</string>
     <string name="sg_strip">Small graph under it</string>
     <string name="sg_strip_hv">HV battery</string>
     <string name="sg_c_amber">Amber</string>

@@ -6,6 +6,7 @@ import android.view.View
 import app.mg4dash.energy.ConsumptionCurve.Curves
 import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.energy.EnergyMonitor.Totals
+import app.mg4dash.energy.DrivePeak
 import app.mg4dash.energy.PowerTrace
 import app.mg4dash.ui.Gauge
 import app.mg4dash.ui.GaugeLook
@@ -68,8 +69,8 @@ class EnergyGaugesTest {
     private fun near(p: Int, c: Int, by: Int) = listOf(16, 8, 0).all { kotlin.math.abs((p shr it and 255) - (c shr it and 255)) < by }
 
     /** [g] with [strip] under it, in the page's size or in the cluster's: what is drawn there. */
-    private fun under(g: Gauge, strip: Strip, e: DriveEnergy, kw: Float = 20f, cluster: Boolean = false): Bitmap {
-        val ctx = RuntimeEnvironment.getApplication(); val size = if (cluster) 371 else 588; val theme = GaugeLook().with(g, strip).theme(g, 3); val snap = PowerGaugeTextTest.sample(kw).copy(energy = e, driftTheme = theme)
+    private fun under(g: Gauge, strip: Strip, e: DriveEnergy, kw: Float = 20f, cluster: Boolean = false, peak: Boolean = false): Bitmap {
+        val ctx = RuntimeEnvironment.getApplication(); val size = if (cluster) 371 else 588; val theme = GaugeLook().with(g, strip).withPeak(g, peak).theme(g, 3); val snap = PowerGaugeTextTest.sample(kw).copy(energy = e, driftTheme = theme)
         val v: View = if (cluster) app.mg4dash.cluster.ClusterGaugeView(ctx) else if (g.dial) app.mg4dash.ui.DriftPowerGaugeView(ctx) else SimpleGaugeView(ctx)
         val side = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY); v.measure(side, side); v.layout(0, 0, size, size)
         when (v) {
@@ -77,7 +78,7 @@ class EnergyGaugesTest {
             is app.mg4dash.ui.DriftPowerGaugeView -> { v.energy = e; v.setThemeForTest(theme); v.setSnapshotForTest(app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry(kw = kw)) }
             is SimpleGaugeView -> { v.kind = g.kind; v.theme = theme; v.snapshot = snap }
         }
-        val room = app.mg4dash.ui.GaugeStrip.room(Strip.POWER, cluster, 1f).toInt()
+        val room = app.mg4dash.ui.GaugeStrip.room(GaugeLook().with(g, Strip.POWER).theme(g, 3), cluster, 1f).toInt()
         val all = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xFF101418.toInt()); v.draw(Canvas(it)) }
         return Bitmap.createBitmap(all, 0, size - room, size, room)
     }
@@ -91,6 +92,30 @@ class EnergyGaugesTest {
         }
         // Without one nothing of the past is seen, except in the gauge that is about it
         for (g in Gauge.entries - Gauge.HISTORY) assertTrue("$g", under(g, Strip.OFF, base).sameAs(under(g, Strip.OFF, DriveEnergy())))
+    }
+
+    /** The highest power of the drive: frozen with the seconds around it, beaten by a higher one only, gone with the drive. */
+    @Test fun thePeakOfTheDrive() {
+        PowerTrace.clearForTest(); val from = 2_000_000L; fun at(s: Int) = from + s * 1000L
+        fun drive(s: Int) = 20f + 100f * maxOf(0f, 1f - kotlin.math.abs(s - 30) / 5f)
+        for (s in 0..29) PowerTrace.add(at(s), minOf(8f, drive(s)), 80f); assertNull("too little to be one", PowerTrace.peak())
+        PowerTrace.clearForTest(); for (s in 0..30) PowerTrace.add(at(s), drive(s), 80f)
+        PowerTrace.peak()!!.let { assertEquals(120f, it.kw, 0f); assertEquals(120f, it.around[DrivePeak.AROUND]!!, 0f); assertEquals(100f, it.around[DrivePeak.AROUND - 1]!!, 0.1f); assertTrue("not yet", it.around.drop(DrivePeak.AROUND + 1).all { v -> v == null }) }
+        for (s in 31..45) PowerTrace.add(at(s), drive(s), 80f)
+        val pinned = PowerTrace.peak()!!; assertEquals(pinned.around, pinned.around.reversed()); assertTrue(pinned.around.none { it == null })
+        for (s in 46..400) PowerTrace.add(at(s), if (s % 40 == 0) 119f else -30f, 80f); assertEquals("frozen", pinned, PowerTrace.peak())
+        PowerTrace.seen(at(400) + 300, 131f); assertEquals("read in between", 131f, PowerTrace.peak()!!.kw, 0f); assertEquals(131f, PowerTrace.peak()!!.around[DrivePeak.AROUND]!!, 0f)
+        PowerTrace.seen(at(500), 180f); assertEquals("not while driving", 131f, PowerTrace.peak()!!.kw, 0f)
+        PowerTrace.newDrive(); assertNull(PowerTrace.peak()); PowerTrace.add(at(501), 40f, 50f); assertEquals("each drive its own", 40f, PowerTrace.peak()!!.kw, 0f)
+    }
+
+    /** Pinned under every gauge that asks for it, whatever graph it has; under the others it is not seen. */
+    @Test fun thePeakPinned() {
+        val none = base.copy(peak = null)
+        for (cluster in listOf(false, true)) for (g in Gauge.entries) for (strip in g.strips) {
+            assertFalse("$g $strip $cluster", under(g, strip, base, cluster = cluster, peak = true).sameAs(under(g, strip, none, cluster = cluster, peak = true)))
+            assertTrue("$g $strip $cluster", under(g, strip, base, cluster = cluster).sameAs(under(g, strip, none, cluster = cluster)))
+        }
     }
 
     /** The power used over the line, what was recovered under it, in their own colours, and fainter than the gauge. */

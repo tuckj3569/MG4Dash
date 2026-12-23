@@ -18,6 +18,7 @@ import app.mg4dash.cluster.ClusterHardware
 import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.energy.EnergyMonitor
 import app.mg4dash.energy.InstantCons
+import app.mg4dash.energy.PowerTrace
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
 import app.mg4dash.ui.DriftGaugeMath.PowerScale
@@ -186,7 +187,8 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
         lastAmps = amps
         // As often as the simple gauges
         val now = SystemClock.elapsedRealtime()
-        if (gauge.targetTheme.strip != Strip.OFF && now - energyAt >= SIMPLE_POLL_MS) {
+        if (kw != null && !plugged && !madeUp) PowerTrace.seen(now, kw)
+        if (gauge.targetTheme.under && now - energyAt >= SIMPLE_POLL_MS) {
             energyAt = now
             gauge.energy = if (madeUp) DriveEnergy.demo(now, DriftGaugeMath::demoKw) else DriveEnergy.read()
         }

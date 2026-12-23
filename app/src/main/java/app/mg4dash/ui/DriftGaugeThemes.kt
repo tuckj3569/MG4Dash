@@ -168,7 +168,12 @@ object DriftGaugeThemes {
         val faceFinish: FaceFinish,
         /** The small graph under the gauge. */
         val strip: Strip = Strip.OFF,
+        /** The drive's highest power is pinned there. */
+        val peak: Boolean = false,
     ) {
+        /** Whether the gauge leaves room for something under it. */
+        val under: Boolean get() = strip != Strip.OFF || peak
+
         /** The colour of the power [kw]: the drive mode's, then quickly the red zone's; the regeneration's below zero. */
         fun powerAt(kw: Float, scale: DriftGaugeMath.PowerScale): Int {
             val red = scale.peakKw * RED; val calm = red * CALM
@@ -318,6 +323,7 @@ object DriftGaugeThemes {
             vignettePulse = a.vignettePulse + (b.vignettePulse - a.vignettePulse) * k,
             faceFinish = snap.faceFinish,
             strip = b.strip,
+            peak = b.peak,
         )
     }
 

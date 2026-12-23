@@ -2086,6 +2086,8 @@
     <string name="sg_preset">Originale</string>
     <string name="sg_same">Come tutti</string>
     <string name="sg_hold">Pressione lunga su un indicatore: colori e piccolo grafico</string>
+    <string name="sg_peak_pin">Picco del viaggio</string>
+    <string name="sg_peak_kw">Picco %1$d kW</string>
     <string name="sg_strip">Piccolo grafico sotto</string>
     <string name="sg_strip_hv">Batteria HV</string>
     <string name="sg_c_amber">Ambra</string>

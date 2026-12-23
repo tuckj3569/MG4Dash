@@ -2086,6 +2086,8 @@
     <string name="sg_preset">D\'origine</string>
     <string name="sg_same">Comme toutes</string>
     <string name="sg_hold">Appui long sur une jauge : ses couleurs et son petit graphique</string>
+    <string name="sg_peak_pin">Pic du trajet</string>
+    <string name="sg_peak_kw">Pic %1$d kW</string>
     <string name="sg_strip">Petit graphique dessous</string>
     <string name="sg_strip_hv">Batterie HT</string>
     <string name="sg_c_amber">Ambre</string>

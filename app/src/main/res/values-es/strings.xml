@@ -2086,6 +2086,8 @@
     <string name="sg_preset">Original</string>
     <string name="sg_same">Como todos</string>
     <string name="sg_hold">Pulsación larga en un indicador: sus colores y su gráfico</string>
+    <string name="sg_peak_pin">Pico del viaje</string>
+    <string name="sg_peak_kw">Pico %1$d kW</string>
     <string name="sg_strip">Gráfico pequeño debajo</string>
     <string name="sg_strip_hv">Batería AT</string>
     <string name="sg_c_amber">Ámbar</string>

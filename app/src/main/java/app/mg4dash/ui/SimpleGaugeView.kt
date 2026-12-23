@@ -58,7 +58,7 @@ class SimpleGaugeView(context: Context, private val cluster: Boolean = false) : 
     private val r = RectF()
     private var back: LinearGradient? = null
     private val energy = EnergyGauges(this)
-    private val strip = GaugeStrip(d, sp)
+    private val strip = GaugeStrip(context, d, sp)
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES; describe() }
 
@@ -118,7 +118,7 @@ class SimpleGaugeView(context: Context, private val cluster: Boolean = false) : 
 
     private fun gauge(c: Canvas, w: Float, h: Float) {
         if (kind == GaugeKind.TYRES) return tyres(c, w, h)
-        val free = h - GaugeStrip.room(theme.strip, cluster, d)
+        val free = h - GaugeStrip.room(theme, cluster, d)
         if (kind.id >= GaugeKind.HISTORY.id) energy.draw(c, w, free) else arc(c, w, free, shown())
         if (free < h) strip.draw(c, w, free + GaugeStrip.above(d), h - GaugeStrip.under(cluster, d), snapshot.energy, energy.kw ?: snapshot.powerKw, theme, still = !isAttachedToWindow)
     }

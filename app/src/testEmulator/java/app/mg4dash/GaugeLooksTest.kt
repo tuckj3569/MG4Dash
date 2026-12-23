@@ -108,7 +108,7 @@ class GaugeLooksTest {
     }
 
     @Test fun everyPartIsSeenAndKept() {
-        for (g in listOf(Gauge.ARC, Gauge.DRIFT)) for (part in GaugePart.entries - GaugePart.STRIP) {
+        for (g in listOf(Gauge.ARC, Gauge.DRIFT)) for (part in GaugePart.entries - GaugePart.STRIP - GaugePart.PEAK) {
             val mode = if (part in GaugePart.MODES) modes.first { GaugePart.ofMode(it) == part } else 3
             val before = GaugeLook().theme(g, mode)
             val value = when (part) {
@@ -145,7 +145,10 @@ class GaugeLooksTest {
             assertEquals("the theme goes, it stays", s, look.with(g, null).stripOf(g)); for (o in Gauge.entries - g) assertEquals(o.strip, look.stripOf(o))
             assertEquals("as it came: nothing kept", GaugeLook(), GaugeLook().with(g, s).with(g, g.strip))
         }
-        assertEquals("arc.strip=3", GaugeLook().with(Gauge.ARC, Strip.BATTERY).encode())
+        for (g in Gauge.entries) {
+            val look = GaugeLook().withPeak(g, true); assertEquals(listOf(g), Gauge.entries.filter { look.theme(it, 3).peak }); assertEquals(look, GaugeLook.decode(look.encode())); assertEquals(g.strip, look.stripOf(g)); assertEquals(GaugeLook(), look.withPeak(g, false))
+        }
+        assertEquals(GaugeLook(), GaugeLook.decode("peak=1;arc.peak=2")); assertEquals("arc.strip=3", GaugeLook().with(Gauge.ARC, Strip.BATTERY).encode())
         assertEquals(GaugeLook(), GaugeLook.decode("strip=1;history.strip=2;arc.strip=9;later.strip=1")); assertEquals(Strip.entries.size, Strip.entries.map { it.id }.toSet().size)
     }
 

@@ -2088,6 +2088,8 @@ sg_regen_short|REGEN|RÉCUP|REKUP|RECUP|RECUP|REGEN|REJEN|REKUP|ΑΝΑΚΤ
 sg_preset|Original|D'origine|Original|Original|Originale|Origineel|Orijinal|Původní|Αρχικά
 sg_same|Same as all|Comme toutes|Wie alle|Como todos|Come tutti|Zoals alle|Tümü gibi|Jako všechny|Όπως όλες
 sg_hold|Hold a gauge for its own colours and small graph|Appui long sur une jauge : ses couleurs et son petit graphique|Anzeige lange drücken: eigene Farben und kleine Grafik|Pulsación larga en un indicador: sus colores y su gráfico|Pressione lunga su un indicatore: colori e piccolo grafico|Houd een meter ingedrukt voor eigen kleuren en grafiek|Kendi renkleri ve küçük grafiği için göstergeye uzun basın|Podržením ukazatele mu dáte vlastní barvy a malý graf|Κρατήστε πατημένη μια ένδειξη για χρώματα και μικρό γράφημα
+sg_peak_pin|Peak of the drive|Pic du trajet|Spitze der Fahrt|Pico del viaje|Picco del viaggio|Piek van de rit|Sürüşün tepesi|Špička jízdy|Αιχμή διαδρομής
+sg_peak_kw|Peak %1$d kW|Pic %1$d kW|Spitze %1$d kW|Pico %1$d kW|Picco %1$d kW|Piek %1$d kW|Tepe %1$d kW|Špička %1$d kW|Αιχμή %1$d kW
 sg_strip|Small graph under it|Petit graphique dessous|Kleine Grafik darunter|Gráfico pequeño debajo|Piccolo grafico sotto|Kleine grafiek eronder|Altındaki küçük grafik|Malý graf pod ním|Μικρό γράφημα από κάτω
 sg_strip_hv|HV battery|Batterie HT|HV-Batterie|Batería AT|Batteria HV|HV-accu|YG batarya|VN baterie|Μπαταρία HV
 sg_c_amber|Amber|Ambre|Bernstein|Ámbar|Ambra|Amber|Kehribar|Jantarová|Κεχριμπαρί

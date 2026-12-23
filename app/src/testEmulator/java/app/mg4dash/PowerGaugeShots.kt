@@ -27,6 +27,10 @@ import java.util.concurrent.TimeUnit
 class PowerGaugeShots {
     private val dir = File("build/screenshots/power-gauge").apply { mkdirs() }
 
+    /** A minute and a half in town, a pull, and back. */
+    private val stops = listOf(0 to 4f, 8 to 38f, 14 to 24f, 30 to 27f, 36 to 9f, 41 to -28f, 47 to -6f, 52 to 0f, 58 to 0f, 63 to 88f, 68 to 146f, 73 to 62f, 80 to 31f, 96 to 34f, 101 to 12f, 106 to -46f, 111 to -18f, 114 to 8f, 119 to 64f)
+    private fun drive(s: Int): Float { val i = stops.indexOfLast { it.first <= s }.coerceAtMost(stops.size - 2); val (a, x) = stops[i]; val (b, y) = stops[i + 1]; val k = (s - a).toFloat() / (b - a); return x + (y - x) * k * k * (3 - 2 * k) + 1.6f * kotlin.math.sin(s * 1.9f) }
+
     private fun shot(name: String, light: Boolean, gauge: Gauge?, mode: Int = DriftGaugeThemes.MODE_NORMAL, tyres: Boolean = false) {
         val prefs = Prefs(RuntimeEnvironment.getApplication())
         prefs.raw.edit().clear().putBoolean("tutorial_shortcuts_seen", true).commit()
@@ -86,8 +90,6 @@ class PowerGaugeShots {
     @Test fun live() {
         val ctx = RuntimeEnvironment.getApplication(); val prefs = Prefs(ctx)
         fun exact(w: Int) = android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY)
-        val stops = listOf(0 to 4f, 8 to 38f, 14 to 24f, 30 to 27f, 36 to 9f, 41 to -28f, 47 to -6f, 52 to 0f, 58 to 0f, 63 to 88f, 68 to 146f, 73 to 62f, 80 to 31f, 96 to 34f, 101 to 12f, 106 to -46f, 111 to -18f, 114 to 8f, 119 to 64f)
-        fun drive(s: Int): Float { val i = stops.indexOfLast { it.first <= s }.coerceAtMost(stops.size - 2); val (a, x) = stops[i]; val (b, y) = stops[i + 1]; val k = (s - a).toFloat() / (b - a); return x + (y - x) * k * k * (3 - 2 * k) + 1.6f * kotlin.math.sin(s * 1.9f) }
         for (g in listOf(Gauge.LIVE, Gauge.ORB)) for (look in listOf("side", "cluster")) {
             prefs.raw.edit().clear().putInt("home_style", 1).commit()
             val side = if (look == "cluster") 260 else 588
@@ -111,11 +113,12 @@ class PowerGaugeShots {
         fun exact(w: Int) = android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY)
         fun <T : android.view.View> T.at(w: Int) = apply { measure(exact(w), exact(w)); layout(0, 0, w, w) }
         val tile = app.mg4dash.cluster.ClusterGaugeView(ctx).at(260); val dial = app.mg4dash.ui.DriftPowerGaugeView(ctx).at(588); val simple = app.mg4dash.ui.SimpleGaugeView(ctx).at(588)
-        for (cluster in listOf(false, true)) for ((part, gauges) in Gauge.entries.chunked(4).withIndex()) {
+        for (peak in listOf(false, true)) for (cluster in listOf(false, true)) for ((part, gauges) in Gauge.entries.chunked(4).withIndex()) {
             val side = if (cluster) 260 else 588; val kinds = app.mg4dash.ui.Strip.entries
             val sheet = Bitmap.createBitmap((side + 8) * gauges.size, (side + 8) * kinds.size, Bitmap.Config.ARGB_8888); val c = Canvas(sheet); c.drawColor(0xFF666666.toInt())
             gauges.forEachIndexed { x, g -> kinds.forEachIndexed { y, k -> if (k in g.strips) {
-                val theme = app.mg4dash.ui.GaugeLook().with(g, k).theme(g, 3); val snap = PowerGaugeTextTest.sample(64f).copy(packVolts = 374f, packAmps = 171f, speedKmh = 75f, driveMode = 3, driftTheme = theme)
+                val theme = app.mg4dash.ui.GaugeLook().with(g, k).withPeak(g, peak).theme(g, 3); val snap = PowerGaugeTextTest.sample(64f).copy(packVolts = 374f, packAmps = 171f, speedKmh = 75f, driveMode = 3, driftTheme = theme)
+                    .let { it.copy(energy = it.energy.copy(power = List(120) { s -> drive(s) }, volts = List(120) { s -> 392f - drive(s) * 0.16f }, powerAgeMs = 0, peak = app.mg4dash.energy.DrivePeak(148f, listOf(9f, 7f, 4f, 0f, 0f, 22f, 71f, 128f, 148f, 141f, 112f, 74f, 58f, 47f, 41f, 36f, 33f)))) }
                 c.save(); c.translate((side + 8f) * x + 4, (side + 8f) * y + 4); c.clipRect(0, 0, side, side)
                 c.drawColor(if (cluster) app.mg4dash.cluster.ClusterGaugeView.CLUSTER_BG else app.mg4dash.ui.Themes.color(ctx, R.color.bg_bottom) or (0xFF shl 24))
                 if (cluster) { tile.bind(g.onCluster, snap, animateMs = 0L); tile.draw(c) }
@@ -123,7 +126,7 @@ class PowerGaugeShots {
                 else simple.apply { kind = g.kind; this.theme = theme; snapshot = snap }.draw(c)
                 c.restore()
             } } }
-            File(dir, "9-strips-${if (cluster) "cluster" else "side"}-$part.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File(dir, "9-strips-${if (peak) "peak-" else ""}${if (cluster) "cluster" else "side"}-$part.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 

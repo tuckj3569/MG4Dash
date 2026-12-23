@@ -165,7 +165,8 @@ class GaugePopupTest {
         // The same as all the others again, undone, and Back to the gauges
         // The small graph under one of them: beside its colours, seen at once, and undone like them
         w.hold(R.string.sg_t_waves); w.press(R.string.sg_strip_hv); assertEquals(app.mg4dash.ui.Strip.BATTERY, set.look.stripOf(Gauge.WAVES)); assertEquals(app.mg4dash.ui.Strip.BATTERY, w.gauges().single().activeTheme().strip)
-        assertEquals("its colours stay", ColourTheme.VIOLET, set.look.themeOf(Gauge.WAVES)); w.press(R.string.sg_undo); assertEquals(app.mg4dash.ui.Strip.OFF, set.look.stripOf(Gauge.WAVES)); w.press(R.string.tu_done)
+        assertEquals("its colours stay", ColourTheme.VIOLET, set.look.themeOf(Gauge.WAVES)); w.press(R.string.sg_undo); assertEquals(app.mg4dash.ui.Strip.OFF, set.look.stripOf(Gauge.WAVES))
+        w.press(R.string.sg_peak_pin); assertTrue(set.look.peakOf(Gauge.WAVES) && w.gauges().single().activeTheme().peak && w.key(w.s(R.string.sg_peak_pin)).isSelected); assertFalse(set.look.peakOf(Gauge.ARC)); w.press(R.string.sg_peak_pin); assertFalse(set.look.peakOf(Gauge.WAVES)); w.press(R.string.tu_done)
         w.hold(R.string.sg_t_waves); w.press(R.string.sg_same); assertEquals(ColourTheme.EMERALD, set.look.themeOf(Gauge.WAVES)); assertTrue(set.look.own.isEmpty()); w.press(R.string.sg_undo); assertEquals(ColourTheme.VIOLET, set.look.themeOf(Gauge.WAVES))
         (w.a as androidx.activity.ComponentActivity).onBackPressedDispatcher.onBackPressed(); w.lay(); assertNotNull(w.popup); assertTrue(w.has(R.string.sg_t_orb))
         // One that is not ticked: seen while its theme is chosen

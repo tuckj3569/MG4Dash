@@ -2086,6 +2086,8 @@
     <string name="sg_preset">Origineel</string>
     <string name="sg_same">Zoals alle</string>
     <string name="sg_hold">Houd een meter ingedrukt voor eigen kleuren en grafiek</string>
+    <string name="sg_peak_pin">Piek van de rit</string>
+    <string name="sg_peak_kw">Piek %1$d kW</string>
     <string name="sg_strip">Kleine grafiek eronder</string>
     <string name="sg_strip_hv">HV-accu</string>
     <string name="sg_c_amber">Amber</string>

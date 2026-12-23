@@ -2086,6 +2086,8 @@
     <string name="sg_preset">Original</string>
     <string name="sg_same">Wie alle</string>
     <string name="sg_hold">Anzeige lange drücken: eigene Farben und kleine Grafik</string>
+    <string name="sg_peak_pin">Spitze der Fahrt</string>
+    <string name="sg_peak_kw">Spitze %1$d kW</string>
     <string name="sg_strip">Kleine Grafik darunter</string>
     <string name="sg_strip_hv">HV-Batterie</string>
     <string name="sg_c_amber">Bernstein</string>

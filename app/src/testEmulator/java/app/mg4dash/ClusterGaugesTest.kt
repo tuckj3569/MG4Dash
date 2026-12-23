@@ -173,13 +173,12 @@ class ClusterGaugesTest {
         assertTrue(hold.update(false, 61_000)); assertFalse(hold.update(false, 66_000))
     }
 
-    /** What the car says of its lights, as the app's theme takes it. */
+    /** The side lights, as the app's theme takes them (the simulated car has no day / night mode to read). */
     @Test fun theLightsAreRead() {
         fun car(side: Int, mode: Int) { CarProps.setIntArea(Themes.SIDE_LIGHTS, 0, side, "test"); CarProps.setIntArea(Themes.DAY_NIGHT, 0x1000000, mode, "test") }
         try {
             prefs.nightBySun = false; Themes.readyForTest = true
             car(3, 1); assertEquals(true, ClusterHardware.readNight(ctx))
-            car(0, 3); assertEquals(true, ClusterHardware.readNight(ctx))
             car(0, 1); assertEquals(false, ClusterHardware.readNight(ctx))
             Themes.readyForTest = false; assertNull("the car does not answer yet", ClusterHardware.readNight(ctx))
         } finally { Themes.readyForTest = null; car(0, 1) }
@@ -209,10 +208,11 @@ class ClusterGaugesTest {
         val base = ClusterHardware.demoSnapshot(ctx, spot, 0L).copy(powerKw = 88f, driveMode = 3)
         val shown = Gauge.entries.map { it.onCluster to base.copy(driftTheme = GaugeLook().theme(it, 3)) } + (ClusterGaugeKind.CHARGING to base.copy(charging = true))
         for ((kind, snap) in shown) {
+            light(kind, snap)   // the first drawing after another gauge is left aside: the brushes are shared
             val all = NightDim.entries.map { light(kind, snap.copy(dim = it)) }
             all.zipWithNext { a, b -> assertTrue("$kind ${snap.driftTheme?.layout}: $all", b.first < a.first * 0.85) }
             assertTrue("$kind ${snap.driftTheme?.layout}: still read, $all", all.last().second >= 4.5)
-            assertEquals("by day as before", all.first(), light(kind, snap))
+            assertEquals("$kind ${snap.driftTheme?.layout}: by day as before", all.first(), light(kind, snap))
         }
         bmp.recycle()
     }

@@ -55,6 +55,7 @@ object ClusterOverlayController {
 
     // Worker-thread telemetry state
     private val stepper = ClusterPolicy.JoystickStepper()
+    private val auto = AutoGauge()
     private var lastTabRaw: Int? = null
     private var lastTabAtMs = 0L
     private var prevTab: ClusterTab? = null
@@ -160,7 +161,8 @@ object ClusterOverlayController {
                 chargingOverride = currentlyChargingOverride,
             )
             if (!canMove) return@post
-            cycleGauge(app, step)
+            // Over the tyres or the battery come by themselves, a first press brings the driver's gauge back
+            if (auto.dismiss()) { Log.i(TAG, "back to the driver's gauge"); nudge() } else cycleGauge(app, step)
         }
     }
 
@@ -330,17 +332,16 @@ object ClusterOverlayController {
             } else if (now - lastKwAtMs > 3_000L) {
                 smoothedKw = null
             }
-            val snap = rawSnap.copy(powerKw = smoothedKw, scale = scale)
 
-            val visibleKind = ClusterPolicy.resolveVisibleGauge(
-                on = prefs.clusterNavTakeover,
-                gauge = (spot.now ?: Gauge.ARC).onCluster,
-                charging = snap.charging,
-                tab = tab,
-                gearRaw = gearRaw,
-                screenOn = screenOn,
-                maintenance = false,
-            )
+            val seen = ClusterPolicy.gaugeSeen(on = prefs.clusterNavTakeover, tab = tab, gearRaw = gearRaw, screenOn = screenOn, maintenance = false)
+            val rules = spot.set.auto
+            val own = spot.now ?: Gauge.ARC
+            val ready = if (BuildConfig.MOCK || ClusterRule.START !in rules && ClusterRule.TYRE_ALERT !in rules) null else ReadyState.ready()
+            val picked = auto.pick(own.onCluster, rules, AutoGauge.Car(screenOn, ready, gearRaw, rawSnap.charging, rawSnap.tyres), seen, now)
+            val visibleKind = picked.takeIf { seen }
+            // One come by itself has its own theme, not the one of the gauge it replaces
+            val shown = if (picked == own.onCluster) own else Gauge.entries.firstOrNull { !it.dial && it.onCluster == picked } ?: own
+            val snap = rawSnap.copy(powerKw = smoothedKw, scale = scale, driftTheme = if (shown == own) rawSnap.driftTheme else spot.theme(rawSnap.driveMode, shown))
 
             // Maintain harmless MG4Link yield broadcasts while taking over Navigation
             syncYield(app, prefs.clusterNavTakeover, now)

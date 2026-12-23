@@ -6,6 +6,7 @@
  */
 package app.mg4dash.cluster
 
+import app.mg4dash.showroom.TyreStatus
 import app.mg4dash.ui.GaugeKind
 import java.util.Locale
 import kotlin.math.abs
@@ -39,7 +40,7 @@ enum class ClusterGaugeKind(internal val simple: GaugeKind? = null) {
     ENERGY(GaugeKind.ENERGY),
     LIVE(GaugeKind.LIVE),
     TRIP(GaugeKind.TRIP),
-    /** Shown by itself while the car charges. */
+    /** Shown by itself while the car charges ([ClusterRule.CHARGING]). */
     CHARGING
 }
 
@@ -119,12 +120,25 @@ object ClusterPolicy {
     }
 
     /**
-     * Decides which gauge to render on the cluster right now, or `null` to leave the overlay transparent so the stock page
-     * shows cleanly underneath: the driver's on the Navigation tab, the charge's while the car charges.
+     * Whether a gauge is on the cluster right now: on its Navigation tab only. Otherwise the overlay is left transparent so the
+     * stock page shows cleanly underneath. Which gauge: [AutoGauge].
      */
-    fun resolveVisibleGauge(on: Boolean, gauge: ClusterGaugeKind, charging: Boolean, tab: ClusterTab?, gearRaw: Int?, screenOn: Boolean, maintenance: Boolean): ClusterGaugeKind? =
-        if (!on || maintenance || !screenOn || gearRaw == GEAR_REVERSE || tab != ClusterTab.NAVIGATION) null
-        else if (charging) ClusterGaugeKind.CHARGING else gauge
+    fun gaugeSeen(on: Boolean, tab: ClusterTab?, gearRaw: Int?, screenOn: Boolean, maintenance: Boolean): Boolean =
+        on && !maintenance && screenOn && gearRaw != GEAR_REVERSE && tab == ClusterTab.NAVIGATION
+
+    /** From this temperature a tyre is said to be hot. MG publishes no limit: well over what a long motorway drive in summer gives. */
+    const val TYRE_HOT_C = 85
+
+    /** A wheel's alert: its pressure or its sensor first, then its temperature. */
+    fun tyreAlert(pressureKpa: Int?, sensorState: Int?, tempC: Int?): ClusterTyreAlert = when (val s = TyreStatus.from(pressureKpa, sensorState)) {
+        TyreStatus.LOW_PRESSURE -> ClusterTyreAlert.LOW
+        TyreStatus.SENSOR_WARNING -> ClusterTyreAlert.SENSOR
+        TyreStatus.NORMAL, TyreStatus.WATCH -> when {
+            tempC != null && tempC >= TYRE_HOT_C -> ClusterTyreAlert.HOT
+            s == TyreStatus.WATCH -> ClusterTyreAlert.WATCH
+            else -> ClusterTyreAlert.NORMAL
+        }
+    }
 
     /** Exponential smoothing towards [target] given elapsed [dtMs] and time constant [tauMs]. */
     fun smooth(previous: Float?, target: Float, dtMs: Long, tauMs: Long = 350L): Float {

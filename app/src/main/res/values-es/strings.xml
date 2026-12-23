@@ -2119,4 +2119,13 @@
     <string name="cluster_charge_done">Completa</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_auto">Cuadro: automático</string>
+    <string name="cluster_auto_charging">Durante la carga</string>
+    <string name="cluster_auto_charging_desc">La carga ocupa el lugar de su indicador.</string>
+    <string name="cluster_auto_tyre_alert">Alerta de neumáticos</string>
+    <string name="cluster_auto_tyre_alert_desc">Los neumáticos 10 s: presión baja, sensor o temperatura.</string>
+    <string name="cluster_auto_start">Al arrancar</string>
+    <string name="cluster_auto_start_desc">Los neumáticos durante 6 s.</string>
+    <string name="cluster_auto_parked">En P</string>
+    <string name="cluster_auto_parked_desc">La batería. Joystick arriba o abajo: vuelve su indicador.</string>
 </resources>

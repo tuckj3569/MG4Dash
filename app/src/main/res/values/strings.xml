@@ -2119,4 +2119,13 @@
     <string name="cluster_charge_done">Complete</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_auto">Cluster: automatic</string>
+    <string name="cluster_auto_charging">While charging</string>
+    <string name="cluster_auto_charging_desc">The charge takes the place of your gauge.</string>
+    <string name="cluster_auto_tyre_alert">Tyre alert</string>
+    <string name="cluster_auto_tyre_alert_desc">The tyres for 10 s: low pressure, sensor or temperature.</string>
+    <string name="cluster_auto_start">When the car starts</string>
+    <string name="cluster_auto_start_desc">The tyres for 6 s.</string>
+    <string name="cluster_auto_parked">In P</string>
+    <string name="cluster_auto_parked_desc">The battery. Joystick up or down: back to your gauge.</string>
 </resources>

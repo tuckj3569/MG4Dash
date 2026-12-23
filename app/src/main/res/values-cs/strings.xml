@@ -2119,4 +2119,13 @@
     <string name="cluster_charge_done">Dokončeno</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_auto">Displej: automaticky</string>
+    <string name="cluster_auto_charging">Při nabíjení</string>
+    <string name="cluster_auto_charging_desc">Nabíjení nahradí váš ukazatel.</string>
+    <string name="cluster_auto_tyre_alert">Výstraha pneumatik</string>
+    <string name="cluster_auto_tyre_alert_desc">Pneumatiky na 10 s: nízký tlak, snímač nebo teplota.</string>
+    <string name="cluster_auto_start">Při startu</string>
+    <string name="cluster_auto_start_desc">Pneumatiky na 6 s.</string>
+    <string name="cluster_auto_parked">V poloze P</string>
+    <string name="cluster_auto_parked_desc">Baterie. Joystick nahoru nebo dolů: zpět na váš ukazatel.</string>
 </resources>

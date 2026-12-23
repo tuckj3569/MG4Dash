@@ -2119,4 +2119,13 @@
     <string name="cluster_charge_done">Terminée</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_auto">Combiné : automatique</string>
+    <string name="cluster_auto_charging">Pendant la charge</string>
+    <string name="cluster_auto_charging_desc">La charge prend la place de votre jauge.</string>
+    <string name="cluster_auto_tyre_alert">Alerte pneus</string>
+    <string name="cluster_auto_tyre_alert_desc">Les pneus 10 s : pression basse, capteur ou température.</string>
+    <string name="cluster_auto_start">Au démarrage</string>
+    <string name="cluster_auto_start_desc">Les pneus pendant 6 s.</string>
+    <string name="cluster_auto_parked">En P</string>
+    <string name="cluster_auto_parked_desc">La batterie. Joystick haut ou bas : retour à votre jauge.</string>
 </resources>

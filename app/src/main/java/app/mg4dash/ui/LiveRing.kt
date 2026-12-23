@@ -58,6 +58,8 @@ internal class LiveRing(private val v: SimpleGaugeView) {
     private var shownAt = 0L
     private var since = 0L
 
+    private val next = Runnable { v.invalidate() }
+
     private val motion = WaveMotion()
     private var movedAt = 0L
     /** What turns the strands, over and over [TURN]; which of the [NOISE] the lightning takes, and how far it is on the way to the next. */
@@ -115,7 +117,8 @@ internal class LiveRing(private val v: SimpleGaugeView) {
         motion.step(kw, dt, v.snapshot.scale)
         clock = (clock + dt * (0.7f + 0.8f * motion.top.hz)) % TURN
         between += dt * (7f + 3f * motion.top.hz); while (between >= 1f) { between -= 1f; jolt = (jolt + 1) % NOISE.size }
-        if (since < STALE_MS) v.postInvalidateDelayed(FRAME_MS)
+        // One waiting at a time: a new value also draws, and would start another row of them
+        v.removeCallbacks(next); if (since < STALE_MS) v.postDelayed(next, FRAME_MS)
     }
 
     // ── The lightning ──
@@ -283,8 +286,8 @@ internal class LiveRing(private val v: SimpleGaugeView) {
         /** The least the curve's height stands for: small values stay small. */
         private const val KW_LEAST = 50f
         private const val OPAQUE = 0xFF shl 24
-        /** The loop and the curve move at this pace, and stops without news for this long. */
-        private const val FRAME_MS = 33L
+        /** The loop and the curve move at this pace, every other frame of the screen, and stops without news for this long. */
+        private const val FRAME_MS = 26L
         private const val STALE_MS = 1_500L
         private const val FAR = 10_000f
         /** The middle of the loop, of the gauge's radius. */
@@ -296,7 +299,8 @@ internal class LiveRing(private val v: SimpleGaugeView) {
         private const val SPARKS = 11
         /** After this the strands are all where they were. */
         private const val TURN = (20 * PI).toFloat()
-        private val NOISE = java.util.Random(4).let { any -> FloatArray(4093) { any.nextFloat() } }
+        /** 0 to 1, with no order to be seen; always the same. */
+        private val NOISE = FloatArray(4093) { val x = sin(it * 12.9898) * 43758.5453; (x - kotlin.math.floor(x)).toFloat() }
         private val COS = FloatArray(POINTS) { cos(2 * PI * it / POINTS).toFloat() }
         private val SIN = FloatArray(POINTS) { sin(2 * PI * it / POINTS).toFloat() }
     }

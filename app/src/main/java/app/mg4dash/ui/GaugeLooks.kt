@@ -41,21 +41,25 @@ private fun colours(numbers: Long, needle: Long, back: Long, red: Long, regen: L
 private fun modes(eco: Long, normal: Long, sport: Long, snow: Long, custom: Long) = mapOf(GaugePart.ECO to eco.toInt(), GaugePart.NORMAL to normal.toInt(),
     GaugePart.SPORT to sport.toInt(), GaugePart.SNOW to snow.toInt(), GaugePart.CUSTOM to custom.toInt())
 
+/** What a gauge is about: they are chosen in these groups. */
+enum class GaugeGroup(val nameRes: Int) { POWER(R.string.wc_power), ENERGY(R.string.wc_energy) }
+
 /**
- * The gauges to choose from; those added since are the last, so that the others stay where they were. [id] is saved: never renamed, and
- * one that is no longer there is left aside.
+ * The gauges to choose from, by [group]: the order of the settings, and of a swipe. [id] is saved: never renamed, and one that is no
+ * longer there is left aside.
  */
 enum class Gauge(val id: String, val nameRes: Int, val layout: ModeLayout, val kind: GaugeKind, /** Its small graph until the driver chooses. */ val strip: Strip = Strip.OFF) {
     ARC("arc", R.string.sg_t_arc, ModeLayout.NORMAL_ARC, GaugeKind.DIAL),
+    WAVES("waves", R.string.sg_t_waves, ModeLayout.WAVES, GaugeKind.DIAL),
+    LIVE("live", R.string.sg_t_live, ModeLayout.NORMAL_ARC, GaugeKind.LIVE, Strip.POWER),
+    ORB("orb", R.string.sg_t_orb, ModeLayout.NORMAL_ARC, GaugeKind.ORB, Strip.POWER),
     DRIFT("drift", R.string.sg_t_drift, ModeLayout.CUSTOM_DRIFT, GaugeKind.DIAL),
     CONSUMPTION("consumption", R.string.wc_consumption, ModeLayout.NORMAL_ARC, GaugeKind.CONSUMPTION),
-    BATTERY("battery", R.string.vh_battery, ModeLayout.NORMAL_ARC, GaugeKind.BATTERY),
     HISTORY("history", R.string.chg_history, ModeLayout.NORMAL_ARC, GaugeKind.HISTORY),
-    LIVE("live", R.string.sg_t_live, ModeLayout.NORMAL_ARC, GaugeKind.LIVE, Strip.POWER),
-    WAVES("waves", R.string.sg_t_waves, ModeLayout.WAVES, GaugeKind.DIAL),
-    ORB("orb", R.string.sg_t_orb, ModeLayout.NORMAL_ARC, GaugeKind.ORB, Strip.POWER);
+    BATTERY("battery", R.string.vh_battery, ModeLayout.NORMAL_ARC, GaugeKind.BATTERY);
 
     val dial: Boolean get() = kind == GaugeKind.DIAL
+    val group: GaugeGroup get() = when (kind) { GaugeKind.CONSUMPTION, GaugeKind.HISTORY, GaugeKind.BATTERY -> GaugeGroup.ENERGY; else -> GaugeGroup.POWER }
 
     /** The small graphs it can have: its own large one is not among them. */
     val strips: List<Strip> get() = Strip.entries.filter { this != HISTORY || it != Strip.CONSUMPTION }

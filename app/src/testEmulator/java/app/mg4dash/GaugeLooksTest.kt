@@ -47,14 +47,14 @@ class GaugeLooksTest {
         assertEquals("chosen, still off", emptySet<GaugePlace>(), set.places); assertNull(spot(GaugePlace.TYRES).now)
         set.turn(true); assertEquals("everywhere the first time", all, set.places)
         for (p in all) {
-            assertEquals("in their own order", listOf(Gauge.DRIFT, Gauge.BATTERY, Gauge.WAVES), spot(p).gauges); assertEquals(Gauge.DRIFT, spot(p).now)
-            assertEquals(set.look.theme(Gauge.DRIFT, 3).cruise, spot(p).theme(3).cruise)
+            assertEquals("in their own order", listOf(Gauge.WAVES, Gauge.DRIFT, Gauge.BATTERY), spot(p).gauges); assertEquals(Gauge.WAVES, spot(p).now)
+            assertEquals(set.look.theme(Gauge.WAVES, 3).cruise, spot(p).theme(3).cruise)
         }
-        assertEquals("round and round", listOf(Gauge.BATTERY, Gauge.WAVES, Gauge.DRIFT, Gauge.BATTERY), List(4) { spot(GaugePlace.TYRES).step(1) })
-        assertEquals("the other stays", listOf(Gauge.BATTERY, Gauge.DRIFT), GaugePlace.entries.map { spot(it).now })
-        assertEquals(Gauge.WAVES, spot(GaugePlace.CLUSTER).step(-1))
-        set.gauges -= Gauge.BATTERY; assertEquals("no longer ticked: the first of the others", Gauge.DRIFT, spot(GaugePlace.TYRES).now); assertEquals(Gauge.WAVES, spot(GaugePlace.CLUSTER).now)
-        set.gauges = emptyList(); assertEquals("never none", listOf(Gauge.DRIFT, Gauge.WAVES), set.gauges)
+        assertEquals("round and round", listOf(Gauge.DRIFT, Gauge.BATTERY, Gauge.WAVES, Gauge.DRIFT), List(4) { spot(GaugePlace.TYRES).step(1) })
+        assertEquals("the other stays", listOf(Gauge.DRIFT, Gauge.WAVES), GaugePlace.entries.map { spot(it).now })
+        assertEquals(Gauge.BATTERY, spot(GaugePlace.CLUSTER).step(-1))
+        set.gauges -= Gauge.DRIFT; assertEquals("no longer ticked: the first of the others", Gauge.WAVES, spot(GaugePlace.TYRES).now); assertEquals(Gauge.BATTERY, spot(GaugePlace.CLUSTER).now)
+        set.gauges = emptyList(); assertEquals("never none", listOf(Gauge.WAVES, Gauge.BATTERY), set.gauges)
         // Off and on again: where they were
         set.places = setOf(GaugePlace.TYRES); set.turn(false); assertEquals(emptySet<GaugePlace>(), set.places); set.turn(true); assertEquals(setOf(GaugePlace.TYRES), set.places)
         set.places = setOf(GaugePlace.CLUSTER); set.turn(false); assertFalse(prefs.clusterNavTakeover); set.turn(true); assertEquals(setOf(GaugePlace.CLUSTER), set.places)
@@ -86,7 +86,7 @@ class GaugeLooksTest {
             assertNull(id, Gauge.of(id))
             fun was(all: String) = prefs.raw.edit().clear().putString("gauge_set", all).putBoolean("gauge_other_on", true).putString("gauge_other_now", id).putBoolean("cluster_nav_takeover", true).putString("cluster_now", id).putString("gauge_look", "set=6;$id.set=4").commit()
             was(id); assertEquals(id, listOf(Gauge.ARC), set.gauges); for (p in GaugePlace.entries) { assertEquals(id, Gauge.ARC, spot(p).now); assertEquals(ColourTheme.AMBER, set.look.themeOf(Gauge.ARC)) }
-            was("$id,waves,battery"); assertEquals(id, listOf(Gauge.BATTERY, Gauge.WAVES), set.gauges); for (p in GaugePlace.entries) assertEquals(id, Gauge.BATTERY, spot(p).now)
+            was("$id,waves,battery"); assertEquals(id, listOf(Gauge.WAVES, Gauge.BATTERY), set.gauges); for (p in GaugePlace.entries) assertEquals(id, Gauge.WAVES, spot(p).now)
         }
         // The simple ones of the first version, by their number: the power and the tyres
         for (kind in listOf(1, 4, 6, 8)) { prefs.raw.edit().clear().putBoolean("simple_gauge", true).putInt("simple_gauge_other", kind).commit(); assertEquals("$kind", Gauge.ARC, spot(GaugePlace.TYRES).now) }
@@ -134,6 +134,14 @@ class GaugeLooksTest {
                 for (o in Gauge.entries) assertEquals("$g $c $t: $o", (if (o == g) GaugeLook().with(t) else all).theme(o, 4), its.theme(o, 4))
             }
         }
+    }
+
+    /** By what they are about, a group after the other: in the settings and when swiped, whatever order they were saved in. */
+    @Test fun sortedByType() {
+        assertEquals(listOf(Gauge.ARC, Gauge.WAVES, Gauge.LIVE, Gauge.ORB, Gauge.DRIFT, Gauge.CONSUMPTION, Gauge.HISTORY, Gauge.BATTERY), Gauge.entries.toList())
+        assertEquals(Gauge.entries.toList(), Gauge.entries.sortedBy { it.group })
+        prefs.raw.edit().putString("gauge_set", "drift,battery,live").putString("gauge_other_now", "battery").putBoolean("gauge_other_on", true).commit()
+        assertEquals("the ticks stay", listOf(Gauge.LIVE, Gauge.DRIFT, Gauge.BATTERY), set.gauges); assertEquals("and what is shown", Gauge.BATTERY, set.spot(GaugePlace.TYRES).now)
     }
 
     /** The small graph of one gauge: on it alone, beside its theme and not lost with it; one it cannot have is left aside. */

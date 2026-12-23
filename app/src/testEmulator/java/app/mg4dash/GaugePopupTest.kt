@@ -101,9 +101,9 @@ class GaugePopupTest {
     /** One set of gauges for all, each place on the one it was left on. */
     @Test fun oneChoiceForAll() = window { w ->
         assertEquals("one beside the choices", 1, w.gauges().size)
-        w.press(R.string.sg_t_orb); assertEquals(listOf(Gauge.DRIFT, Gauge.BATTERY, Gauge.WAVES, Gauge.ORB), set.gauges)
-        assertEquals("the one just ticked, on the page", listOf(Gauge.ORB, Gauge.DRIFT), GaugePlace.entries.map { set.spot(it).now })
-        w.press(R.string.sg_t_orb); assertEquals("ticked off", listOf(Gauge.DRIFT, Gauge.BATTERY, Gauge.WAVES), set.gauges); assertEquals(Gauge.DRIFT, set.spot(GaugePlace.TYRES).now)
+        w.press(R.string.sg_t_orb); assertEquals(listOf(Gauge.WAVES, Gauge.ORB, Gauge.DRIFT, Gauge.BATTERY), set.gauges)
+        assertEquals("the one just ticked, on the page", listOf(Gauge.ORB, Gauge.WAVES), GaugePlace.entries.map { set.spot(it).now })
+        w.press(R.string.sg_t_orb); assertEquals("ticked off", listOf(Gauge.WAVES, Gauge.DRIFT, Gauge.BATTERY), set.gauges); assertEquals(Gauge.WAVES, set.spot(GaugePlace.TYRES).now)
         for (g in listOf(R.string.sg_t_drift, R.string.sg_t_waves, R.string.vh_battery)) w.press(g)
         assertEquals("the last one stays", listOf(Gauge.BATTERY), set.gauges)
         assertEquals("no page built again for a gauge", 0, w.rebuilt)
@@ -152,7 +152,7 @@ class GaugePopupTest {
         val before = set.look; fun mode() = app.mg4dash.car.CarBridge.state.value.driveMode
         w.hold(R.string.sg_t_waves)
         assertTrue(w.has(R.string.sg_t_waves) && w.has(R.string.tu_done)); assertFalse("nothing for all the gauges meanwhile", w.has(R.string.sr_random) || w.has(R.string.st_tab_home) || w.has(R.string.sg_t_orb) || w.has(R.string.cluster_tile))
-        assertEquals("neither ticked nor unticked", listOf(Gauge.DRIFT, Gauge.BATTERY, Gauge.WAVES), set.gauges); assertEquals("seen on the page too", Gauge.WAVES, w.gauges().first().spot.now)
+        assertEquals("neither ticked nor unticked", listOf(Gauge.WAVES, Gauge.DRIFT, Gauge.BATTERY), set.gauges); assertEquals("seen on the page too", Gauge.WAVES, w.gauges().first().spot.now)
         assertTrue(w.key(w.s(R.string.sg_same)).isSelected)
         for (t in ColourTheme.entries.drop(1)) {
             w.press(t.nameRes); assertEquals(t, set.look.themeOf(Gauge.WAVES)); assertEquals(ColourTheme.ORIGINAL, set.look.theme); assertTrue(w.key(w.s(t.nameRes)).isSelected); assertFalse(w.key(w.s(R.string.sg_same)).isSelected)

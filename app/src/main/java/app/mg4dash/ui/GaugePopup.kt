@@ -213,7 +213,12 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
 
     private fun gauges(into: LinearLayout) {
         val ticked = set.gauges
-        Gauge.entries.chunked(COLUMNS).forEachIndexed { i, some -> into.addView(row(6, some.map { g -> card(g, g in ticked) }, COLUMNS), k.lp(-1, 0, 1f, t = if (i > 0) 6 else 0)) }
+        // A row for each group, under its name
+        val groups = Gauge.entries.groupBy { it.group }; val columns = groups.values.maxOf { it.size }
+        for ((group, some) in groups) {
+            into.addView(k.text(s(group.nameRes), 20f).apply { typeface = narrow; maxLines = 1; gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false }, k.lp(-1, k.dp(26), l = 6, t = 2))
+            into.addView(row(6, some.map { g -> card(g, g in ticked) }, columns), k.lp(-1, 0, 1f, t = 2))
+        }
         into.addView(name(s(R.string.sg_hold)).apply { setTextColor(col(R.color.text_sub)) }, k.lp(-1, k.dp(26), t = 6))
     }
 
@@ -330,7 +335,6 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
     companion object {
         private const val WIDTH = 700
         private const val ROOMY_WIDTH = 1760
-        private const val COLUMNS = 4
         private const val SCRIM = 0x99000000.toInt()
         private const val EXTRA = "gauges"
 

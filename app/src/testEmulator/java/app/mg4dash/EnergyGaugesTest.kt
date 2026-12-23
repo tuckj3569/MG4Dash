@@ -118,13 +118,21 @@ class EnergyGaugesTest {
         }
     }
 
-    /** The ghost is behind: the line that moves is the clearer of the two. */
-    @Test fun theGhostIsFainter() {
-        val flat = base.copy(power = List(120) { 60f }, peak = DrivePeak(140f, List(17) { 140f })); val t = GaugeLook().theme(Gauge.ORB, 3)
-        val b = under(Gauge.ORB, Strip.POWER, flat, 60f, peak = true); fun far(p: Int) = listOf(16, 8, 0).sumOf { kotlin.math.abs((p shr it and 255) - (t.wellBottom shr it and 255)) }
-        // In one column the ghost is above, the line under it
-        val column = (0 until b.height).map { far(b.getPixel(480, it)) }; val ghost = column.take(18).max(); val live = column.drop(18).max()
-        assertTrue("$ghost $live", ghost > 10 && live > ghost * 2)
+    /** The peak stands out, in full in a colour of its own; the line that moves is still seen in front of it. */
+    @Test fun thePeakStandsOut() {
+        val e = base.copy(power = List(120) { 60f }, peak = DrivePeak(140f, List(17) { 140f }))
+        for (theme in app.mg4dash.ui.ColourTheme.entries) for (mode in listOf(2, 3, 4, 6, 7)) {
+            val look = GaugeLook().with(theme).with(Gauge.ORB, Strip.POWER).withPeak(Gauge.ORB, true).theme(Gauge.ORB, mode)
+            val v = SimpleGaugeView(RuntimeEnvironment.getApplication()); val side = View.MeasureSpec.makeMeasureSpec(588, View.MeasureSpec.EXACTLY); v.measure(side, side); v.layout(0, 0, 588, 588)
+            v.kind = Gauge.ORB.kind; v.theme = look; v.snapshot = PowerGaugeTextTest.sample(60f).copy(energy = e)
+            val b = Bitmap.createBitmap(588, 588, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
+            val room = app.mg4dash.ui.GaugeStrip.room(look, false, 1f).toInt(); val column = (588 - room until 588).map { b.getPixel(480, it) }; val t = v.theme
+            val red = column.count { near(it, t.redline, 6) }; val figures = column.count { near(it, t.textHero, 6) }
+            assertTrue("$theme $mode: $red $figures", red > 0 || figures > 0)
+            fun apart(x: Int, y: Int) = listOf(16, 8, 0).sumOf { kotlin.math.abs((x shr it and 255) - (y shr it and 255)) }
+            assertTrue("$theme $mode: told apart", apart(if (figures > 0) t.textHero else t.redline, t.cruise) > 100)
+            assertTrue("$theme $mode: the line in front", column.any { apart(it, t.cruise) < 200 && !near(it, t.redline, 24) })
+        }
     }
 
     /** The power used over the line, what was recovered under it, in their own colours, and fainter than the gauge. */

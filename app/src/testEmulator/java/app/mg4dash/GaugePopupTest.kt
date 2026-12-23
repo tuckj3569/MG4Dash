@@ -3,6 +3,7 @@ package app.mg4dash
 import android.os.Looper
 import android.view.View
 import android.widget.TextView
+import app.mg4dash.cluster.ClusterRule
 import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.settings.SettingsActivity
 import app.mg4dash.system.Prefs
@@ -124,6 +125,22 @@ class GaugePopupTest {
         assertEquals("nothing built again", 0, w.rebuilt); assertNull("no other screen", shadowOf(w.a).nextStartedActivity); assertEquals(1, w.gauges().size)
     }
 
+    /** What changes the cluster's gauge by itself: each on its own switch, undone as the rest; only with the cluster on. */
+    @Test fun whatTheClusterDoesByItself() = window(before = { it.gauges = listOf(Gauge.HAND); it.places = page }) { w ->
+        val all = ClusterRule.entries.toSet()
+        assertFalse("nothing to change by itself", w.key(w.s(R.string.cluster_auto)).isEnabled); w.press(R.string.cluster_tile)
+        w.press(R.string.cluster_auto); assertEquals("all of it to begin with", all, set.auto)
+        for (r in ClusterRule.entries) {
+            assertTrue(w.key(w.s(r.nameRes)).isSelected)
+            w.press(r.nameRes); assertEquals(all - r, set.auto); assertFalse(w.key(w.s(r.nameRes)).isSelected)
+            assertTrue(r.key, app.mg4dash.system.Profiles.classified(r.key)); assertFalse("${r.key}: the car's", app.mg4dash.system.Profiles.isPersonal(r.key))
+            w.press(R.string.sg_undo); assertEquals(all, set.auto)
+        }
+        w.press(ClusterRule.PARKED.nameRes); w.press(ClusterRule.START.nameRes); assertEquals(setOf(ClusterRule.CHARGING, ClusterRule.TYRE_ALERT), prefs.clusterRules)
+        w.press(R.string.tu_done); assertTrue("back to the gauges", w.has(R.string.sg_t_twin))
+        w.press(R.string.cluster_auto); w.press(R.string.cluster_tile); assertTrue("the cluster off: the gauges", w.has(R.string.sg_t_twin)); assertEquals(2, set.auto.size)
+    }
+
     /** A theme changes the lit power in each drive mode and the accents of all the gauges, and nothing of the app around them. */
     @Test fun aThemeForAllTheGauges() = window { w ->
         prefs.themeAccent = 4; val built = w.rebuilt
@@ -243,9 +260,10 @@ class GaugePopupTest {
         val bad = linkedSetOf<String>()
         for (g in listOf(Gauge.LIVE, Gauge.CHRONO)) window(held = g) { w -> read(w, "held $g", 700, bad) }
         for (light in listOf(false, true)) window(light, classic = light, before = { it.gauges = Gauge.entries; it.places = GaugePlace.entries.toSet() }) { w ->
-            for (at in listOf("gauges", "home", "live", "tyres", "chrono")) {
+            for (at in listOf("gauges", "home", "auto", "live", "tyres", "chrono")) {
                 when (at) {
                     "home" -> w.press(R.string.st_tab_home);
+                    "auto" -> w.press(R.string.cluster_auto)
                     "live" -> { w.press(R.string.tu_done); w.hold(R.string.sg_t_live) }
                     "tyres", "chrono" -> { w.press(R.string.tu_done); w.hold(if (at == "tyres") R.string.flow_opt_tyres else R.string.sg_t_chrono) }
                 }

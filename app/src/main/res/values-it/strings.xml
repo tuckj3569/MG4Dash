@@ -2119,4 +2119,13 @@
     <string name="cluster_charge_done">Completa</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_auto">Quadro: automatico</string>
+    <string name="cluster_auto_charging">Durante la ricarica</string>
+    <string name="cluster_auto_charging_desc">La ricarica prende il posto del tuo indicatore.</string>
+    <string name="cluster_auto_tyre_alert">Allarme pneumatici</string>
+    <string name="cluster_auto_tyre_alert_desc">Gli pneumatici per 10 s: pressione bassa, sensore o temperatura.</string>
+    <string name="cluster_auto_start">All\'avvio</string>
+    <string name="cluster_auto_start_desc">Gli pneumatici per 6 s.</string>
+    <string name="cluster_auto_parked">In P</string>
+    <string name="cluster_auto_parked_desc">La batteria. Joystick su o giù: torna il tuo indicatore.</string>
 </resources>

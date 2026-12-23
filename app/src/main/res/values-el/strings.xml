@@ -2119,4 +2119,13 @@
     <string name="cluster_charge_done">Ολοκλ.</string>
     <string name="cluster_dur_hm">%1$dω %2$dλ</string>
     <string name="cluster_dur_m">%1$d λ</string>
+    <string name="cluster_auto">Πίνακας: αυτόματα</string>
+    <string name="cluster_auto_charging">Κατά τη φόρτιση</string>
+    <string name="cluster_auto_charging_desc">Η φόρτιση παίρνει τη θέση της ένδειξής σας.</string>
+    <string name="cluster_auto_tyre_alert">Ειδοποίηση ελαστικών</string>
+    <string name="cluster_auto_tyre_alert_desc">Τα ελαστικά για 10 δ.: χαμηλή πίεση, αισθητήρας ή θερμοκρασία.</string>
+    <string name="cluster_auto_start">Στην εκκίνηση</string>
+    <string name="cluster_auto_start_desc">Τα ελαστικά για 6 δ.</string>
+    <string name="cluster_auto_parked">Στο P</string>
+    <string name="cluster_auto_parked_desc">Η μπαταρία. Joystick πάνω ή κάτω: πίσω στην ένδειξή σας.</string>
 </resources>

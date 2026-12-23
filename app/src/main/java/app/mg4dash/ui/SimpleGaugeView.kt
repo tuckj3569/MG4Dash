@@ -167,12 +167,12 @@ class SimpleGaugeView(context: Context, private val cluster: Boolean = false) : 
         val unit = Units.pressureText(context, 250).substringAfter(' ')
         listOf(R.string.vh_tire_fl, R.string.vh_tire_fr, R.string.vh_tire_rl, R.string.vh_tire_rr).forEachIndexed { i, name ->
             val t: ClusterTyre? = snapshot.tyres.getOrNull(i); val alert = t != null && t.status != ClusterTyreAlert.NORMAL
-            quarter(c, i, w, h, text(name), t?.pressureText ?: "—", listOfNotNull(unit, t?.tempC?.let { "$it °C" }).joinToString("  ·  "), if (alert) theme.redline else theme.textHero, alert)
+            quarter(c, i, w, h, text(name), t?.pressureText ?: "—", listOfNotNull(unit, t?.tempC?.let { "$it °C" }).joinToString("  ·  "), if (alert && t?.status != ClusterTyreAlert.HOT) theme.redline else theme.textHero, alert, underColour = if (t?.status == ClusterTyreAlert.HOT) theme.redline else theme.textSub)
         }
     }
 
     /** One of four values, in its quarter [i]: its name, the value as large as it can be, and [under] it its unit; framed for an [alert]. */
-    internal fun quarter(c: Canvas, i: Int, w: Float, h: Float, name: String, value: String, under: String, colour: Int, alert: Boolean = false, most: Float = 72f) {
+    internal fun quarter(c: Canvas, i: Int, w: Float, h: Float, name: String, value: String, under: String, colour: Int, alert: Boolean = false, most: Float = 72f, underColour: Int = theme.textSub) {
         val top = 14 * d; val gap = 10 * d; val side = 14 * d
         val cw = (w - 2 * side - gap) / 2; val ch = (h - top - side - gap) / 2
         val left = side + (i % 2) * (cw + gap); val y = top + (i / 2) * (ch + gap)
@@ -185,7 +185,7 @@ class SimpleGaugeView(context: Context, private val cluster: Boolean = false) : 
         write(c, name, cx, first + 28 * d, 20f, theme.textSub, room)
         val base = first + 36 * d + size * sp * 0.82f
         write(c, value, cx, base, size, colour, room, face = medium)
-        if (under.isNotEmpty() && base + 28 * d < y + ch) write(c, under, cx, minOf(base + 32 * d, y + ch - 8 * d), 20f, theme.textSub, room)
+        if (under.isNotEmpty() && base + 28 * d < y + ch) write(c, under, cx, minOf(base + 32 * d, y + ch - 8 * d), 20f, underColour, room)
     }
 
     private fun describe() {

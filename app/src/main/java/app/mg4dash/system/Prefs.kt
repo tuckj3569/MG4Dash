@@ -653,6 +653,10 @@ class Prefs(context: Context) {
     // ── Standalone 7" instrument cluster gauges (Display #1, Navigation tile takeover) ──
     /** The 7" cluster's Navigation tile shows the gauges chosen for it ([app.mg4dash.ui.GaugeSpot]). */
     var clusterNavTakeover by bool("cluster_nav_takeover", false)
+    /** What changes the cluster's gauge by itself; all of it until chosen otherwise. */
+    var clusterRules: Set<app.mg4dash.cluster.ClusterRule>
+        get() = app.mg4dash.cluster.ClusterRule.entries.filter { sp.getBoolean(it.key, true) }.toSet()
+        set(v) = sp.edit().apply { for (r in app.mg4dash.cluster.ClusterRule.entries) putBoolean(r.key, r in v) }.apply()
 
     val raw: SharedPreferences get() = sp
 }

@@ -85,16 +85,13 @@ class ClusterGaugesTest {
         assertEquals(ClusterPolicy.Placement(20, 0, 260), ClusterPolicy.placement(300, 260))
     }
 
-    /** The driver's gauge on the Navigation tab only, the charge's while charging; the car's own page in reverse, screen off, in maintenance. */
+    /** On the Navigation tab only; the car's own page in reverse, screen off, in maintenance. */
     @Test fun shownOnTheNavigationTabOnly() {
-        fun shown(on: Boolean = true, charging: Boolean = false, tab: ClusterTab? = ClusterTab.NAVIGATION, gear: Int? = 4, screen: Boolean = true, maintenance: Boolean = false) =
-            ClusterPolicy.resolveVisibleGauge(on, ClusterGaugeKind.BATTERY, charging, tab, gear, screen, maintenance)
-        assertEquals(ClusterGaugeKind.BATTERY, shown())
-        assertEquals(ClusterGaugeKind.BATTERY, shown(gear = null))
-        assertEquals(ClusterGaugeKind.CHARGING, shown(charging = true, gear = 1))
-        for (tab in ClusterTab.entries + null) if (tab != ClusterTab.NAVIGATION) for (charging in listOf(false, true)) assertNull("$tab", shown(charging = charging, tab = tab))
-        assertNull(shown(on = false)); assertNull(shown(on = false, charging = true))
-        assertNull(shown(gear = ClusterPolicy.GEAR_REVERSE)); assertNull(shown(screen = false)); assertNull(shown(maintenance = true))
+        fun seen(on: Boolean = true, tab: ClusterTab? = ClusterTab.NAVIGATION, gear: Int? = 4, screen: Boolean = true, maintenance: Boolean = false) =
+            ClusterPolicy.gaugeSeen(on, tab, gear, screen, maintenance)
+        for (gear in listOf(null, 1, 3, 4)) assertTrue("$gear", seen(gear = gear))
+        for (tab in ClusterTab.entries + null) if (tab != ClusterTab.NAVIGATION) assertFalse("$tab", seen(tab = tab))
+        assertFalse(seen(on = false)); assertFalse(seen(gear = ClusterPolicy.GEAR_REVERSE)); assertFalse(seen(screen = false)); assertFalse(seen(maintenance = true))
     }
 
     @Test fun readySignalsOrderMatchesSaicHandshake() {

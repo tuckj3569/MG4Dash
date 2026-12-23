@@ -25,6 +25,7 @@ import app.mg4dash.cluster.ClusterGaugeView
 import app.mg4dash.cluster.ClusterHardware
 import app.mg4dash.cluster.ClusterOverlayController
 import app.mg4dash.cluster.ClusterPolicy
+import app.mg4dash.cluster.ClusterRule
 import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.settings.SettingsActivity
 import app.mg4dash.system.Prefs
@@ -40,7 +41,7 @@ import app.mg4dash.ui.DriftGaugeThemes.ResolvedTheme
  */
 @SuppressLint("ViewConstructor")
 internal class GaugePopup private constructor(private val a: Activity) : FrameLayout(a) {
-    private enum class Part { GAUGES, HOME, ONE }
+    private enum class Part { GAUGES, HOME, AUTO, ONE }
 
     /** What outlives the page, built again for another colour or another side. */
     private class Kept {
@@ -189,16 +190,18 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         live()
         box.removeAllViews()
         if (kept.part == Part.ONE) { themes(kept.gauge); return }
+        val cluster = GaugePlace.CLUSTER in set.places
+        if (kept.part == Part.AUTO && !cluster) kept.part = Part.GAUGES
         head()
         val middle = k.column()
         // How to see them, in each place
         for (said in listOf(if (sided) R.string.sg_where_tyres else R.string.sg_where_desc, R.string.sg_where_cluster))
             box.addView(k.text(s(said), 20f, R.color.text_sub).apply { typeface = narrow; maxLines = 1; gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false }, k.lp(-1, k.dp(26), l = 6, t = 2))
         box.addView(middle, k.lp(-1, 0, 1f, t = 6))
-        if (kept.part == Part.GAUGES) gauges(middle) else home(middle)
+        when (kept.part) { Part.HOME -> home(middle); Part.AUTO -> auto(middle); else -> gauges(middle) }
         line(54, 6, ColourTheme.entries.map { theme(it) })
         line(54, 6, listOf(pill(s(R.string.st_tab_home), listOf(Themes.accentDots(a).getOrElse(prefs.themeAccent) { Themes.select(a) }), kept.part == Part.HOME) { show(Part.HOME) },
-            chip(s(R.string.sr_random), false) { random() }, undoChip()))
+            chip(s(R.string.cluster_auto), kept.part == Part.AUTO, enabled = cluster) { show(Part.AUTO) }, chip(s(R.string.sr_random), false) { random() }, undoChip()))
     }
 
     private fun undoChip() = chip(s(R.string.sg_undo), false, enabled = kept.undo.isNotEmpty()) { undo() }
@@ -245,6 +248,21 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
     private fun home(into: LinearLayout) {
         into.addView(title(s(R.string.st_theme_accent)) { show(Part.GAUGES) }, k.lp(-1, k.dp(52)))
         grid(into, 6, Themes.accentDots(a).mapIndexed { i, c -> swatch(c, i == prefs.themeAccent, "${i + 1}") { change { prefs.themeAccent = i } } })
+    }
+
+    /** What changes the cluster's gauge by itself, each on its own switch. */
+    private fun auto(into: LinearLayout) {
+        into.addView(title(s(R.string.cluster_auto)) { show(Part.GAUGES) }, k.lp(-1, k.dp(52)))
+        for (r in ClusterRule.entries) into.addView(k.row().apply {
+            val on = r in set.auto
+            background = outline(false); isSelected = on; contentDescription = s(r.nameRes); setPadding(k.dp(18), 0, k.dp(18), 0)
+            addView(k.column().apply {
+                addView(k.text(s(r.nameRes), 24f).apply { includeFontPadding = false; FitText.apply(this, 24f, 20f) }, k.lp(-1, -2))
+                addView(k.text(s(r.descRes), 20f, R.color.text_sub).apply { typeface = narrow; includeFontPadding = false; FitText.apply(this, 20f, 20f) }, k.lp(-1, -2, t = 4))
+            }, k.lp(0, -2, 1f, r = 18))
+            addView(SwitchView(a).apply { this.on = on })
+            touchable(this) { change { auto = if (on) auto - r else auto + r } }
+        }, k.lp(-1, 0, 1f, t = 8))
     }
 
     /** [g] alone, as it is in each theme: the same as the others first, then one of its own. */

@@ -20,7 +20,6 @@ import app.mg4dash.energy.ChargeLog
 import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.energy.EnergyMonitor
 import app.mg4dash.energy.InstantCons
-import app.mg4dash.showroom.TyreStatus
 import app.mg4dash.system.Firmware
 import app.mg4dash.system.Log
 import app.mg4dash.system.Prefs
@@ -30,8 +29,8 @@ import app.mg4dash.ui.DriftGaugeMath
 import app.mg4dash.ui.DriftGaugeThemes
 import app.mg4dash.ui.GaugeSpot
 
-/** Tyre pressure / sensor alert level exposed publicly for [ClusterGaugeView]. */
-enum class ClusterTyreAlert { NORMAL, WATCH, LOW, SENSOR }
+/** Tyre pressure / sensor / temperature alert level exposed publicly for [ClusterGaugeView]. */
+enum class ClusterTyreAlert { NORMAL, WATCH, LOW, SENSOR, HOT }
 
 /** One wheel's live TPMS reading for the cluster tyres gauge. */
 data class ClusterTyre(
@@ -200,17 +199,11 @@ internal object ClusterHardware {
             val kpa = CarProps.getInt(0x21401553 + idx)?.takeIf { it in 10..600 }
             val state = CarProps.getInt(0x21401557 + idx)
             val temp = CarProps.getInt(0x2140155b + idx)?.takeIf { it in -40..120 }
-            val alert = when (TyreStatus.from(kpa, state)) {
-                TyreStatus.NORMAL -> ClusterTyreAlert.NORMAL
-                TyreStatus.WATCH -> ClusterTyreAlert.WATCH
-                TyreStatus.LOW_PRESSURE -> ClusterTyreAlert.LOW
-                TyreStatus.SENSOR_WARNING -> ClusterTyreAlert.SENSOR
-            }
             ClusterTyre(
                 pressureKpa = kpa,
                 pressureText = kpa?.let { Units.pressureNumber(context, it) },
                 tempC = temp,
-                status = alert,
+                status = ClusterPolicy.tyreAlert(kpa, state, temp),
             )
         }
 

@@ -2119,4 +2119,13 @@
     <string name="cluster_charge_done">Voltooid</string>
     <string name="cluster_dur_hm">%1$du %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="cluster_auto">Scherm: automatisch</string>
+    <string name="cluster_auto_charging">Tijdens het laden</string>
+    <string name="cluster_auto_charging_desc">Het laden neemt de plaats van je meter in.</string>
+    <string name="cluster_auto_tyre_alert">Bandenwaarschuwing</string>
+    <string name="cluster_auto_tyre_alert_desc">De banden 10 s: lage druk, sensor of temperatuur.</string>
+    <string name="cluster_auto_start">Bij het starten</string>
+    <string name="cluster_auto_start_desc">De banden gedurende 6 s.</string>
+    <string name="cluster_auto_parked">In P</string>
+    <string name="cluster_auto_parked_desc">De batterij. Joystick omhoog of omlaag: terug naar je meter.</string>
 </resources>

@@ -110,7 +110,7 @@ class PowerGaugeShots {
     @Test fun popup() {
         for (light in listOf(false, true)) GaugePopupTest.window(light) { w ->
             fun shot(name: String) { w.pass(1_500); w.lay(); save("9-popup-$name-${if (light) "light" else "dark"}", w.page) }
-            shot("0-gauges"); w.press(R.string.st_tab_home); shot("2-home"); w.press(R.string.st_tab_home)
+            shot("0-gauges"); w.press(R.string.st_tab_home); shot("2-home"); w.press(R.string.cluster_auto); shot("2-auto"); w.press(R.string.tu_done)
             for (g in listOf(app.mg4dash.ui.Gauge.ROUND, app.mg4dash.ui.Gauge.LIVE, app.mg4dash.ui.Gauge.TRIP)) { w.hold(g.nameRes); w.press(R.string.sg_c_emerald); shot("3-one-${g.id}"); w.press(R.string.tu_done) }
             for (t in app.mg4dash.ui.ColourTheme.entries.drop(1)) { w.press(t.nameRes); w.lay(); shot("4-${t.name.lowercase()}") }
         }

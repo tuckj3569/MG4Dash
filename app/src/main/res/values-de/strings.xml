@@ -2119,4 +2119,13 @@
     <string name="cluster_charge_done">Fertig</string>
     <string name="cluster_dur_hm">%1$d Std. %2$d Min.</string>
     <string name="cluster_dur_m">%1$d Min.</string>
+    <string name="cluster_auto">Display: automatisch</string>
+    <string name="cluster_auto_charging">Beim Laden</string>
+    <string name="cluster_auto_charging_desc">Der Ladevorgang ersetzt Ihre Anzeige.</string>
+    <string name="cluster_auto_tyre_alert">Reifenwarnung</string>
+    <string name="cluster_auto_tyre_alert_desc">Die Reifen für 10 s: Druck zu niedrig, Sensor oder Temperatur.</string>
+    <string name="cluster_auto_start">Beim Start</string>
+    <string name="cluster_auto_start_desc">Die Reifen für 6 s.</string>
+    <string name="cluster_auto_parked">In P</string>
+    <string name="cluster_auto_parked_desc">Die Batterie. Joystick hoch oder runter: zurück zu Ihrer Anzeige.</string>
 </resources>

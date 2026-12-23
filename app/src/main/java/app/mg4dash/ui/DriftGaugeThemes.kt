@@ -166,6 +166,8 @@ object DriftGaugeThemes {
         val gridAlpha: Float,
         val vignettePulse: Float,
         val faceFinish: FaceFinish,
+        /** The small graph under the gauge. */
+        val strip: Strip = Strip.OFF,
     ) {
         /** The colour of the power [kw]: the drive mode's, then quickly the red zone's; the regeneration's below zero. */
         fun powerAt(kw: Float, scale: DriftGaugeMath.PowerScale): Int {
@@ -315,6 +317,7 @@ object DriftGaugeThemes {
             gridAlpha = a.gridAlpha + (b.gridAlpha - a.gridAlpha) * k,
             vignettePulse = a.vignettePulse + (b.vignettePulse - a.vignettePulse) * k,
             faceFinish = snap.faceFinish,
+            strip = b.strip,
         )
     }
 

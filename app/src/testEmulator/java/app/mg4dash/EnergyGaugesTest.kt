@@ -10,8 +10,10 @@ import app.mg4dash.energy.PowerTrace
 import app.mg4dash.ui.Gauge
 import app.mg4dash.ui.GaugeLook
 import app.mg4dash.ui.SimpleGaugeView
+import app.mg4dash.ui.Strip
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,6 +44,9 @@ class EnergyGaugesTest {
         PowerTrace.add(at + 31_000, 5f, 50f); val later = PowerTrace.kw(at + 31_000)
         assertEquals(5f, later.last()!!, 0f); assertTrue("asleep meanwhile", later.subList(95, 117).all { it == null }); assertTrue(later.take(80).none { it == null })
         assertNull("too old to be now", PowerTrace.per100(at + 40_000))
+        // The voltage in the same seconds, where the car gave one
+        assertTrue(PowerTrace.volts(at + 31_000).all { it == null }); PowerTrace.add(at + 32_000, 5f, 50f, 391.5f)
+        PowerTrace.volts(at + 32_000).let { assertEquals(391.5f, it.last()!!, 0f); assertEquals(PowerTrace.SECONDS, it.size); assertNull(it[118]) }
     }
 
     @Test fun theDrivesFigures() {
@@ -60,12 +65,45 @@ class EnergyGaugesTest {
     private fun Bitmap.count(colour: Int, x: IntRange = 0 until width, y: IntRange = 0 until height) = x.sumOf { i -> y.count { getPixel(i, it) == colour } }
     private val base = DriveEnergy.demo(4_000L) { 20f }
 
-    /** The two minutes under the dial: what was drawn above the line, what was recovered under it, in their own colours. */
-    @Test fun drawnAboveRecoveredUnder() {
-        fun near(p: Int, c: Int) = listOf(16, 8, 0).all { kotlin.math.abs((p shr it and 255) - (c shr it and 255)) < 12 }
-        for (gauge in listOf(Gauge.LIVE, Gauge.ORB)) {
-            fun half(kw: Float) = drawn(gauge, base.copy(power = List(120) { kw })).let { (g, p) -> listOf(g.theme.cruise, g.theme.regen).map { c -> (120 until 540).sumOf { x -> (430 until 588).count { y -> near(p.getPixel(x, y), c) } } } }
-            half(40f).let { assertTrue("$it", it[0] > 400 && it[1] == 0) }; half(-20f).let { assertTrue("$it", it[1] > 400 && it[0] < it[1] / 4) }
+    private fun near(p: Int, c: Int, by: Int) = listOf(16, 8, 0).all { kotlin.math.abs((p shr it and 255) - (c shr it and 255)) < by }
+
+    /** [g] with [strip] under it, in the page's size or in the cluster's: what is drawn there. */
+    private fun under(g: Gauge, strip: Strip, e: DriveEnergy, kw: Float = 20f, cluster: Boolean = false): Bitmap {
+        val ctx = RuntimeEnvironment.getApplication(); val size = if (cluster) 371 else 588; val theme = GaugeLook().with(g, strip).theme(g, 3); val snap = PowerGaugeTextTest.sample(kw).copy(energy = e, driftTheme = theme)
+        val v: View = if (cluster) app.mg4dash.cluster.ClusterGaugeView(ctx) else if (g.dial) app.mg4dash.ui.DriftPowerGaugeView(ctx) else SimpleGaugeView(ctx)
+        val side = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY); v.measure(side, side); v.layout(0, 0, size, size)
+        when (v) {
+            is app.mg4dash.cluster.ClusterGaugeView -> v.bind(g.onCluster, snap, animateMs = 0L)
+            is app.mg4dash.ui.DriftPowerGaugeView -> { v.energy = e; v.setThemeForTest(theme); v.setSnapshotForTest(app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry(kw = kw)) }
+            is SimpleGaugeView -> { v.kind = g.kind; v.theme = theme; v.snapshot = snap }
+        }
+        val room = app.mg4dash.ui.GaugeStrip.room(Strip.POWER, cluster, 1f).toInt()
+        val all = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xFF101418.toInt()); v.draw(Canvas(it)) }
+        return Bitmap.createBitmap(all, 0, size - room, size, room)
+    }
+
+    /** Every gauge has the graph chosen for it, on the page and on the cluster, told apart from the others and from one with nothing to tell. */
+    @Test fun aSmallGraphUnderEach() {
+        for (cluster in listOf(false, true)) for (g in Gauge.entries) for (strip in g.strips - Strip.OFF) {
+            val it = under(g, strip, base, cluster = cluster)
+            assertFalse("$g $strip $cluster", it.sameAs(under(g, strip, DriveEnergy(), cluster = cluster)))
+            for (o in g.strips - Strip.OFF - strip) assertFalse("$g $strip $o", it.sameAs(under(g, o, base, cluster = cluster)))
+        }
+        // Without one nothing of the past is seen, except in the gauge that is about it
+        for (g in Gauge.entries - Gauge.HISTORY) assertTrue("$g", under(g, Strip.OFF, base).sameAs(under(g, Strip.OFF, DriveEnergy())))
+    }
+
+    /** The power used over the line, what was recovered under it, in their own colours, and fainter than the gauge. */
+    @Test fun usedAboveRecoveredUnder() {
+        for (g in listOf(Gauge.ARC, Gauge.WAVES, Gauge.ORB)) {
+            val t = GaugeLook().theme(g, 3)
+            fun marks(kw: Float) = under(g, Strip.POWER, base.copy(power = List(120) { kw }), kw).let { b ->
+                val none = under(g, Strip.POWER, DriveEnergy(), kw)
+                (400 until 500).flatMap { x -> (0 until b.height).filter { y -> b.getPixel(x, y) != none.getPixel(x, y) }.map { y -> y to b.getPixel(x, y) } }
+            }
+            val used = marks(40f); val back = marks(-15f)
+            assertTrue("$g", used.isNotEmpty() && back.isNotEmpty()); assertTrue("$g", used.map { it.first }.average() < back.map { it.first }.average())
+            assertTrue("$g: never the full colour", used.none { near(it.second, t.cruise, 24) } && back.none { near(it.second, t.regen, 24) })
         }
     }
 

@@ -15,6 +15,7 @@ import app.mg4dash.car.CarBridge
 import app.mg4dash.car.CarProps
 import app.mg4dash.car.VehicleState
 import app.mg4dash.cluster.ClusterHardware
+import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.energy.EnergyMonitor
 import app.mg4dash.energy.InstantCons
 import app.mg4dash.system.Prefs
@@ -137,6 +138,7 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
 
     private var lastKw: Float? = null
     private var lastAmps: Float? = null
+    private var energyAt = -SIMPLE_POLL_MS
 
     /** A simple gauge reads what the 7" cluster's does. */
     private suspend fun pollSimpleOnce() {
@@ -182,6 +184,12 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
 
         lastKw = kw
         lastAmps = amps
+        // As often as the simple gauges
+        val now = SystemClock.elapsedRealtime()
+        if (gauge.targetTheme.strip != Strip.OFF && now - energyAt >= SIMPLE_POLL_MS) {
+            energyAt = now
+            gauge.energy = if (madeUp) DriveEnergy.demo(now, DriftGaugeMath::demoKw) else DriveEnergy.read()
+        }
         pushCurrentTelemetry(plugged = plugged, charging = charging, speedKmh = InstantCons.speedNow())
     }
 

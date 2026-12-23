@@ -12,6 +12,8 @@ import kotlin.math.abs
 enum class GaugePart(val key: String, val colour: Boolean = true) {
     /** A theme ([ColourTheme]), of all the gauges or of one. */
     THEME("set", colour = false),
+    /** The small graph under one gauge ([Strip]). */
+    STRIP("strip", colour = false),
 
     // What a theme gives: the needle, the red zone and the regeneration, the lit power and its glow, a colour for each drive mode, then what goes with them
     NEEDLE_COLOUR("ndl"), REDLINE("red"), REGEN("regen"),
@@ -41,17 +43,20 @@ private fun modes(eco: Long, normal: Long, sport: Long, snow: Long, custom: Long
  * The gauges to choose from; those added since are the last, so that the others stay where they were. [id] is saved: never renamed, and
  * one that is no longer there is left aside.
  */
-enum class Gauge(val id: String, val nameRes: Int, val layout: ModeLayout, val kind: GaugeKind) {
+enum class Gauge(val id: String, val nameRes: Int, val layout: ModeLayout, val kind: GaugeKind, /** Its small graph until the driver chooses. */ val strip: Strip = Strip.OFF) {
     ARC("arc", R.string.sg_t_arc, ModeLayout.NORMAL_ARC, GaugeKind.DIAL),
     DRIFT("drift", R.string.sg_t_drift, ModeLayout.CUSTOM_DRIFT, GaugeKind.DIAL),
     CONSUMPTION("consumption", R.string.wc_consumption, ModeLayout.NORMAL_ARC, GaugeKind.CONSUMPTION),
     BATTERY("battery", R.string.vh_battery, ModeLayout.NORMAL_ARC, GaugeKind.BATTERY),
     HISTORY("history", R.string.chg_history, ModeLayout.NORMAL_ARC, GaugeKind.HISTORY),
-    LIVE("live", R.string.sg_t_live, ModeLayout.NORMAL_ARC, GaugeKind.LIVE),
+    LIVE("live", R.string.sg_t_live, ModeLayout.NORMAL_ARC, GaugeKind.LIVE, Strip.POWER),
     WAVES("waves", R.string.sg_t_waves, ModeLayout.WAVES, GaugeKind.DIAL),
-    ORB("orb", R.string.sg_t_orb, ModeLayout.NORMAL_ARC, GaugeKind.ORB);
+    ORB("orb", R.string.sg_t_orb, ModeLayout.NORMAL_ARC, GaugeKind.ORB, Strip.POWER);
 
     val dial: Boolean get() = kind == GaugeKind.DIAL
+
+    /** The small graphs it can have: its own large one is not among them. */
+    val strips: List<Strip> get() = Strip.entries.filter { this != HISTORY || it != Strip.CONSUMPTION }
 
     /** The same one, drawn for the 7" cluster. */
     val onCluster: ClusterGaugeKind get() = ClusterGaugeKind.entries.firstOrNull { it.simple == kind } ?: ClusterGaugeKind.DRIFT_POWER
@@ -91,7 +96,7 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
     /** Another theme for all; what one gauge has of its own stays with it. */
     fun with(theme: ColourTheme): GaugeLook = with(GaugePart.THEME, theme.id)
     /** Another theme for [gauge] alone; null: the same as the others again. */
-    fun with(gauge: Gauge, theme: ColourTheme?): GaugeLook = copy(own = if (theme == null) own - gauge else own + (gauge to mapOf(GaugePart.THEME to theme.id)))
+    fun with(gauge: Gauge, theme: ColourTheme?): GaugeLook = with(gauge, GaugePart.THEME, theme?.id)
 
     fun of(gauge: Gauge, part: GaugePart): Int? = own[gauge]?.get(part)
     /** [part] of [gauge] alone set to [value], or the same as the others' again when null. */
@@ -104,7 +109,11 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
     /** The theme of [gauge]: its own, or that of all. */
     fun themeOf(gauge: Gauge): ColourTheme = of(gauge, GaugePart.THEME)?.let(ColourTheme::of) ?: theme
 
-    /** Saved as "set=7;arc.set=4". */
+    /** The small graph under [gauge]. */
+    fun stripOf(gauge: Gauge): Strip = Strip.of(of(gauge, GaugePart.STRIP)) ?: gauge.strip
+    fun with(gauge: Gauge, strip: Strip): GaugeLook = with(gauge, GaugePart.STRIP, strip.id.takeIf { strip != gauge.strip })
+
+    /** Saved as "set=7;arc.set=4;arc.strip=1". */
     fun encode(): String {
         fun Map<GaugePart, Int>.said(of: String) = GaugePart.entries.mapNotNull { p -> this[p]?.let { "$of${p.key}=$it" } }
         return (values.said("") + Gauge.entries.flatMap { g -> own[g].orEmpty().said("${g.id}.") }).joinToString(";")
@@ -138,6 +147,7 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
         t = t.copy(accent = lit, cruise = lit, boost = ColorUtils.blendARGB(lit, Color.WHITE, 0.30f), needleGlow = lit, wellAmbient = ColorUtils.setAlphaComponent(lit, 60))
 
         return t.copy(
+            strip = stripOf(gauge),
             textHero = readable(t.textHero, back, 4.5), textSub = readable(t.textSub, back, 4.5), chipText = readable(t.chipText, back, 4.5),
             accent = readable(t.accent, back, 3.1), cruise = readable(t.cruise, back, 3.1), boost = readable(t.boost, back, 3.1), needleCore = readable(t.needleCore, back, 3.1),
             redline = readable(t.redline, back, 3.1), regen = readable(t.regen, back, 3.1), hv = readable(t.hv, back, 3.1), tickMajor = readable(t.tickMajor, back, 3.1),
@@ -163,9 +173,11 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
             var look = GaugeLook()
             saved?.split(';')?.forEach { item ->
                 val name = item.substringBefore('='); val value = item.substringAfter('=', "").toIntOrNull() ?: return@forEach
-                val theme = ColourTheme.entries.firstOrNull { it.id == value } ?: return@forEach
-                if (name.substringAfter('.') != GaugePart.THEME.key) return@forEach
-                if ('.' !in name) look = look.with(theme) else Gauge.of(name.substringBefore('.'))?.let { look = look.with(it, theme) }
+                val gauge = if ('.' in name) Gauge.of(name.substringBefore('.')) ?: return@forEach else null
+                when (name.substringAfter('.')) {
+                    GaugePart.THEME.key -> ColourTheme.entries.firstOrNull { it.id == value }?.let { look = if (gauge == null) look.with(it) else look.with(gauge, it) }
+                    GaugePart.STRIP.key -> if (gauge != null) Strip.of(value)?.takeIf { it in gauge.strips }?.let { look = look.with(gauge, it) }
+                }
             }
             return look
         }

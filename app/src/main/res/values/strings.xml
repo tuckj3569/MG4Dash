@@ -2085,7 +2085,9 @@
     <string name="sg_regen_short">REGEN</string>
     <string name="sg_preset">Original</string>
     <string name="sg_same">Same as all</string>
-    <string name="sg_hold">Hold a gauge to give it its own colours</string>
+    <string name="sg_hold">Hold a gauge for its own colours and small graph</string>
+    <string name="sg_strip">Small graph under it</string>
+    <string name="sg_strip_hv">HV battery</string>
     <string name="sg_c_amber">Amber</string>
     <string name="sg_c_crimson">Crimson</string>
     <string name="sg_c_emerald">Emerald</string>

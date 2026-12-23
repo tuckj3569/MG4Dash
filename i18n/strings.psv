@@ -2087,7 +2087,9 @@ sg_peak_short|PEAK|PIC|SPITZE|PICO|PICCO|PIEK|TEPE|ŠPIČKA|ΑΙΧΜΗ
 sg_regen_short|REGEN|RÉCUP|REKUP|RECUP|RECUP|REGEN|REJEN|REKUP|ΑΝΑΚΤ
 sg_preset|Original|D'origine|Original|Original|Originale|Origineel|Orijinal|Původní|Αρχικά
 sg_same|Same as all|Comme toutes|Wie alle|Como todos|Come tutti|Zoals alle|Tümü gibi|Jako všechny|Όπως όλες
-sg_hold|Hold a gauge to give it its own colours|Appui long sur une jauge : ses propres couleurs|Anzeige lange drücken: eigene Farben|Pulsación larga en un indicador: colores propios|Pressione lunga su un indicatore: colori propri|Houd een meter ingedrukt voor eigen kleuren|Kendi renkleri için göstergeye uzun basın|Podržením ukazatele mu dáte vlastní barvy|Κρατήστε πατημένη μια ένδειξη για δικά της χρώματα
+sg_hold|Hold a gauge for its own colours and small graph|Appui long sur une jauge : ses couleurs et son petit graphique|Anzeige lange drücken: eigene Farben und kleine Grafik|Pulsación larga en un indicador: sus colores y su gráfico|Pressione lunga su un indicatore: colori e piccolo grafico|Houd een meter ingedrukt voor eigen kleuren en grafiek|Kendi renkleri ve küçük grafiği için göstergeye uzun basın|Podržením ukazatele mu dáte vlastní barvy a malý graf|Κρατήστε πατημένη μια ένδειξη για χρώματα και μικρό γράφημα
+sg_strip|Small graph under it|Petit graphique dessous|Kleine Grafik darunter|Gráfico pequeño debajo|Piccolo grafico sotto|Kleine grafiek eronder|Altındaki küçük grafik|Malý graf pod ním|Μικρό γράφημα από κάτω
+sg_strip_hv|HV battery|Batterie HT|HV-Batterie|Batería AT|Batteria HV|HV-accu|YG batarya|VN baterie|Μπαταρία HV
 sg_c_amber|Amber|Ambre|Bernstein|Ámbar|Ambra|Amber|Kehribar|Jantarová|Κεχριμπαρί
 sg_c_crimson|Crimson|Cramoisi|Karminrot|Carmesí|Cremisi|Karmozijn|Kızıl|Karmínová|Βυσσινί
 sg_c_emerald|Emerald|Émeraude|Smaragd|Esmeralda|Smeraldo|Smaragd|Zümrüt|Smaragdová|Σμαραγδί

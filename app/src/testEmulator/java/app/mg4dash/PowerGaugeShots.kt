@@ -105,6 +105,28 @@ class PowerGaugeShots {
         }
     }
 
+    /** Every gauge with each small graph, on a side and on the cluster. */
+    @Test fun strips() {
+        val ctx = RuntimeEnvironment.getApplication(); val prefs = Prefs(ctx); prefs.raw.edit().clear().putInt("home_style", 1).commit()
+        fun exact(w: Int) = android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY)
+        fun <T : android.view.View> T.at(w: Int) = apply { measure(exact(w), exact(w)); layout(0, 0, w, w) }
+        val tile = app.mg4dash.cluster.ClusterGaugeView(ctx).at(260); val dial = app.mg4dash.ui.DriftPowerGaugeView(ctx).at(588); val simple = app.mg4dash.ui.SimpleGaugeView(ctx).at(588)
+        for (cluster in listOf(false, true)) for ((part, gauges) in Gauge.entries.chunked(4).withIndex()) {
+            val side = if (cluster) 260 else 588; val kinds = app.mg4dash.ui.Strip.entries
+            val sheet = Bitmap.createBitmap((side + 8) * gauges.size, (side + 8) * kinds.size, Bitmap.Config.ARGB_8888); val c = Canvas(sheet); c.drawColor(0xFF666666.toInt())
+            gauges.forEachIndexed { x, g -> kinds.forEachIndexed { y, k -> if (k in g.strips) {
+                val theme = app.mg4dash.ui.GaugeLook().with(g, k).theme(g, 3); val snap = PowerGaugeTextTest.sample(64f).copy(packVolts = 374f, packAmps = 171f, speedKmh = 75f, driveMode = 3, driftTheme = theme)
+                c.save(); c.translate((side + 8f) * x + 4, (side + 8f) * y + 4); c.clipRect(0, 0, side, side)
+                c.drawColor(if (cluster) app.mg4dash.cluster.ClusterGaugeView.CLUSTER_BG else app.mg4dash.ui.Themes.color(ctx, R.color.bg_bottom) or (0xFF shl 24))
+                if (cluster) { tile.bind(g.onCluster, snap, animateMs = 0L); tile.draw(c) }
+                else if (g.dial) dial.apply { energy = snap.energy; setThemeForTest(theme); setSnapshotForTest(app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry(kw = 64f, amps = 171f, consPer100 = 16.4f, tripAvgPer100 = 15.6f, speedKmh = 75f), peakDrawKw = 96f) }.draw(c)
+                else simple.apply { kind = g.kind; this.theme = theme; snapshot = snap }.draw(c)
+                c.restore()
+            } } }
+            File(dir, "9-strips-${if (cluster) "cluster" else "side"}-$part.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
     /** The waves through a drive: on a side, in the other themes, then on the cluster. */
     @Test fun waves() {
         val ctx = RuntimeEnvironment.getApplication(); val prefs = Prefs(ctx); prefs.raw.edit().clear().putInt("home_style", 1).commit()

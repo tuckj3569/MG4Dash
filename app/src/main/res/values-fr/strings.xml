@@ -2085,7 +2085,9 @@
     <string name="sg_regen_short">RÉCUP</string>
     <string name="sg_preset">D\'origine</string>
     <string name="sg_same">Comme toutes</string>
-    <string name="sg_hold">Appui long sur une jauge : ses propres couleurs</string>
+    <string name="sg_hold">Appui long sur une jauge : ses couleurs et son petit graphique</string>
+    <string name="sg_strip">Petit graphique dessous</string>
+    <string name="sg_strip_hv">Batterie HT</string>
     <string name="sg_c_amber">Ambre</string>
     <string name="sg_c_crimson">Cramoisi</string>
     <string name="sg_c_emerald">Émeraude</string>

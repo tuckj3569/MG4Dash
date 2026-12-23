@@ -2085,7 +2085,9 @@
     <string name="sg_regen_short">REJEN</string>
     <string name="sg_preset">Orijinal</string>
     <string name="sg_same">Tümü gibi</string>
-    <string name="sg_hold">Kendi renkleri için göstergeye uzun basın</string>
+    <string name="sg_hold">Kendi renkleri ve küçük grafiği için göstergeye uzun basın</string>
+    <string name="sg_strip">Altındaki küçük grafik</string>
+    <string name="sg_strip_hv">YG batarya</string>
     <string name="sg_c_amber">Kehribar</string>
     <string name="sg_c_crimson">Kızıl</string>
     <string name="sg_c_emerald">Zümrüt</string>

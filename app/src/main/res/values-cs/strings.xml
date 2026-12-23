@@ -2085,7 +2085,9 @@
     <string name="sg_regen_short">REKUP</string>
     <string name="sg_preset">Původní</string>
     <string name="sg_same">Jako všechny</string>
-    <string name="sg_hold">Podržením ukazatele mu dáte vlastní barvy</string>
+    <string name="sg_hold">Podržením ukazatele mu dáte vlastní barvy a malý graf</string>
+    <string name="sg_strip">Malý graf pod ním</string>
+    <string name="sg_strip_hv">VN baterie</string>
     <string name="sg_c_amber">Jantarová</string>
     <string name="sg_c_crimson">Karmínová</string>
     <string name="sg_c_emerald">Smaragdová</string>

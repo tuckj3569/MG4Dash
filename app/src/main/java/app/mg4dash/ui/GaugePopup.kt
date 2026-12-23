@@ -247,12 +247,15 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         grid(into, 6, Themes.accentDots(a).mapIndexed { i, c -> swatch(c, i == prefs.themeAccent, "${i + 1}") { change { prefs.themeAccent = i } } })
     }
 
-    /** [g] alone, as it is in each theme: the same as the others first, then one of its own. */
+    /** [g] alone, as it is in each theme: the same as the others first, then one of its own; and the small graph under it. */
     private fun themes(g: Gauge) {
         box.addView(title(s(g.nameRes), undoChip()) { if (kept.alone) close() else show(Part.GAUGES) }, k.lp(-1, k.dp(58)))
         val its = set.look.of(g, GaugePart.THEME)
         (listOf<ColourTheme?>(null) + ColourTheme.entries).map { t -> look(g, t, its == t?.id) }.chunked(3)
             .forEachIndexed { i, some -> box.addView(row(10, some), k.lp(-1, 0, 1f, t = 10)) }
+        box.addView(k.text(s(R.string.sg_strip), 20f, R.color.text_sub).apply { typeface = narrow; maxLines = 1; gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false }, k.lp(-1, k.dp(26), l = 6, t = 10))
+        val strip = set.look.stripOf(g)
+        line(54, 6, g.strips.map { p -> chip(s(p.nameRes), p == strip) { change { look { with(g, p) } } }.apply { typeface = narrow } })
     }
 
     private fun look(g: Gauge, t: ColourTheme?, on: Boolean): View = k.column().apply {
@@ -415,7 +418,7 @@ internal class GaugePictures(private val a: Activity) {
             key.cluster -> tile.bind(key.gauge.onCluster, snap, animateMs = 0L)
             key.gauge.dial -> {
                 dial.powerScale = snap.scale
-                dial.setThemeForTest(key.theme)
+                dial.setThemeForTest(key.theme); dial.energy = snap.energy
                 dial.setSnapshotForTest(DriftGaugeTelemetry(kw = snap.powerKw, amps = snap.packAmps, consPer100 = snap.consPer100, tripAvgPer100 = 15.4f, speedKmh = 80f))
             }
             else -> { simple.kind = key.gauge.kind; simple.theme = key.theme; simple.snapshot = snap }

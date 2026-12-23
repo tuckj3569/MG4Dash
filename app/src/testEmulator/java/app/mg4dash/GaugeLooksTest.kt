@@ -12,6 +12,7 @@ import app.mg4dash.ui.GaugePart
 import app.mg4dash.ui.GaugePlace
 import app.mg4dash.ui.ColourTheme
 import app.mg4dash.ui.GaugeSet
+import app.mg4dash.ui.Strip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -107,7 +108,7 @@ class GaugeLooksTest {
     }
 
     @Test fun everyPartIsSeenAndKept() {
-        for (g in listOf(Gauge.ARC, Gauge.DRIFT)) for (part in GaugePart.entries) {
+        for (g in listOf(Gauge.ARC, Gauge.DRIFT)) for (part in GaugePart.entries - GaugePart.STRIP) {
             val mode = if (part in GaugePart.MODES) modes.first { GaugePart.ofMode(it) == part } else 3
             val before = GaugeLook().theme(g, mode)
             val value = when (part) {
@@ -133,6 +134,19 @@ class GaugeLooksTest {
                 for (o in Gauge.entries) assertEquals("$g $c $t: $o", (if (o == g) GaugeLook().with(t) else all).theme(o, 4), its.theme(o, 4))
             }
         }
+    }
+
+    /** The small graph of one gauge: on it alone, beside its theme and not lost with it; one it cannot have is left aside. */
+    @Test fun aSmallGraphOfItsOwn() {
+        assertEquals(listOf(Gauge.LIVE, Gauge.ORB), Gauge.entries.filter { GaugeLook().stripOf(it) != Strip.OFF })
+        for (g in Gauge.entries) for (s in g.strips) {
+            val look = GaugeLook().with(ColourTheme.AMBER).with(g, ColourTheme.VIOLET).with(g, s)
+            assertEquals(look, GaugeLook.decode(look.encode())); assertEquals(s, look.stripOf(g)); assertEquals(s, look.theme(g, 3).strip); assertEquals(ColourTheme.VIOLET, look.themeOf(g))
+            assertEquals("the theme goes, it stays", s, look.with(g, null).stripOf(g)); for (o in Gauge.entries - g) assertEquals(o.strip, look.stripOf(o))
+            assertEquals("as it came: nothing kept", GaugeLook(), GaugeLook().with(g, s).with(g, g.strip))
+        }
+        assertEquals("arc.strip=3", GaugeLook().with(Gauge.ARC, Strip.BATTERY).encode())
+        assertEquals(GaugeLook(), GaugeLook.decode("strip=1;history.strip=2;arc.strip=9;later.strip=1")); assertEquals(Strip.entries.size, Strip.entries.map { it.id }.toSet().size)
     }
 
     private fun readable(t: ResolvedTheme, at: String) {

@@ -67,7 +67,8 @@ internal class LiveOrb(v: SimpleGaugeView) : LiveGauge(v) {
             v.line.strokeWidth = radius * 0.012f; v.line.color = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(colour, Color.WHITE, 0.45f), 210); c.drawPath(body, v.line)
             c.clipPath(body); bubbles(c, ball, at)
         }
-        c.restore(); v.fill.shader = null
+        // The bubbles are faint: what is drawn next is not
+        c.restore(); v.fill.shader = null; v.fill.color = OPAQUE
 
         // The glass: its edge, and the light on it
         val line = v.line

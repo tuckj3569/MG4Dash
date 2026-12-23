@@ -77,6 +77,7 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
             charging = s.charging,
             speedKmh = s.speedKmh,
         )
+        dial.energy = s.energy
         if (still) {
             dial.setThemeForTest(theme)
             dial.setSnapshotForTest(telemetry, peakDrawKw = (s.powerKw ?: 0f).coerceAtLeast(0f))

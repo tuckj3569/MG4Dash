@@ -17,6 +17,7 @@ import android.view.View
 import androidx.core.graphics.ColorUtils
 import app.mg4dash.R
 import app.mg4dash.cluster.ClusterGaugeView
+import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
 import app.mg4dash.ui.DriftGaugeMath.PowerScale
 import app.mg4dash.ui.DriftGaugeThemes.ModeLayout
@@ -56,6 +57,9 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             }
         }
 
+    /** For the small graph under it only: not needed without one. */
+    internal var energy = DriveEnergy(); set(v) { if (field !== v) { field = v; if (targetTheme.strip != Strip.OFF) invalidate() } }
+
     internal var staticForTest = false
     private val physics = DriftGaugePhysics()
     internal val motion = WaveMotion()
@@ -73,6 +77,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     // Cached typefaces
     private val d = if (cluster) 1f else resources.displayMetrics.density
     private val sp = if (cluster) 1f else resources.displayMetrics.scaledDensity
+    private val strip = GaugeStrip(d, sp)
     private val heroFont: Typeface = Themes.valueFont(context)
     private val medFont: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val boldFont: Typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -351,6 +356,8 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         }
 
         val theme = seated(activeTheme)
+        // What the small graph leaves for the gauge
+        val free = h - GaugeStrip.room(theme.strip, cluster, d)
         ensureScaleStringCache()
 
         val displayKw = physics.shownKw
@@ -366,17 +373,18 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             canvas.translate((width - side) / 2f, (height - side) / 2f)
             canvas.scale(side / CLUSTER_SPACE, side / CLUSTER_SPACE)
         } else if (theme.layout == ModeLayout.WAVES) {
-            waves.background(canvas, w, h, motion, theme, theme.powerAt(signedKw().coerceAtLeast(0f), powerScale))
+            waves.background(canvas, w, free, motion, theme, theme.powerAt(signedKw().coerceAtLeast(0f), powerScale))
         } else {
             // The background, melting into the page: no frame, no name, nothing to touch. Everything is set in the settings
             edges.draw(canvas, w, h) { drawBackground(canvas, w, h, theme, powerFractionOf(displayKw), redlineAmountOf(displayKw)) }
         }
 
         when (theme.layout) {
-            ModeLayout.NORMAL_ARC -> drawNormalArc(canvas, w, h, displayKw, displayCons, theme)
-            ModeLayout.CUSTOM_DRIFT -> drawCustomDrift(canvas, w, h, displayKw, displayCons, theme)
-            ModeLayout.WAVES -> drawWaves(canvas, w, h, displayKw, theme)
+            ModeLayout.NORMAL_ARC -> drawNormalArc(canvas, w, free, displayKw, displayCons, theme)
+            ModeLayout.CUSTOM_DRIFT -> drawCustomDrift(canvas, w, free, displayKw, displayCons, theme)
+            ModeLayout.WAVES -> drawWaves(canvas, w, free, displayKw, theme)
         }
+        if (free < h) strip.draw(canvas, w, free + GaugeStrip.above(d), h - GaugeStrip.under(cluster, d), energy, if (telemetry.kw == null) null else signedKw(), theme, still = staticForTest)
         canvas.restoreToCount(save)
 
         shadersDirty = false
@@ -876,9 +884,12 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         textP.letterSpacing = 0f
 
         textP.typeface = heroFont
+        // On the cluster a low tile, over a small graph, has no room for the unit
+        val alone = cluster && th < 80f * d
         textP.textSize = (th * 0.40f).coerceIn(MIN_TEXT_SP * sp, 29f * sp)
         textP.color = theme.textHero
-        c.drawText(value, cx, t + 24f * d + (th - 32f * d) * 0.52f, textP)
+        c.drawText(value, cx, if (alone) b - 12f * d else t + 24f * d + (th - 32f * d) * 0.52f, textP)
+        if (alone) return
 
         textP.typeface = medFont
         textP.color = theme.textSub

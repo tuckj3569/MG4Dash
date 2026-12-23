@@ -28,6 +28,9 @@ internal class EnergyGauges(private val v: SimpleGaugeView) {
     /** Another gauge: its needle starts where it should be. */
     fun reset() { ring.reset(); orb.reset() }
 
+    /** The power as the ring or the orb shows it now, on its way to the one read. */
+    val kw: Float? get() = when (v.kind) { GaugeKind.LIVE -> ring.kw; GaugeKind.ORB -> orb.kw; else -> null }
+
     fun draw(c: Canvas, w: Float, h: Float) {
         val small = h < 440 * d
         when (v.kind) {

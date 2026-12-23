@@ -127,6 +127,25 @@ class PowerGaugeShots {
             File(dir, "7-waves-$look.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
+
+    /** The Waves, the Electric ring and the Liquid orb one under the other, at the same powers: the same colours; in Normal and in a theme. */
+    @Test fun sameColours() {
+        val ctx = RuntimeEnvironment.getApplication(); val side = 420
+        fun exact(w: Int) = android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY)
+        fun <T : android.view.View> T.at() = apply { measure(exact(side), exact(side)); layout(0, 0, side, side) }
+        val dial = app.mg4dash.ui.DriftPowerGaugeView(ctx).at(); val simple = app.mg4dash.ui.SimpleGaugeView(ctx).at()
+        val kws = listOf(-40f, 40f, 90f, 110f, 145f)
+        for (t in listOf(app.mg4dash.ui.ColourTheme.ORIGINAL, app.mg4dash.ui.ColourTheme.VIOLET)) {
+            val sheet = Bitmap.createBitmap(side * kws.size, side * 3, Bitmap.Config.ARGB_8888); val c = Canvas(sheet); c.drawColor(app.mg4dash.ui.Themes.color(ctx, R.color.bg_bottom) or (0xFF shl 24))
+            listOf(Gauge.WAVES, Gauge.LIVE, Gauge.ORB).forEachIndexed { y, g -> kws.forEachIndexed { x, kw ->
+                val theme = app.mg4dash.ui.GaugeLook().with(t).theme(g, 3); val snap = PowerGaugeTextTest.sample(kw)
+                c.save(); c.translate(side * x.toFloat(), side * y.toFloat()); c.clipRect(0, 0, side, side)
+                if (g.dial) dial.apply { setThemeForTest(theme); setSnapshotForTest(app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry(kw = kw)) }.draw(c) else simple.apply { kind = g.kind; this.theme = theme; snapshot = snap }.draw(c)
+                c.restore()
+            } }
+            File(dir, "7-same-colours-${t.name.lowercase()}.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
     private val path = mutableListOf<Float>()
 
     /** The window over the settings: the gauges, a colour, a gauge's own, in every theme. */

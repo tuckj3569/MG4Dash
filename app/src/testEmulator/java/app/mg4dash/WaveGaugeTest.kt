@@ -110,7 +110,7 @@ class WaveGaugeTest {
             val b = v.at(kw); val most = maxOf(WaveDial.WAVE_HEIGHT * WaveMotion.heightAt(kw, scale), calm) + 0.04f
             for (out in listOf(WaveDial.BASE + most, 1.02f, WaveDial.BASE - most)) assertEquals("$kw at $out", 0, b.around(out, 0, 360) { p -> blue(p) || green(p) })
             // All around, whatever the power
-            val on: (Int) -> Boolean = if (kw < 0f) ::green else ::blue; val band = (-20..20).map { WaveDial.BASE + it * WaveDial.WAVE_HEIGHT / 20f }
+            val on: (Int) -> Boolean = if (kw < 0f) ::green else if (kw > scale.peakKw) { p -> (p shr 16 and 255) - (p shr 8 and 255) > 90 } else ::blue; val band = (-20..20).map { WaveDial.BASE + it * WaveDial.WAVE_HEIGHT / 20f }
             if (kw != 0f) assertTrue("$kw", (0 until 360).count { a -> band.any { b.around(it, a, a + 1, on) > 0 } } > 350)
         }
     }
@@ -124,7 +124,7 @@ class WaveGaugeTest {
             val step = 360f / crests; val outer = (0 until 360).filter { a -> b.around(WaveDial.BASE + WaveDial.WAVE_HEIGHT * 0.8f, a, a + 1, on) > 0 }
             val x = outer.map { Math.toRadians((it / step * 360.0)) }; return ((Math.toDegrees(Math.atan2(x.sumOf(Math::sin), x.sumOf(Math::cos))) + 360) % 360 / 360).toFloat()
         }
-        for ((kw, on, way) in listOf(Triple(168f, ::blue, 1), Triple(-49f, ::green, -1))) {
+        for ((kw, on, way) in listOf(Triple(95f, ::blue, 1), Triple(-49f, ::green, -1))) {
             fun turned(t: Float) = crest(v.at(kw) { m -> repeat((t * 50).toInt()) { m.step(kw, 0.02f, scale) } }, if (way > 0) WaveDial.CRESTS else WaveDial.REGEN_CRESTS, on)
             val from = turned(0f); val to = turned(0.4f); val by = ((to - from) * way + 1f) % 1f
             assertEquals("$kw: $from to $to", 0.4f * WaveMotion.CRUISE_HZ, by, 0.06f)
@@ -136,13 +136,26 @@ class WaveGaugeTest {
         }
     }
 
-    /** Blue and green in every drive mode, and two colours far enough apart in each theme. */
-    @Test fun twoColoursToTellApart() {
-        for (c in ColourTheme.entries) {
-            val look = GaugeLook().with(c); val t = look.theme(Gauge.WAVES, 3)
-            for (m in listOf(2, 4, 6, 7, null)) assertEquals("$c $m", t, look.theme(Gauge.WAVES, m))
-            assertTrue("$c", listOf(16, 8, 0).sumOf { abs((t.cruise shr it and 255) - (t.regen shr it and 255)) } > 100)
+    /** The colours of the other gauges, in every theme and drive mode; only where the power's would be the regeneration's, another of the theme. */
+    @Test fun theOthersColours() {
+        fun apart(a: Int, b: Int) = listOf(16, 8, 0).sumOf { abs((a shr it and 255) - (b shr it and 255)) }
+        var same = 0
+        for (c in ColourTheme.entries) for (m in listOf(2, 3, 4, 6, 7, null)) {
+            val look = GaugeLook().with(c); val t = look.theme(Gauge.WAVES, m); val orb = look.theme(Gauge.ORB, m)
+            assertEquals("$c $m", orb.regen, t.regen); assertEquals("$c $m", orb.redline, t.redline); assertTrue("$c $m", apart(t.cruise, t.regen) > 90)
+            if (apart(orb.cruise, orb.regen) > 90) { assertEquals("$c $m", orb.cruise, t.cruise); same++ }
         }
-        val b = GaugeLook().theme(Gauge.WAVES, 2); assertTrue(blue(b.cruise)); assertTrue(green(b.regen))
+        assertEquals("all but Eco in four themes, and Normal in Emerald", 24, same)
+    }
+
+    /** Red near the peak as the others, the power's wave only, and no longer once the power is gone. */
+    @Test fun redNearThePeak() {
+        fun red(p: Int) = (p shr 16 and 255) - (p shr 8 and 255) > 90 && (p shr 16 and 255) > (p and 255) + 60
+        for (cluster in listOf(false, true)) {
+            val v = view(cluster); val band = (-20..20).map { WaveDial.BASE + it * WaveDial.WAVE_HEIGHT / 20f }
+            fun seen(kw: Float, on: (Int) -> Boolean) = v.at(kw).let { b -> (0 until 360).count { a -> band.any { b.around(it, a, a + 1, on) > 0 } } }
+            assertTrue(seen(scale.peakKw, ::red) > 340); assertEquals(0, seen(scale.peakKw, ::blue))
+            for (kw in listOf(0f, 60f, -48f)) assertEquals("$kw", 0, seen(kw, ::red))
+        }
     }
 }

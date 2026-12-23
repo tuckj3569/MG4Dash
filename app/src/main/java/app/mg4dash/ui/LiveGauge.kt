@@ -74,7 +74,7 @@ internal abstract class LiveGauge(protected val v: SimpleGaugeView) {
         if (shown !== v.snapshot.energy) { shown = v.snapshot.energy; shownAt = ms }
         since = ms - shownAt
         val kw = v.snapshot.powerKw?.let { level.to(it) }
-        val colour = if (kw == null) t.textSub else colourAt(kw)
+        val colour = if (kw == null) t.textSub else t.powerAt(kw, v.snapshot.scale)
         move(kw ?: 0f, ms)
 
         c.save(); c.translate(cx, cy)
@@ -89,24 +89,6 @@ internal abstract class LiveGauge(protected val v: SimpleGaugeView) {
         v.write(c, v.context.getString(R.string.cc_min, PowerTrace.SECONDS / 60), side, row, 20f, t.textSub, w * 0.25f, Paint.Align.LEFT)
         if (peak > SEEN_KW) v.write(c, "▲ ${DriftGaugeMath.formatKw(peak, v.locale)}", w - side, row, 20f, t.textHero, w * 0.25f, Paint.Align.RIGHT)
         history(c, side, under, w - side, h - (if (small) 6 else 10) * d, kw, colour)
-    }
-
-    /** The lit power's colour: the drive mode's, then quickly the red zone's. */
-    private fun colourAt(kw: Float): Int {
-        val s = v.snapshot.scale; val red = s.peakKw * RED; val calm = red * CALM
-        return when {
-            kw < 0f -> t.regen
-            kw <= calm -> t.cruise
-            kw < red -> vivid(t.cruise, t.redline, (kw - calm) / (red - calm))
-            else -> t.redline
-        }
-    }
-
-    /** Between two colours by their hue: never through grey. */
-    private fun vivid(a: Int, b: Int, k: Float): Int {
-        val x = FloatArray(3); val y = FloatArray(3); val out = FloatArray(3)
-        ColorUtils.colorToHSL(a, x); ColorUtils.colorToHSL(b, y); ColorUtils.blendHSL(x, y, k, out)
-        return ColorUtils.HSLToColor(out)
     }
 
     private fun move(kw: Float, ms: Long) {
@@ -195,8 +177,8 @@ internal abstract class LiveGauge(protected val v: SimpleGaugeView) {
     private fun shades(zero: Float, top: Float, bottom: Float, most: Float) {
         val s = v.snapshot.scale; val of = listOf(t, zero, top, bottom, most, s); if (shadesOf == of) return
         shadesOf = of
-        val red = s.peakKw * RED; val calm = red * CALM; val all = maxOf(red, most)
-        above = LinearGradient(0f, zero, 0f, zero - (zero - top) * all / most, intArrayOf(t.cruise, t.cruise, vivid(t.cruise, t.redline, 0.5f), t.redline, t.redline), floatArrayOf(0f, calm / all, (calm + red) / 2 / all, red / all, 1f), Shader.TileMode.CLAMP)
+        val red = s.peakKw * DriftGaugeThemes.RED; val calm = red * DriftGaugeThemes.CALM; val all = maxOf(red, most)
+        above = LinearGradient(0f, zero, 0f, zero - (zero - top) * all / most, intArrayOf(t.cruise, t.cruise, DriftGaugeThemes.vivid(t.cruise, t.redline, 0.5f), t.redline, t.redline), floatArrayOf(0f, calm / all, (calm + red) / 2 / all, red / all, 1f), Shader.TileMode.CLAMP)
         shade = LinearGradient(0f, top, 0f, zero, intArrayOf(ColorUtils.setAlphaComponent(if (most > red) t.redline else t.cruise, 150), ColorUtils.setAlphaComponent(t.cruise, 95), ColorUtils.setAlphaComponent(t.cruise, 14)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
         under = LinearGradient(0f, zero, 0f, bottom, ColorUtils.setAlphaComponent(t.regen, 20), ColorUtils.setAlphaComponent(t.regen, 170), Shader.TileMode.CLAMP)
     }
@@ -215,10 +197,6 @@ internal abstract class LiveGauge(protected val v: SimpleGaugeView) {
     private inline fun List<Float?>.maxOf(of: (Float) -> Float): Float { var m = 0f; for (p in this) if (p != null) m = maxOf(m, of(p)); return m }
 
     companion object {
-        /** The share of the car's peak where it gets red. */
-        const val RED = 0.8f
-        /** The share of that up to which it does not change. */
-        private const val CALM = 0.82f
         private const val SEEN_KW = 0.3f
         /** The least the curve's height stands for: small values stay small. */
         private const val KW_LEAST = 50f

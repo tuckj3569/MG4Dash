@@ -6,6 +6,7 @@ import app.mg4dash.R
 import app.mg4dash.cluster.ClusterGaugeKind
 import app.mg4dash.ui.DriftGaugeThemes.ModeLayout
 import app.mg4dash.ui.DriftGaugeThemes.ResolvedTheme
+import kotlin.math.abs
 
 /** One thing of a gauge's look. [key] is what is saved: never renamed. */
 enum class GaugePart(val key: String, val colour: Boolean = true) {
@@ -76,9 +77,6 @@ enum class ColourTheme(val id: Int, val nameRes: Int, val parts: Map<GaugePart, 
     VIOLET(4, R.string.sg_c_violet, colours(0xFFFFF0FB, 0xFF5CF0FF, 0xFF1D0A38, 0xFFFF3D74, 0xFF3BEFD6) +
         modes(0xFF3BEFD6, 0xFFB388FF, 0xFFFF3D74, 0xFFC9D6FF, 0xFFFF7BE5));
 
-    /** The power's of the two waves of [Gauge.WAVES], the same in every drive mode: Normal's, unless it is too near the regeneration's. */
-    val wave: GaugePart get() = if (this == EMERALD) GaugePart.SPORT else GaugePart.NORMAL
-
     companion object { fun of(id: Int?): ColourTheme = entries.firstOrNull { it.id == id } ?: ORIGINAL }
 }
 
@@ -113,7 +111,7 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
     }
 
     /**
-     * [gauge] in this look, in full. The drive mode [mode] gives one colour only: the lit power's and its glow's; none to the waves,
+     * [gauge] in this look, in full. The drive mode [mode] gives one colour only: the lit power's and its glow's; for the waves,
      * which are told apart by their colours.
      * Whatever was picked, what is written stays readable.
      */
@@ -133,7 +131,10 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
         hand?.let { t = t.copy(needleCore = turned(it, back)) }
         t = t.copy(redline = colour(GaugePart.REDLINE) ?: t.redline, regen = colour(GaugePart.REGEN) ?: t.regen)
 
-        val lit = colour(if (gauge == Gauge.WAVES) themeOf(gauge).wave else GaugePart.ofMode(mode)) ?: Color.WHITE
+        val its = GaugePart.ofMode(mode)
+        // The regeneration's wave is always there beside the power's: a mode with the same colour leaves it another one
+        val seen = if (gauge != Gauge.WAVES) its else listOf(its, GaugePart.NORMAL, GaugePart.SPORT).firstOrNull { p -> colour(p)?.let { apart(it, t.regen) > WAVES_APART } == true } ?: its
+        val lit = colour(seen) ?: Color.WHITE
         t = t.copy(accent = lit, cruise = lit, boost = ColorUtils.blendARGB(lit, Color.WHITE, 0.30f), needleGlow = lit, wellAmbient = ColorUtils.setAlphaComponent(lit, 60))
 
         return t.copy(
@@ -168,6 +169,10 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
             }
             return look
         }
+
+        /** How far apart the colours of the two waves are at least, of 765. */
+        private const val WAVES_APART = 90
+        private fun apart(a: Int, b: Int) = listOf(16, 8, 0).sumOf { abs((a shr it and 255) - (b shr it and 255)) }
 
         fun dark(colour: Int): Int {
             val hsv = FloatArray(3); Color.colorToHSV(colour, hsv)

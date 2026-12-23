@@ -39,7 +39,7 @@ internal class WaveDial {
     fun radius(w: Float, h: Float) = min(w, h) * RADIUS
 
     /** The dark behind the figures and the light of the mode in it, both gone before the sides: no edge to hide. */
-    fun background(c: Canvas, w: Float, h: Float, m: WaveMotion, t: ResolvedTheme) {
+    fun background(c: Canvas, w: Float, h: Float, m: WaveMotion, t: ResolvedTheme, lit: Int) {
         val r = min(w, h) / 2f
         c.save(); c.translate(w / 2f, h / 2f)
         fill.alpha = 255; fill.shader = well.of(t.wellTop, r) { RadialGradient(0f, 0f, r, intArrayOf(t.wellTop, t.wellBottom, ColorUtils.setAlphaComponent(t.wellBottom, 0)), floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP) }
@@ -47,7 +47,7 @@ internal class WaveDial {
         val most = if (ColorUtils.calculateLuminance(t.wellTop or OPAQUE) > 0.35) 30f else 62f
         val rest = (1f - m.power.lit - m.regen.lit).coerceIn(0f, 1f)
         for ((i, glow) in glows.withIndex()) {
-            val colour = when (i) { 0 -> t.cruise; 1 -> t.regen; else -> SLATE }
+            val colour = when (i) { 0 -> lit; 1 -> t.regen; else -> SLATE }
             val much = when (i) { 0 -> m.power.lit * (0.7f + 0.3f * m.power.height); 1 -> m.regen.lit * (0.7f + 0.3f * m.regen.height); else -> rest * 0.8f }
             if (much < 0.01f) continue
             fill.shader = glow.of(colour, r) { RadialGradient(0f, 0f, r, intArrayOf(colour, ColorUtils.setAlphaComponent(colour, 105), ColorUtils.setAlphaComponent(colour, 0)), floatArrayOf(0f, 0.45f, 0.95f), Shader.TileMode.CLAMP) }
@@ -63,14 +63,15 @@ internal class WaveDial {
         return shader!!
     }
 
-    fun loop(c: Canvas, w: Float, h: Float, m: WaveMotion, t: ResolvedTheme) {
+    /** [lit]: the colour of the power's wave, red near the peak ([ResolvedTheme.powerAt]). */
+    fun loop(c: Canvas, w: Float, h: Float, m: WaveMotion, t: ResolvedTheme, lit: Int) {
         val r = radius(w, h)
         c.save(); c.translate(w / 2f, h / 2f)
-        if (m.regenOnTop) { power(c, r, m, t); regen(c, r, m, t) } else { regen(c, r, m, t); power(c, r, m, t) }
+        if (m.regenOnTop) { power(c, r, m, lit); regen(c, r, m, t) } else { regen(c, r, m, t); power(c, r, m, lit) }
         c.restore()
     }
 
-    private fun power(c: Canvas, r: Float, m: WaveMotion, t: ResolvedTheme) = turned(c, angle(m.power.phase)) { wave(c, power.at(r, m.power.height), r, m.power, t.cruise) }
+    private fun power(c: Canvas, r: Float, m: WaveMotion, lit: Int) = turned(c, angle(m.power.phase)) { wave(c, power.at(r, m.power.height), r, m.power, lit) }
     private fun regen(c: Canvas, r: Float, m: WaveMotion, t: ResolvedTheme) = turned(c, regenAngle(m.regen.phase)) { wave(c, regen.at(r, m.regen.height), r, m.regen, t.regen) }
 
     private inline fun turned(c: Canvas, by: Float, paint: () -> Unit) { c.save(); c.rotate(by); paint(); c.restore() }

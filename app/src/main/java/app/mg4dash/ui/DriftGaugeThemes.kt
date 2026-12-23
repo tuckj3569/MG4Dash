@@ -27,6 +27,17 @@ object DriftGaugeThemes {
         OLED_PURE
     }
 
+    /** The share of the car's peak where a gauge gets red, and the share of that up to which it does not change. */
+    const val RED = 0.8f
+    const val CALM = 0.82f
+
+    /** Between two colours by their hue: never through grey. */
+    fun vivid(a: Int, b: Int, k: Float): Int {
+        val x = FloatArray(3); val y = FloatArray(3); val out = FloatArray(3)
+        ColorUtils.colorToHSL(a, x); ColorUtils.colorToHSL(b, y); ColorUtils.blendHSL(x, y, k, out)
+        return ColorUtils.HSLToColor(out)
+    }
+
     /** [colour] taken toward white or black, whichever is read best on [back], until the contrast is there. */
     fun onFace(colour: Int, back: Int, contrast: Double): Int {
         val b = back or (0xFF shl 24)
@@ -155,7 +166,18 @@ object DriftGaugeThemes {
         val gridAlpha: Float,
         val vignettePulse: Float,
         val faceFinish: FaceFinish,
-    )
+    ) {
+        /** The colour of the power [kw]: the drive mode's, then quickly the red zone's; the regeneration's below zero. */
+        fun powerAt(kw: Float, scale: DriftGaugeMath.PowerScale): Int {
+            val red = scale.peakKw * RED; val calm = red * CALM
+            return when {
+                kw < 0f -> regen
+                kw <= calm -> cruise
+                kw < red -> vivid(cruise, redline, (kw - calm) / (red - calm))
+                else -> redline
+            }
+        }
+    }
 
     // -------------------------------------------------------------------------
     // The drawn dials
@@ -230,7 +252,7 @@ object DriftGaugeThemes {
         cruise = 0xFF339DFF.toInt(),
         boost = 0xFF7DC0FF.toInt(),
         redline = 0xFFFF3B5C.toInt(),
-        regen = 0xFF14D88A.toInt(),
+        regen = 0xFF00E6A8.toInt(),
         hv = 0xFF75C2FF.toInt(),
         trackOff = 0xFF1B2432.toInt(),
         tickMinor = 0x669FB2CC,

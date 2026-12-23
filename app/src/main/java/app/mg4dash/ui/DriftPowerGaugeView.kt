@@ -366,7 +366,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             canvas.translate((width - side) / 2f, (height - side) / 2f)
             canvas.scale(side / CLUSTER_SPACE, side / CLUSTER_SPACE)
         } else if (theme.layout == ModeLayout.WAVES) {
-            waves.background(canvas, w, h, motion, theme)
+            waves.background(canvas, w, h, motion, theme, theme.powerAt(signedKw().coerceAtLeast(0f), powerScale))
         } else {
             // The background, melting into the page: no frame, no name, nothing to touch. Everything is set in the settings
             edges.draw(canvas, w, h) { drawBackground(canvas, w, h, theme, powerFractionOf(displayKw), redlineAmountOf(displayKw)) }
@@ -401,10 +401,10 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     /** The figures alone in the middle: what it is doing, the power, then its unit. */
     private fun drawWaves(c: Canvas, w: Float, h: Float, kw: Float, theme: ResolvedTheme) {
         val signed = signedKw()
-        waves.loop(c, w, h, motion, theme)
+        waves.loop(c, w, h, motion, theme, theme.powerAt(signed.coerceAtLeast(0f), powerScale))
 
         val cx = w / 2f; val cy = h / 2f; val r = waves.radius(w, h); val free = r * WaveDial.FREE
-        val colour = if (signed < -0.5f) theme.regen else if (signed > 0.5f) theme.cruise else theme.textSub
+        val colour = if (abs(signed) <= 0.5f) theme.textSub else theme.powerAt(signed, powerScale)
         val word = if (telemetry.charging) sCharge else if (kw < -0.5f) sRegen else if (kw <= 0.5f) sReady else sPower
         val size = r * 0.56f; val base = cy + size * 0.33f
 

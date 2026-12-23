@@ -2106,6 +2106,7 @@
     <string name="sg_recovered">Geri kazanılan</string>
     <string name="sg_t_ribbon">Şerit</string>
     <string name="sg_undo">Geri al</string>
+    <string name="sg_night">Gece karartma: %1$s</string>
     <string name="sg_t_arc">Yay</string>
     <string name="sg_t_balance">Denge</string>
     <string name="sg_t_bars">Çubuklar</string>

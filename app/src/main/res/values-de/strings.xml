@@ -2106,6 +2106,7 @@
     <string name="sg_recovered">Rückgewonnen</string>
     <string name="sg_t_ribbon">Bandtacho</string>
     <string name="sg_undo">Rückgängig</string>
+    <string name="sg_night">Nachts dimmen: %1$s</string>
     <string name="sg_t_arc">Bogen</string>
     <string name="sg_t_balance">Balance</string>
     <string name="sg_t_bars">Balken</string>

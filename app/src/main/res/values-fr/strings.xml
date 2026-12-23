@@ -2106,6 +2106,7 @@
     <string name="sg_recovered">Récupérée</string>
     <string name="sg_t_ribbon">Ruban</string>
     <string name="sg_undo">Annuler</string>
+    <string name="sg_night">Atténuation la nuit : %1$s</string>
     <string name="sg_t_arc">Arc</string>
     <string name="sg_t_balance">Équilibre</string>
     <string name="sg_t_bars">Barres</string>

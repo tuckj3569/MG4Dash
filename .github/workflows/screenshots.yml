@@ -61,7 +61,9 @@ jobs:
             --tests app.mg4dash.BrightnessShots.panelV3 \
             --tests app.mg4dash.BottomDockPagesShots \
             --tests app.mg4dash.GearLightsShots \
-            --tests app.mg4dash.ChargeShots
+            --tests app.mg4dash.ChargeShots \
+            --tests app.mg4dash.PowerGaugeShots.clusterAtNight \
+            --tests app.mg4dash.PowerGaugeShots.popup
       - name: Make startup animation preview
         run: |
           python -m pip install Pillow==11.3.0
@@ -87,6 +89,7 @@ jobs:
           path: |
             app/build/screenshots/*.png
             app/build/screenshots/*.gif
+            app/build/screenshots/power-gauge/*.png
             app/build/screenshots/cards/*_en.png
             app/build/screenshots/cards_en/*.png
             app/build/reports/tests/testEmulatorDebugUnitTest

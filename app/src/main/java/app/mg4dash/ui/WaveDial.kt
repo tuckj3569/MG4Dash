@@ -24,6 +24,9 @@ import kotlin.math.sin
  * A wave keeps its shape while it turns, so that it is only drawn again when its height changes.
  */
 internal class WaveDial(private val cluster: Boolean) {
+    /** What is left of the halo around the power: all of it by day. */
+    var glow = 1f
+
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val oval = RectF()
@@ -88,7 +91,7 @@ internal class WaveDial(private val cluster: Boolean) {
 
         val a = r * ARC; oval.set(-a, -a, a, a)
         line.strokeWidth = r * 0.026f; line.color = ColorUtils.setAlphaComponent(t.trackOff, 150); c.drawCircle(0f, 0f, a, line)
-        if (abs(kw) > SEEN_KW) DriftGaugeEffects.drawBloomArc(c, oval, -90f, (kw * each).coerceIn(-360f, 360f), r * 0.030f, if (kw < 0f) t.regen else t.cruise, bloomStrength = 1.5f, strokeCap = Paint.Cap.ROUND)
+        if (abs(kw) > SEEN_KW) DriftGaugeEffects.drawBloomArc(c, oval, -90f, (kw * each).coerceIn(-360f, 360f), r * 0.030f, if (kw < 0f) t.regen else t.cruise, bloomStrength = 1.5f * glow, strokeCap = Paint.Cap.ROUND)
 
         if (m.regenOnTop) { power(c, r, m, t); regen(c, r, m, t) } else { regen(c, r, m, t); power(c, r, m, t) }
         c.restore()

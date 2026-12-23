@@ -155,10 +155,10 @@ class GaugeLooksTest {
         assertEquals("what another version adds is left aside", GaugeLook().with(Gauge.HALF, ColourTheme.EMERALD), GaugeLook.decode("red=4;new=3;needle=5;m3=8;fx=1;ndl=x;half.regen=2;half.needle=1;half.set=3;arc.set=99;later.red=1;.red=2;;"))
         assertEquals(GaugeLook(), GaugeLook.decode(null)); assertEquals("and a set not known", ColourTheme.ORIGINAL, GaugeLook.decode("set=99").theme)
         prefs.raw.edit().putString("gauge_set", "arc,later,tyres").commit(); assertEquals(listOf(Gauge.ARC, Gauge.TYRES), set.gauges)
-        set.all = GaugeSet.Saved(GaugePlace.entries.toSet(), listOf(Gauge.ARC, Gauge.HALF), listOf(Gauge.HALF, Gauge.ARC), look, home = 4); set.turn(false); set.turn(true)
+        set.all = GaugeSet.Saved(GaugePlace.entries.toSet(), listOf(Gauge.ARC, Gauge.HALF), listOf(Gauge.HALF, Gauge.ARC), look, home = 4, night = app.mg4dash.cluster.NightDim.HIGH); assertEquals(app.mg4dash.cluster.NightDim.HIGH, prefs.clusterNightDim); set.turn(false); set.turn(true)
         val keys = prefs.raw.all.keys
         for (key in keys) { assertTrue(key, Profiles.classified(key)); assertEquals("$key: the gauges are the driver's, what the cluster shows the car's", !key.startsWith("cluster_"), Profiles.isPersonal(key)) }
-        assertEquals(keys.toString(), setOf("gauge_set", "gauge_look", "gauge_places", "gauge_other_on", "gauge_other_now", "gauge_on_tyres", "cluster_now", "cluster_nav_takeover", "theme_accent"), keys)
+        assertEquals(keys.toString(), setOf("gauge_set", "gauge_look", "gauge_places", "gauge_other_on", "gauge_other_now", "gauge_on_tyres", "cluster_now", "cluster_nav_takeover", "cluster_night_dim", "theme_accent"), keys)
         for (ids in listOf(Gauge.entries.map { it.id }, ColourTheme.entries.map { it.id }, GaugeKind.entries.map { it.id }, GaugePart.entries.map { it.key })) assertEquals("ids saved", ids.size, ids.toSet().size)
         assertFalse("each dial has a name of its own", Gauge.entries.groupBy { it.nameRes }.any { it.value.size > 1 })
     }

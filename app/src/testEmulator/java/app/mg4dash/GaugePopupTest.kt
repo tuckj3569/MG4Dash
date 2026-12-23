@@ -3,6 +3,7 @@ package app.mg4dash
 import android.os.Looper
 import android.view.View
 import android.widget.TextView
+import app.mg4dash.cluster.NightDim
 import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.settings.SettingsActivity
 import app.mg4dash.system.Prefs
@@ -145,6 +146,18 @@ class GaugePopupTest {
         assertEquals(4, prefs.themeAccent); assertEquals("the gauges keep theirs", gauges, set.look); assertTrue("the colours are still there to choose", w.has(R.string.st_theme_accent)); w.press(R.string.st_tab_home); assertTrue(w.has(R.string.sg_t_twin))
         w.press(R.string.sg_c_emerald); assertEquals(ColourTheme.EMERALD, set.look.theme); assertEquals(4, prefs.themeAccent)
         for (gone in listOf(R.string.dm_eco, R.string.dm_sport, R.string.sh_more)) assertFalse(w.has(gone))
+    }
+
+    /** The cluster's dimming at night: there with the cluster only, each touch the next choice, and Undo. */
+    @Test fun theNightDimming() = window { w ->
+        fun label(d: Int) = w.s(R.string.sg_night, w.s(d))
+        assertTrue(w.key(label(R.string.rg_medium)).isSelected)
+        for ((said, dim) in listOf(R.string.rg_high to NightDim.HIGH, R.string.sg_fx_off to NightDim.OFF, R.string.rg_low to NightDim.LOW)) {
+            w.texts().last { it.text.startsWith(label(R.string.sg_fx_off).substringBefore(':')) }.performClick(); w.lay()
+            assertEquals(dim, prefs.clusterNightDim); assertEquals(dim != NightDim.OFF, w.key(label(said)).isSelected)
+        }
+        w.press(R.string.sg_undo); assertEquals(NightDim.OFF, prefs.clusterNightDim); assertEquals("nothing built again", 0, w.rebuilt)
+        w.press(R.string.cluster_tile); assertFalse("no cluster, no choice", w.texts().any { it.text.toString() == label(R.string.sg_fx_off) })
     }
 
     /** A gauge held has a theme of its own: the others keep theirs, and it keeps its own whatever is chosen for all. */

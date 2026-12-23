@@ -44,6 +44,24 @@ enum class ClusterGaugeKind(internal val simple: GaugeKind? = null) {
 }
 
 /**
+ * How much the gauges are dimmed at night, by the driver's choice. [veil]: how far every colour goes towards the instruments' black
+ * (0: as by day). [glow]: what is left of the neon halos, which spread light around them and go first. [id] is saved: never changed.
+ */
+enum class NightDim(val id: String, val veil: Float, val glow: Float) {
+    OFF("off", 0f, 1f),
+    LOW("low", 0.20f, 0.60f),
+    MEDIUM("medium", 0.36f, 0.35f),
+    HIGH("high", 0.50f, 0.15f);
+
+    /** The next choice, round and round. */
+    fun next(): NightDim = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun of(id: String?): NightDim = entries.firstOrNull { it.id == id } ?: MEDIUM
+    }
+}
+
+/**
  * Pure policy, display geometry, and visibility rules for the MG4 7" instrument cluster.
  * Kept free of Android framework calls so every rule is exhaustively unit-tested.
  */
@@ -138,6 +156,30 @@ object ClusterPolicy {
         val v = abs(value)
         return if (v < 9.95f) String.format(locale, "%.1f", v) else String.format(locale, "%d", v.roundToInt())
     }
+
+    /**
+     * Day or night for the cluster, from the lights as read: a change is kept only once it has lasted [NIGHT_HOLD_MS], so that a
+     * bridge or a flash of the lights does not blink the gauge. Its own state, apart from the app's theme: it is read on another thread.
+     */
+    class NightHold {
+        private var night: Boolean? = null
+        private var since: Long? = null
+
+        /** [raw]: the lights on, off, or null when not known; night until they are known once, never to dazzle. */
+        fun update(raw: Boolean?, nowMs: Long): Boolean {
+            val held = night
+            if (raw == null || raw == held) since = null
+            else if (held == null) night = raw
+            else {
+                val from = since ?: nowMs.also { since = it }
+                if (nowMs - from >= NIGHT_HOLD_MS) { night = raw; since = null }
+            }
+            return night ?: true
+        }
+    }
+
+    /** As long as the app's own theme waits for the lights. */
+    const val NIGHT_HOLD_MS = 5_000L
 
     /**
      * Steering-wheel right joystick stepper for cycling cluster gauges on short Up/Down releases.

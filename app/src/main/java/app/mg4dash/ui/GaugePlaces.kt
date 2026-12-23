@@ -1,5 +1,6 @@
 package app.mg4dash.ui
 
+import app.mg4dash.cluster.NightDim
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.DriftGaugeThemes.ResolvedTheme
 
@@ -32,14 +33,17 @@ class GaugeSet(internal val prefs: Prefs) {
         get() = GaugeLook.decode(raw.getString(LOOK, null))
         set(v) = raw.edit().putString(LOOK, v.encode()).apply()
 
+    /** How much the cluster's are dimmed at night. */
+    var night: NightDim by prefs::clusterNightDim
+
     fun spot(place: GaugePlace) = GaugeSpot(this, place)
 
     /** Everything about the gauges and the buttons' colour that goes with them, to come back to. */
-    data class Saved(val places: Set<GaugePlace>, val gauges: List<Gauge>, val shown: List<Gauge?>, val look: GaugeLook, val home: Int)
+    data class Saved(val places: Set<GaugePlace>, val gauges: List<Gauge>, val shown: List<Gauge?>, val look: GaugeLook, val home: Int, val night: NightDim)
     var all: Saved
-        get() = Saved(places, gauges, GaugePlace.entries.map { spot(it).left }, look, prefs.themeAccent)
+        get() = Saved(places, gauges, GaugePlace.entries.map { spot(it).left }, look, prefs.themeAccent, night)
         set(v) {
-            places = v.places; gauges = v.gauges; look = v.look
+            places = v.places; gauges = v.gauges; look = v.look; night = v.night
             GaugePlace.entries.forEachIndexed { i, p -> spot(p).now = v.shown[i] }
             if (prefs.themeAccent != v.home) prefs.themeAccent = v.home
         }

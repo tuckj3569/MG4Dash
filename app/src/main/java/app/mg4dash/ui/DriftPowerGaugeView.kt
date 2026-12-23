@@ -71,6 +71,10 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             }
         }
 
+    /** What is left of the neon halos: all of it (1) by day, less on the cluster at night. */
+    internal var glow = 1f
+        set(v) { if (field != v) { field = v; waves.glow = v; seatedFrom = null; invalidate() } }
+
     internal var staticForTest = false
     private val physics = DriftGaugePhysics()
     internal val motion = WaveMotion()
@@ -513,7 +517,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     private var seatedFrom: ResolvedTheme? = null
     private lateinit var seatedTheme: ResolvedTheme
     private fun seated(t: ResolvedTheme): ResolvedTheme {
-        if (seatedFrom != t) { seatedFrom = t; seatedTheme = DriftGaugeThemes.onPage(t, page) }
+        if (seatedFrom != t) { seatedFrom = t; seatedTheme = DriftGaugeThemes.onPage(t, page).let { if (glow == 1f) it else it.copy(bloomStrength = it.bloomStrength * glow) } }
         return seatedTheme
     }
 

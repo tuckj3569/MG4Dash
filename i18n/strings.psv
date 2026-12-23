@@ -2078,49 +2078,21 @@ tu_quick_1|Below the media. Long press one to choose it: a contact, an app, a Ho
 tu_climate_3|Climate page: on cars with a heated steering wheel, the button at its centre turns the heat on or off.|Page Climatisation : si le volant est chauffant, le bouton en son centre allume ou éteint le chauffage.|Klimaseite: Bei beheiztem Lenkrad schaltet die Taste in seiner Mitte die Heizung ein oder aus.|Página Clima: si el volante es calefactado, el botón de su centro enciende o apaga el calor.|Pagina Clima: se il volante è riscaldato, il pulsante al centro accende o spegne il calore.|Klimaatpagina: bij een verwarmd stuur zet de knop in het midden de verwarming aan of uit.|Klima sayfası: direksiyon ısıtmalıysa ortasındaki düğme ısıtmayı açar veya kapatır.|Stránka Klimatizace: u vyhřívaného volantu zapíná a vypíná topení tlačítko uprostřed.|Σελίδα Κλιματισμός: αν το τιμόνι είναι θερμαινόμενο, το κουμπί στο κέντρο του ανάβει ή σβήνει τη θέρμανση.
 sg_title|Power gauge|Jauge de puissance|Leistungsanzeige|Indicador de potencia|Indicatore di potenza|Vermogensmeter|Güç göstergesi|Ukazatel výkonu|Μετρητής ισχύος
 sg_gauges|Gauges|Jauges|Anzeigen|Indicadores|Indicatori|Meters|Göstergeler|Ukazatele|Ενδείξεις
-sg_where|Gauges on the Vehicle page|Jauges sur la page Véhicule|Anzeigen auf der Fahrzeugseite|Indicadores en la página Vehículo|Indicatori nella pagina Veicolo|Meters op de voertuigpagina|Araç sayfasındaki göstergeler|Ukazatele na stránce Vozidlo|Ενδείξεις στη σελίδα Όχημα
-sg_where_desc|A Gauge tab on the side chosen, or on both. For the Simple layout of the page.|Un onglet Jauge du côté choisi, ou des deux. Pour la présentation Épuré de la page.|Ein Reiter Anzeige auf der gewählten Seite oder auf beiden. Für das Layout Schlicht der Seite.|Una pestaña Indicador en el lado elegido, o en ambos. Para la presentación Sencillo de la página.|Una scheda Indicatore sul lato scelto, o su entrambi. Per la disposizione Semplice della pagina.|Een tabblad Meter aan de gekozen kant, of aan beide. Voor de indeling Eenvoudig van de pagina.|Seçilen tarafta veya her iki tarafta bir Gösterge sekmesi. Sayfanın Basit düzeni için.|Karta Ukazatel na zvolené straně nebo na obou. Pro rozložení Jednoduché.|Μια καρτέλα Ένδειξη στην πλευρά που επιλέξατε ή και στις δύο. Για την απλή διάταξη της σελίδας.
+sg_where_desc|On the left and right: in the Simple layout of the Vehicle page only.|À gauche et à droite : seulement avec la présentation Épuré de la page Véhicule.|Links und rechts: nur im Layout Schlicht der Fahrzeugseite.|A la izquierda y a la derecha: solo en la presentación Sencillo de la página Vehículo.|A sinistra e a destra: solo con la disposizione Semplice della pagina Veicolo.|Links en rechts: alleen in de indeling Eenvoudig van de voertuigpagina.|Sol ve sağ: yalnızca Araç sayfasının Basit düzeninde.|Vlevo a vpravo: jen v rozložení Jednoduché stránky Vozidlo.|Αριστερά και δεξιά: μόνο στην απλή διάταξη της σελίδας Όχημα.
 sg_left|Left|Gauche|Links|Izquierda|Sinistra|Links|Sol|Vlevo|Αριστερά
 sg_right|Right|Droite|Rechts|Derecha|Destra|Rechts|Sağ|Vpravo|Δεξιά
-sg_both|Both sides|Les deux côtés|Beide Seiten|Ambos lados|Entrambi i lati|Beide kanten|Her iki taraf|Obě strany|Και οι δύο πλευρές
-sg_on_left|On the left|À gauche|Auf der linken Seite|A la izquierda|A sinistra|Aan de linkerkant|Solda|Na levé straně|Στα αριστερά
-sg_on_right|On the right|À droite|Auf der rechten Seite|A la derecha|A destra|Aan de rechterkant|Sağda|Na pravé straně|Στα δεξιά
 sg_tab|Gauge|Jauge|Anzeige|Indicador|Indicatore|Meter|Gösterge|Ukazatel|Ένδειξη
-sg_hv|Live HV voltage gauge|Jauge tension HT en direct|Live-HV-Spannungsanzeige|Indicador de voltaje AT en vivo|Indicatore tensione AT in diretta|Live HV-spanningsmeter|Canlı YG voltaj göstergesi|Živý ukazatel napětí VN|Ζωντανός μετρητής τάσης HV
-sg_hv_desc|Show live pack voltage, current, and voltage sag under load|Afficher tension, courant et chute de tension en charge|Zeigt Packspannung, Strom und Spannungseinbruch unter Last|Mostrar voltaje, corriente y caída de tensión bajo carga|Mostra tensione, corrente e calo di tensione sotto carico|Toon accuspanning, stroom en spanningsval onder belasting|Yük altında paket voltajı, akım ve voltaj düşümünü göster|Zobrazit napětí, proud a pokles napětí pod zátěží|Εμφάνιση τάσης πακέτου, ρεύματος και πτώσης τάσης υπό φορτίο
-sg_unit|Power unit|Unité de puissance|Leistungseinheit|Unidad de potencia|Unità di potenza|Vermogenseenheid|Güç birimi|Jednotka výkonu|Μονάδα ισχύος
 sg_unit_kw|kW|kW|kW|kW|kW|kW|kW|kW|kW
-sg_unit_hp|hp|ch|PS|CV|CV|pk|bg|k|hp
-sg_unit_both|kW + hp|kW + ch|kW + PS|kW + CV|kW + CV|kW + pk|kW + bg|kW + k|kW + hp
-sg_cons|Consumption display|Affichage consommation|Verbrauchsanzeige|Indicador de consumo|Visualizzazione consumo|Verbruiksweergave|Tüketim görünümü|Zobrazení spotřeby|Ένδειξη κατανάλωσης
-sg_cons_instant|Instant (3 s)|Instantanée (3 s)|Momentan (3 s)|Instantáneo (3 s)|Istantaneo (3 s)|Actueel (3 s)|Anlık (3 sn)|Okamžitá (3 s)|Στιγμιαία (3 δ)
-sg_shift|Shift lights & peak hold|LEDs de puissance & pic|Schaltblitze & Spitzenwert|Luces de cambio y pico|Spie cambio e picco|Schakellampjes & piek|Vites ışıkları ve tepe değer|Řadicí diody a špička|Φώτα αλλαγής & αιχμή
-sg_shift_desc|High-output LEDs and 6 s peak-hold needle|LEDs haute puissance et aiguille de pic 6 s|Hochleistungs-LEDs und 6-s-Spitzenwertzeiger|LEDs de alta potencia y aguja de pico 6 s|LED alta potenza e lancetta di picco 6 s|Hoogvermogen-LEDs en 6 s pieknaald|Yüksek güç LEDleri ve 6 sn tepe ibresi|Výkonové diody a 6s špičková ručička|LED υψηλής ισχύος και δείκτης αιχμής 6 δ
-sg_sweep|Opening needle sweep|Balayage d’ouverture|Zeigerausschlag beim Öffnen|Barrido inicial de aguja|Movimento iniziale lancetta|Openingsveeg van de naald|Açılış ibre taraması|Úvodní protočení ručičky|Αρχική σάρωση δείκτη
-sg_sweep_desc|Full sweep ceremony when opening the gauge|Balayage complet à l’ouverture de la jauge|Voller Zeigerausschlag beim Öffnen der Anzeige|Barrido completo al abrir el indicador|Scansione completa all’apertura|Volledige veeg bij het openen van de meter|Gösterge açıldığında tam tarama animasyonu|Plné protočení při otevření ukazatele|Πλήρης σάρωση κατά το άνοιγμα
-sg_reset_peaks|Session peaks|Pics de session|Sitzungsspitzen|Picos de sesión|Picchi sessione|Sessiepieken|Oturum tepeleri|Špičky relace|Αιχμές διαδρομής
-sg_reset_peaks_desc|Reset recorded peak power, peak regen, and minimum HV voltage|Effacer puissance max, récup max et tension HT min|Gespeicherte Spitzenleistung, Rekuperation und Min.-Spannung löschen|Restablecer potencia máx., reg. máx. y voltaje AT mín.|Azzera potenza max, recupero max e tensione AT min|Wis geregistreerd piekvermogen, piekregen en min. HV-spanning|Kayıtlı tepe güç, tepe rejen ve min. YG voltajını sıfırla|Vynulovat zaznamenaný špičkový výkon, rekuperaci a min. VN|Επαναφορά μέγιστης ισχύος, ανάκτησης και ελάχιστης τάσης HV
-sg_reset_peaks_btn|Reset|Remettre à 0|Zurücksetzen|Restablecer|Azzera|Herstellen|Sıfırla|Obnovit výchozí|Επαναφορά
+sg_cons_instant|Now|Actuelle|Jetzt|Ahora|Ora|Nu|Şimdi|Nyní|Τώρα
 sg_peak_short|PEAK|PIC|SPITZE|PICO|PICCO|PIEK|TEPE|ŠPIČKA|ΑΙΧΜΗ
-sg_min_short|MIN|MIN|MIN|MÍN|MIN|MIN|MİN|MIN|ΕΛΑΧ
-sg_sag_short|SAG|CHUTE|ABFALL|CAÍDA|CALO|VAL|DÜŞÜM|POKLES|ΠΤΩΣΗ
 sg_regen_short|REGEN|RÉCUP|REKUP|RECUP|RECUP|REGEN|REJEN|REKUP|ΑΝΑΚΤ
-sg_hv_short|HV PACK|BATTERIE HT|HV-AKKU|BATERÍA AT|PACCO AT|HV-ACCU|YG PAKETİ|VN PAKET|ΠΑΚΕΤΟ HV
-sg_t_snow|Snow|Neige|Schnee|Nieve|Neve|Sneeuw|Kar|Sníh|Χιόνι
-sg_t_eco|Eco Balance|Équilibre éco|Eco-Balance|Balance eco|Bilancio eco|Eco-balans|Eko denge|Eco rovnováha|Ισορροπία Eco
-sg_t_normal|Normal|Normal|Normal|Normal|Normale|Normaal|Normal|Normal|Κανονική
-sg_t_sport|Sport|Sport|Sport|Sport|Sport|Sport|Spor|Sport|Sport
-sg_t_custom|Custom Drift|Drift perso|Custom Drift|Drift pers.|Drift pers.|Custom Drift|Özel Drift|Vlastní drift|Custom Drift
 sg_eco_sweet|Sweet spot|Zone idéale|Idealbereich|Zona óptima|Zona ideale|Ideale zone|İdeal alan|Ideální zóna|Ιδανική ζώνη
-sg_eco_balance|Balance|Équilibre|Balance|Balance|Bilancio|Balans|Denge|Rovnováha|Ισορροπία
+sg_eco_balance|Balance|Équilibre|Balance|Equilibrio|Equilibrio|Balans|Denge|Rovnováha|Ισορροπία
 sg_eco_heavy|Heavy|Forte|Stark|Alta|Forte|Zwaar|Yüksek|Vysoká|Έντονη
-sg_layout|Dial layout|Disposition du cadran|Zifferblatt-Layout|Diseño de esfera|Layout quadrante|Indeling wijzerplaat|Kadran düzeni|Rozložení ciferníku|Διάταξη καντράν
-sg_accent|Accent colour|Couleur d’accent|Akzentfarbe|Color de acento|Colore d’accento|Accentkleur|Vurgu rengi|Barva zvýraznění|Χρώμα έμφασης
-sg_regen_color|Regen colour|Couleur de récup|Rekuperationsfarbe|Color de regen|Colore recupero|Regenkleur|Rejen rengi|Barva rekuperace|Χρώμα ανάκτησης
-sg_needle|Needle style|Style d’aiguille|Zeigerstil|Estilo de aguja|Stile lancetta|Naaldstijl|İbre stili|Styl ručičky|Στυλ δείκτη
-sg_finish|Face finish|Finition du fond|Zifferblatt-Finish|Acabado del fondo|Finitura quadrante|Afwerking wijzerplaat|Kadran kaplaması|Povrch ciferníku|Φινίρισμα καντράν
-sg_fx|Visual effects|Effets visuels|Visuelle Effekte|Efectos visuales|Effetti visivi|Visuele effecten|Görsel efektler|Vizuální efekty|Οπτικά εφέ
-sg_preset|Theme default|Par défaut du thème|Design-Standard|Predeterminado del tema|Predefinito del tema|Thema-standaard|Tema varsayılanı|Výchozí motivu|Προεπιλογή θέματος
+sg_preset|Original|D'origine|Original|Original|Originale|Origineel|Orijinal|Původní|Αρχικά
+sg_accent|Accent %1$d|Accent %1$d|Akzent %1$d|Acento %1$d|Accento %1$d|Accent %1$d|Vurgu %1$d|Akcent %1$d|Τόνος %1$d
+sg_theme|Theme|Thème|Design|Tema|Tema|Thema|Tema|Motiv|Θέμα
+sg_hold|Hold a gauge to give it its own colours|Appui long sur une jauge : ses propres couleurs|Anzeige lange drücken: eigene Farben|Pulsación larga en un indicador: colores propios|Pressione lunga su un indicatore: colori propri|Houd een meter ingedrukt voor eigen kleuren|Kendi renkleri için göstergeye uzun basın|Podržením ukazatele mu dáte vlastní barvy|Κρατήστε πατημένη μια ένδειξη για δικά της χρώματα
 sg_c_cyan|Cyan|Cyan|Cyan|Cian|Ciano|Cyaan|Camgöbeği|Azurová|Κυανό
 sg_c_amber|Amber|Ambre|Bernstein|Ámbar|Ambra|Amber|Kehribar|Jantarová|Κεχριμπαρί
 sg_c_crimson|Crimson|Cramoisi|Karminrot|Carmesí|Cremisi|Karmozijn|Kızıl|Karmínová|Βυσσινί
@@ -2131,159 +2103,31 @@ sg_c_violet|Violet|Violet|Violett|Violeta|Viola|Violet|Mor|Fialová|Βιολετ
 sg_c_ice|Ice|Glace|Eis|Hielo|Ghiaccio|IJs|Buz|Ledová|Πάγος
 sg_c_acid|Acid|Acide|Neon|Ácido|Acido|Zuur|Asit|Kyselá|Όξινο
 sg_c_white|White|Blanc|Weiß|Blanco|Bianco|Wit|Beyaz|Bílá|Λευκό
-sg_n_classic|Classic taper|Effilée classique|Klassisch konisch|Cónica clásica|Affusolata classica|Klassiek taps|Klasik konik|Klasická zúžená|Κλασικός κωνικός
-sg_n_katana|Katana blade|Lame katana|Katana-Klinge|Hoja katana|Lama katana|Katana-lemmet|Katana bıçağı|Čepel katany|Λεπίδα katana
-sg_n_laser|Laser halo|Halo laser|Laser-Halo|Halo láser|Alone laser|Laserhalo|Lazer halesi|Laserová záře|Φωτοστέφανο λέιζερ
-sg_n_split|Split hollow|Double ajourée|Geteilt hohl|Hueca dividida|Cava doppia|Gespleten hol|Bölünmüş içi boş|Dělená dutá|Διπλός κοίλος
-sg_n_arrow|Twin arrow|Double flèche|Doppelpfeil|Doble flecha|Doppia freccia|Dubbele pijl|Çift ok|Dvojitá šipka|Διπλό βέλος
-sg_f_smoked|Smoked glass|Verre fumé|Rauchglas|Cristal ahumado|Vetro fumé|Rookglas|Füme cam|Kouřové sklo|Φιμέ γυαλί
-sg_f_carbon|Carbon weave|Carbone tressé|Carbon-Gewebe|Carbono tejido|Carbonio intrecciato|Carbon-weefsel|Karbon örgü|Karbonová vazba|Πλέξη carbon
-sg_f_brushed|Brushed alloy|Alliage brossé|Gebürstetes Alu|Aleación cepillada|Lega spazzolata|Geborsteld alu|Fırçalanmış alaşım|Broušená slitina|Βουρτσισμένο κράμα
-sg_f_crt|CRT grid|Grille CRT|CRT-Raster|Rejilla CRT|Griglia CRT|CRT-raster|CRT ızgara|CRT mřížka|Πλέγμα CRT
-sg_f_forged|Forged carbon|Carbone forgé|Geschmiedeter Carbon|Carbono forjado|Carbonio forgiato|Gesmeed carbon|Dövme karbon|Kovaný karbon|Σφυρήλατο carbon
-sg_f_oled|OLED black|Noir OLED|OLED-Schwarz|Negro OLED|Nero OLED|OLED-zwart|OLED siyah|OLED černá|Μαύρο OLED
 sg_fx_off|Off|Désactivé|Aus|Desactivado|Disattivato|Uit|Kapalı|Vypnuto|Ανενεργό
-sg_fx_subtle|Subtle|Léger|Dezent|Suave|Leggero|Subtiel|Hafif|Jemný|Διακριτικό
-sg_fx_max|Arcade max|Arcade max|Arcade max|Arcade máx|Arcade max|Arcade max|Arcade maks|Arcade max|Arcade max
 sg_amps_short|CURRENT|COURANT|STROM|CORRIENTE|CORRENTE|STROOM|AKIM|PROUD|ΡΕΥΜΑ
-sg_cluster_project|Project to 7" cluster|Projeter sur le combiné 7"|Auf 7"-Display projizieren|Proyectar en cuadro de 7"|Proietta sul quadro 7"|Projecteren op 7"-scherm|7" göstergeye yansıt|Promítat na 7" displej|Προβολή στον πίνακα 7"
-sg_cluster_project_desc|Replaces the 7" cluster's default Navigation display tile and renders this gauge in the background.|Remplace la tuile Navigation par défaut du combiné 7" et affiche cette jauge en arrière-plan.|Ersetzt die Standard-Navigationskachel des 7"-Displays und rendert diese Anzeige im Hintergrund.|Sustituye el mosaico de navegación del cuadro de 7" y muestra este indicador en segundo plano.|Sostituisce il riquadro Navigazione del quadro 7" e renderizza questo indicatore in background.|Vervangt de standaard navigatietegel op het 7"-scherm en tekent deze meter op de achtergrond.|7" göstergedeki varsayılan Navigasyon kutucuğunu değiştirir ve bu göstergeyi arka planda çizer.|Nahradí výchozí dlaždici Navigace na 7" displeji a vykresluje tento ukazatel na pozadí.|Αντικαθιστά το προεπιλεγμένο πλακίδιο Πλοήγησης στον πίνακα 7" και εμφανίζει αυτό το όργανο στο παρασκήνιο.
-sg_cluster_settings_btn|Cluster…|Combiné…|Display…|Cuadro…|Quadro…|Scherm…|Gösterge…|Displej…|Πίνακας…
-sg_look|Look of the gauges|Apparence des jauges|Aussehen der Anzeigen|Aspecto de los indicadores|Aspetto degli indicatori|Uiterlijk van de meters|Göstergelerin görünümü|Vzhled ukazatelů|Εμφάνιση των ενδείξεων
-sg_look_desc|Dial, colours, finish and effects, for each drive mode|Cadran, couleurs, finition et effets, pour chaque mode de conduite|Zifferblatt, Farben, Oberfläche und Effekte, für jeden Fahrmodus|Esfera, colores, acabado y efectos, para cada modo de conducción|Quadrante, colori, finitura ed effetti, per ogni modalità di guida|Wijzerplaat, kleuren, afwerking en effecten, voor elke rijmodus|Her sürüş modu için kadran, renkler, kaplama ve efektler|Ciferník, barvy, povrch a efekty pro každý jízdní režim|Καντράν, χρώματα, φινίρισμα και εφέ, για κάθε λειτουργία οδήγησης
-sg_kind_dial|Big power dial|Grand cadran de puissance|Großes Leistungsinstrument|Gran esfera de potencia|Grande quadrante potenza|Grote vermogensmeter|Büyük güç kadranı|Velký ukazatel výkonu|Μεγάλο καντράν ισχύος
-sg_kind_power|Simple power|Puissance simple|Leistung, einfach|Potencia sencilla|Potenza semplice|Vermogen, eenvoudig|Sade güç|Jednoduchý výkon|Απλή ισχύς
-sg_kind_cons|Simple consumption|Consommation simple|Verbrauch, einfach|Consumo sencillo|Consumo semplice|Verbruik, eenvoudig|Sade tüketim|Jednoduchá spotřeba|Απλή κατανάλωση
-sg_kind_battery|Simple battery|Batterie simple|Batterie, einfach|Batería sencilla|Batteria semplice|Batterij, eenvoudig|Sade batarya|Jednoduchá baterie|Απλή μπαταρία
-sg_kind_tyres|Simple tyres|Pneus simples|Reifen, einfach|Neumáticos sencillos|Pneumatici semplici|Banden, eenvoudig|Sade lastikler|Jednoduché pneumatiky|Απλά ελαστικά
-sg_tab_looks|Looks|Styles|Stile|Estilos|Stili|Stijlen|Stiller|Styly|Στυλ
-sg_tab_dial|Dial|Cadran|Zifferblatt|Esfera|Quadrante|Wijzerplaat|Kadran|Ciferník|Καντράν
-sg_tab_colours|Colours|Couleurs|Farben|Colores|Colori|Kleuren|Renkler|Barvy|Χρώματα
-sg_tab_effects|Effects|Effets|Effekte|Efectos|Effetti|Effecten|Efektler|Efekty|Εφέ
-sg_on_cluster|On the 7" cluster|Sur le combiné 7"|Auf dem 7"-Display|En el cuadro de 7"|Sul quadro 7"|Op het 7"-scherm|7" göstergede|Na 7" displeji|Στον πίνακα 7"
-sg_try_power|Try a power|Essayer une puissance|Leistung ausprobieren|Probar una potencia|Prova una potenza|Probeer een vermogen|Bir güç dene|Vyzkoušet výkon|Δοκιμή ισχύος
-sg_start_from|Start from|Partir de|Ausgehen von|Partir de|Parti da|Beginnen met|Şundan başla|Vyjít z|Έναρξη από
-sg_p_mono|Black and white|Noir et blanc|Schwarz-Weiß|Blanco y negro|Bianco e nero|Zwart-wit|Siyah beyaz|Černobílý|Ασπρόμαυρο
-sg_p_retro|Retro amber|Ambre rétro|Retro-Bernstein|Ámbar retro|Ambra rétro|Retro amber|Retro kehribar|Retro jantar|Ρετρό κεχριμπάρι
-sg_p_stealth|Stealth red|Rouge furtif|Stealth-Rot|Rojo furtivo|Rosso stealth|Stealth-rood|Gizli kırmızı|Stealth červená|Κόκκινο stealth
-sg_p_terminal|Green terminal|Terminal vert|Grünes Terminal|Terminal verde|Terminale verde|Groene terminal|Yeşil terminal|Zelený terminál|Πράσινο τερματικό
-sg_my_looks|My looks|Mes styles|Meine Stile|Mis estilos|I miei stili|Mijn stijlen|Stillerim|Moje styly|Τα στυλ μου
-sg_slot|My look %1$d|Mon style %1$d|Mein Stil %1$d|Mi estilo %1$d|Il mio stile %1$d|Mijn stijl %1$d|Stilim %1$d|Můj styl %1$d|Το στυλ μου %1$d
-sg_slot_empty|%1$d: empty|%1$d : vide|%1$d: leer|%1$d: vacío|%1$d: vuoto|%1$d: leeg|%1$d: boş|%1$d: prázdný|%1$d: κενό
-sg_slot_save|Save here|Enregistrer ici|Hier speichern|Guardar aquí|Salva qui|Hier opslaan|Buraya kaydet|Uložit sem|Αποθήκευση εδώ
-sg_slot_ask|The look saved here is replaced.|Le style enregistré ici est remplacé.|Der hier gespeicherte Stil wird ersetzt.|Se sustituye el estilo guardado aquí.|Lo stile salvato qui viene sostituito.|De hier opgeslagen stijl wordt vervangen.|Buraya kaydedilen stil değiştirilir.|Zde uložený styl bude nahrazen.|Το στυλ που είναι αποθηκευμένο εδώ αντικαθίσταται.
-sg_all_modes|All drive modes|Tous les modes de conduite|Alle Fahrmodi|Todos los modos de conducción|Tutte le modalità di guida|Alle rijmodi|Tüm sürüş modları|Všechny jízdní režimy|Όλες οι λειτουργίες οδήγησης
-sg_one_look|Same look in every mode|Même style dans tous les modes|Gleicher Stil in jedem Modus|Mismo estilo en todos los modos|Stesso stile in ogni modalità|Zelfde stijl in elke modus|Her modda aynı stil|Stejný styl ve všech režimech|Ίδιο στυλ σε κάθε λειτουργία
-sg_one_look_desc|The gauges no longer change with the drive mode|Les jauges ne changent plus avec le mode de conduite|Die Anzeigen wechseln nicht mehr mit dem Fahrmodus|Los indicadores ya no cambian con el modo de conducción|Gli indicatori non cambiano più con la modalità di guida|De meters veranderen niet meer met de rijmodus|Göstergeler artık sürüş moduyla değişmez|Ukazatele se už nemění s jízdním režimem|Οι ενδείξεις δεν αλλάζουν πλέον με τη λειτουργία οδήγησης
-sg_copy_all|Copy to every mode|Copier dans tous les modes|In jeden Modus kopieren|Copiar a todos los modos|Copia in ogni modalità|Naar elke modus kopiëren|Her moda kopyala|Kopírovat do všech režimů|Αντιγραφή σε κάθε λειτουργία
-sg_copy_ask|The looks of the four other modes are replaced by this one.|Les styles des quatre autres modes sont remplacés par celui-ci.|Die Stile der vier anderen Modi werden durch diesen ersetzt.|Los estilos de los otros cuatro modos se sustituyen por este.|Gli stili delle altre quattro modalità vengono sostituiti da questo.|De stijlen van de vier andere modi worden door deze vervangen.|Diğer dört modun stilleri bununla değiştirilir.|Styly ostatních čtyř režimů budou nahrazeny tímto.|Τα στυλ των άλλων τεσσάρων λειτουργιών αντικαθίστανται από αυτό.
-sg_reset_look|Reset this mode|Réinitialiser ce mode|Diesen Modus zurücksetzen|Restablecer este modo|Ripristina questa modalità|Deze modus herstellen|Bu modu sıfırla|Obnovit tento režim|Επαναφορά αυτής της λειτουργίας
-sg_dial_only|These choices are for the big dial and the 7" cluster: a simple gauge follows the colours only.|Ces choix concernent le grand cadran et le combiné 7" : une jauge simple ne suit que les couleurs.|Diese Optionen gelten für das große Instrument und das 7"-Display: Eine einfache Anzeige übernimmt nur die Farben.|Estas opciones son para la esfera grande y el cuadro de 7": un indicador sencillo solo sigue los colores.|Queste scelte valgono per il grande quadrante e il quadro 7": un indicatore semplice segue solo i colori.|Deze keuzes gelden voor de grote meter en het 7"-scherm: een eenvoudige meter volgt alleen de kleuren.|Bu seçimler büyük kadran ve 7" gösterge içindir: sade gösterge yalnızca renkleri izler.|Tyto volby platí pro velký ukazatel a 7" displej: jednoduchý ukazatel přebírá jen barvy.|Αυτές οι επιλογές αφορούν το μεγάλο καντράν και τον πίνακα 7": μια απλή ένδειξη ακολουθεί μόνο τα χρώματα.
-sg_no_needle|none on this dial|aucune sur ce cadran|keiner auf diesem Zifferblatt|ninguna en esta esfera|nessuna su questo quadrante|geen op deze wijzerplaat|bu kadranda yok|na tomto ciferníku není|κανένας σε αυτό το καντράν
-sg_fx_note|Moving effects behind the dial|Effets animés derrière le cadran|Bewegte Effekte hinter dem Zifferblatt|Efectos animados detrás de la esfera|Effetti animati dietro il quadrante|Bewegende effecten achter de wijzerplaat|Kadranın arkasındaki hareketli efektler|Pohyblivé efekty za ciferníkem|Κινούμενα εφέ πίσω από το καντράν
-sg_fx_strength|Strength of the effects|Intensité des effets|Stärke der Effekte|Intensidad de los efectos|Intensità degli effetti|Sterkte van de effecten|Efektlerin gücü|Síla efektů|Ένταση των εφέ
-sg_e_none|None|Aucun|Keine|Ninguno|Nessuno|Geen|Yok|Žádný|Κανένα
-sg_e_frost|Frost|Givre|Frost|Escarcha|Brina|Vorst|Kırağı|Jinovatka|Πάχνη
-sg_e_orbs|Floating orbs|Bulles flottantes|Schwebende Kugeln|Esferas flotantes|Sfere fluttuanti|Zwevende bollen|Süzülen küreler|Plovoucí koule|Αιωρούμενες σφαίρες
-sg_e_embers|Embers|Braises|Glut|Brasas|Braci|Gloed|Közler|Žhavé jiskry|Σπίθες
-sg_e_grid|Retro grid|Grille rétro|Retro-Raster|Rejilla retro|Griglia rétro|Retroraster|Retro ızgara|Retro mřížka|Ρετρό πλέγμα
-sg_e_lines|Speed lines|Lignes de vitesse|Geschwindigkeitslinien|Líneas de velocidad|Linee di velocità|Snelheidslijnen|Hız çizgileri|Čáry rychlosti|Γραμμές ταχύτητας
-sg_k_cruise|Gentle power|Puissance douce|Sanfte Leistung|Potencia suave|Potenza dolce|Rustig vermogen|Hafif güç|Mírný výkon|Ήπια ισχύς
-sg_k_boost|Strong power|Forte puissance|Hohe Leistung|Potencia alta|Potenza elevata|Hoog vermogen|Yüksek güç|Vysoký výkon|Υψηλή ισχύς
 sg_k_redline|Red zone|Zone rouge|Roter Bereich|Zona roja|Zona rossa|Rode zone|Kırmızı bölge|Červená zóna|Κόκκινη ζώνη
-sg_k_hv|Voltage|Tension|Spannung|Voltaje|Tensione|Spanning|Voltaj|Napětí|Τάση
-sg_k_numbers|Numbers|Chiffres|Zahlen|Números|Numeri|Cijfers|Sayılar|Čísla|Αριθμοί
-sg_k_labels|Labels|Libellés|Beschriftung|Etiquetas|Etichette|Opschriften|Etiketler|Popisky|Ετικέτες
 sg_k_needle|Needle|Aiguille|Zeiger|Aguja|Lancetta|Naald|İbre|Ručička|Δείκτης
-sg_k_needle_glow|Needle glow|Halo de l'aiguille|Zeigerleuchten|Brillo de la aguja|Bagliore lancetta|Gloed van de naald|İbre parıltısı|Záře ručičky|Λάμψη δείκτη
-sg_k_rim|Rim|Contour|Rand|Borde|Bordo|Rand|Çerçeve|Okraj|Περίγραμμα
-sg_k_ticks|Scale marks|Graduations|Skalenstriche|Marcas de escala|Tacche della scala|Schaalstreepjes|Ölçek çizgileri|Rysky stupnice|Ενδείξεις κλίμακας
-sg_k_track|Unlit scale|Échelle éteinte|Unbeleuchtete Skala|Escala apagada|Scala spenta|Onverlichte schaal|Sönük ölçek|Zhasnutá stupnice|Σβηστή κλίμακα
-sg_l_glow|Glow|Lueur|Leuchten|Resplandor|Bagliore|Gloed|Parıltı|Záře|Λάμψη
-sg_l_scan|Screen lines|Lignes d'écran|Bildschirmzeilen|Líneas de pantalla|Linee dello schermo|Schermlijnen|Ekran çizgileri|Řádky obrazovky|Γραμμές οθόνης
-sg_l_grid|Grid|Grille|Raster|Rejilla|Griglia|Raster|Izgara|Mřížka|Πλέγμα
-sg_l_pulse|Red zone glow|Lueur en zone rouge|Leuchten im roten Bereich|Resplandor en zona roja|Bagliore in zona rossa|Gloed in de rode zone|Kırmızı bölge parıltısı|Záře v červené zóně|Λάμψη κόκκινης ζώνης
 sg_c_black|Black|Noir|Schwarz|Negro|Nero|Zwart|Siyah|Černá|Μαύρο
-sg_hue|Hue|Teinte|Farbton|Tono|Tonalità|Kleurtoon|Ton|Odstín|Απόχρωση
-sg_saturation|Saturation|Saturation|Sättigung|Saturación|Saturazione|Verzadiging|Doygunluk|Sytost|Κορεσμός
-sg_h_classic|Classic dials|Cadrans classiques|Klassische Instrumente|Esferas clásicas|Quadranti classici|Klassieke wijzerplaten|Klasik kadranlar|Klasické ciferníky|Κλασικά καντράν
-sg_h_modern|Modern dials|Cadrans modernes|Moderne Instrumente|Esferas modernas|Quadranti moderni|Moderne wijzerplaten|Modern kadranlar|Moderní ciferníky|Μοντέρνα καντράν
-sg_classic_only|classic dials only|cadrans classiques seulement|nur klassische Instrumente|solo esferas clásicas|solo quadranti classici|alleen klassieke wijzerplaten|yalnızca klasik kadranlar|jen klasické ciferníky|μόνο κλασικά καντράν
 sg_t_round|Round|Rond|Rund|Redonda|Rotondo|Rond|Yuvarlak|Kulatý|Στρογγυλό
 sg_t_half|Half-moon|Demi-lune|Halbrund|Media luna|Mezzaluna|Halfrond|Yarım ay|Půlkruh|Ημικύκλιο
 sg_t_twin|Twin dials|Deux cadrans|Zwei Uhren|Dos esferas|Due quadranti|Twee klokken|Çift kadran|Dva budíky|Δύο καντράν
 sg_t_chrono|Chronograph|Chronographe|Chronograph|Cronógrafo|Cronografo|Chronograaf|Kronograf|Chronograf|Χρονογράφος
+sg_t_live|Live|En direct|Live|En directo|In diretta|Live|Canlı|Živě|Ζωντανά
+sg_real_range|Real range|Autonomie réelle|Echte Reichweite|Autonomía real|Autonomia reale|Echt bereik|Gerçek menzil|Skutečný dojezd|Πραγματική αυτονομία
+sg_used|Used|Utilisée|Verbraucht|Usada|Usata|Verbruikt|Kullanılan|Spotřebováno|Κατανάλωση
+sg_recovered|Recovered|Récupérée|Rückgewonnen|Recuperada|Recuperata|Teruggewonnen|Geri kazanılan|Rekuperováno|Ανάκτηση
 sg_t_ribbon|Ribbon|Ruban|Bandtacho|De cinta|A nastro|Lintmeter|Şerit|Páskový|Ταινία
-sg_n_long|Long hand|Longue aiguille|Langer Zeiger|Aguja larga|Lancetta lunga|Lange wijzer|Uzun ibre|Dlouhá ručka|Μακρύς δείκτης
-sg_n_ring|Ring hand|Aiguille à anneau|Ringzeiger|Aguja con aro|Lancetta ad anello|Ringwijzer|Halkalı ibre|Ručka s kroužkem|Δείκτης με δακτύλιο
-sg_k_face|Dial face|Fond du cadran|Zifferblatt|Fondo de esfera|Fondo quadrante|Wijzerplaat|Kadran zemini|Ciferník|Πλάκα καντράν
-sg_numerals|Numerals|Chiffres|Ziffern|Números|Numeri|Cijfers|Rakamlar|Číslice|Αριθμοί
-sg_num_modern|Modern|Modernes|Modern|Modernos|Moderni|Modern|Modern|Moderní|Μοντέρνοι
-sg_num_serif|Book|À empattement|Mit Serifen|Con serifa|Con grazie|Met schreef|Tırnaklı|Patkové|Με πατούρες
-sg_num_narrow|Narrow|Étroits|Schmal|Estrechos|Stretti|Smal|Dar|Úzké|Στενοί
-sg_num_italic|Slanted|Penchés|Kursiv|Inclinados|Inclinati|Schuin|Eğik|Skloněné|Πλάγιοι
-sg_marks|Marks|Graduations|Teilstriche|Marcas|Tacche|Streepjes|Çizgiler|Značky|Σημάδια
-sg_m_lines|Lines|Traits|Striche|Líneas|Linee|Lijnen|Çizgi|Čárky|Γραμμές
-sg_m_batons|Batons|Bâtons|Balken|Barras|Barrette|Staafjes|Çubuk|Tyčky|Ράβδοι
-sg_m_dots|Dots|Points|Punkte|Puntos|Punti|Stippen|Nokta|Tečky|Τελείες
-sg_m_railway|Railway|Chemin de fer|Eisenbahn|Vía férrea|Binario|Spoorlijn|Ray|Kolejnice|Σιδηροτροχιά
-sg_bezel|Rim style|Style du contour|Art des Rands|Estilo del borde|Stile del bordo|Stijl van de rand|Çerçeve tarzı|Styl okraje|Στυλ περιγράμματος
-sg_b_chrome|Metal|Métal|Metall|Metal|Metallo|Metaal|Metal|Kov|Μέταλλο
-sg_b_flat|Thin|Fin|Dünn|Fino|Sottile|Dun|İnce|Tenký|Λεπτό
 sg_c_ivory|Ivory|Ivoire|Elfenbein|Marfil|Avorio|Ivoor|Fildişi|Slonovina|Ιβουάρ
-sg_p_ivory|Ivory|Ivoire|Elfenbein|Marfil|Avorio|Ivoor|Fildişi|Slonovina|Ιβουάρ
-sg_p_roadster|Roadster|Roadster|Roadster|Roadster|Roadster|Roadster|Roadster|Roadster|Roadster
-sg_p_racing|Racing yellow|Jaune course|Renngelb|Amarillo carreras|Giallo corsa|Racegeel|Yarış sarısı|Závodní žlutá|Αγωνιστικό κίτρινο
-sg_p_aviator|Aviator|Aviateur|Flieger|Aviador|Aviatore|Vlieger|Pilot|Letecký|Αεροπόρος
-sg_p_saloon|Sixties saloon|Berline années 60|60er-Limousine|Berlina años 60|Berlina anni 60|Sedan jaren 60|60’lar sedanı|Sedan 60. let|Σεντάν του ’60
-sg_p_cruiser|Cruiser|Paquebot|Cruiser|Crucero|Cruiser|Cruiser|Kruvazör|Cruiser|Κρουαζιέρα
-cluster_title|7" Cluster display|Affichage combiné 7"|7"-Kombiinstrument|Pantalla del cuadro de 7"|Display quadro 7"|7"-instrumentenpaneel|7" Gösterge ekranı|7" displej přístrojů|Οθόνη πίνακα 7"
+sg_undo|Undo|Annuler|Rückgängig|Deshacer|Annulla|Herstellen|Geri al|Vrátit|Αναίρεση
+sg_t_arc|Arc|Arc|Bogen|Arco|Arco|Boog|Yay|Oblouk|Τόξο
+sg_t_balance|Balance|Équilibre|Balance|Equilibrio|Equilibrio|Balans|Denge|Rovnováha|Ισορροπία
+sg_t_bars|Bars|Barres|Balken|Barras|Barre|Balken|Çubuklar|Sloupce|Μπάρες
+sg_t_hand|Dial|Cadran|Zifferblatt|Esfera|Quadrante|Wijzerplaat|Kadran|Ciferník|Καντράν
+sg_t_drift|Arcade|Arcade|Arcade|Arcade|Arcade|Arcade|Arcade|Arkáda|Arcade
+sg_t_racing|Racing|Course|Rennsport|Carreras|Corsa|Race|Yarış|Závodní|Αγωνιστικό
 cluster_tile|Cluster|Combiné|Display|Cuadro|Quadro|Scherm|Gösterge|Displej|Πίνακας
-cluster_desc|Project live MG4Dash gauges directly onto the 7" instrument cluster's Navigation display tile, rendered in the background even from Simple home.|Projette les jauges MG4Dash en direct sur la tuile Navigation du combiné 7", même depuis l'accueil Simple.|Projiziert MG4Dash-Anzeigen live auf die Navigationskachel des 7"-Kombiinstruments, auch von der einfachen Startseite.|Proyecta indicadores MG4Dash en vivo en el mosaico de navegación del cuadro de 7", incluso desde el inicio Simple.|Proietta gli indicatori MG4Dash in tempo reale sul riquadro Navigazione del quadro 7", anche dalla Home Semplice.|Projecteert live MG4Dash-meters direct op de navigatietegel van het 7"-scherm, zelfs vanuit Eenvoudig startscherm.|Canlı MG4Dash göstergelerini Basit ana ekrandan bile doğrudan 7" göstergenin Navigasyon kutucuğuna yansıtır.|Promítá živé ukazatele MG4Dash přímo na dlaždici Navigace 7" displeje i z Jednoduché domovské obrazovky.|Προβάλλει ζωντανά όργανα MG4Dash απευθείας στο πλακίδιο Πλοήγησης του πίνακα 7", ακόμα και από την Απλή αρχική οθόνη.
-cluster_preview_hint|Tap preview to cycle gauges|Touchez l'aperçu pour changer de jauge|Zum Wechseln der Anzeige antippen|Toca la vista previa para cambiar|Tocca l'anteprima per cambiare|Tik op voorbeeld om te wisselen|Göstergeleri değiştirmek için dokunun|Klepnutím přepnete ukazatele|Πατήστε για εναλλαγή οργάνων
-cluster_status_display|Cluster display #%1$d (%2$d×%3$d)|Écran combiné #%1$d (%2$d×%3$d)|Display #%1$d (%2$d×%3$d)|Pantalla cuadro #%1$d (%2$d×%3$d)|Display quadro #%1$d (%2$d×%3$d)|Scherm #%1$d (%2$d×%3$d)|Gösterge ekranı #%1$d (%2$d×%3$d)|Displej #%1$d (%2$d×%3$d)|Οθόνη πίνακα #%1$d (%2$d×%3$d)
-cluster_status_preview|7" cluster preview (Display #1 on car)|Aperçu combiné 7" (Écran #1 en voiture)|7"-Vorschau (Display #1 im Fahrzeug)|Vista previa de 7" (Pantalla #1 en coche)|Anteprima quadro 7" (Display #1 in auto)|7"-voorbeeld (Scherm #1 in auto)|7" önizleme (Araçta Ekran #1)|Náhled 7" displeje (Displej #1 ve voze)|Προεπισκόπηση 7" (Οθόνη #1 στο αυτοκίνητο)
-cluster_status_detail|Replace Nav tile: %1$s · Tab: %2$s|Remplacer tuile Nav : %1$s · Onglet : %2$s|Navi-Kachel ersetzen: %1$s · Reiter: %2$s|Reemplazar Nav: %1$s · Pestaña: %2$s|Sostituisci Nav: %1$s · Scheda: %2$s|Nav-tegel vervangen: %1$s · Tab: %2$s|Nav değiştir: %1$s · Sekme: %2$s|Nahradit Nav: %1$s · Záložka: %2$s|Αντικατάσταση Nav: %1$s · Καρτέλα: %2$s
-cluster_bg_active|Background renderer: active|Rendu en arrière-plan : actif|Hintergrund-Renderer: aktiv|Renderizado en segundo plano: activo|Rendering in background: attivo|Achtergrondrenderer: actief|Arka plan işleyici: etkin|Vykreslování na pozadí: aktivní|Απόδοση παρασκηνίου: ενεργή
-cluster_bg_idle|Background renderer: standby (0% CPU)|Rendu en arrière-plan : veille (0% CPU)|Hintergrund-Renderer: Standby (0% CPU)|Renderizado en segundo plano: espera (0% CPU)|Rendering in background: standby (0% CPU)|Achtergrondrenderer: stand-by (0% CPU)|Arka plan işleyici: beklemede (0% CPU)|Vykreslování na pozadí: pohotovost (0% CPU)|Απόδοση παρασκηνίου: αναμονή (0% CPU)
-cluster_nav_takeover|Replace default Navigation tile|Remplacer la tuile Navigation par défaut|Standard-Navigationskachel ersetzen|Reemplazar mosaico de navegación predeterminado|Sostituisci riquadro Navigazione predefinito|Standaard navigatietegel vervangen|Varsayılan Navigasyon kutucuğunu değiştir|Nahradit výchozí dlaždici Navigace|Αντικατάσταση προεπιλεγμένου πλακιδίου Πλοήγησης
-cluster_nav_takeover_desc|Replaces the 7" cluster's default Navigation display tile with the selected live gauge, rendered continuously in the background.|Remplace la tuile Navigation par défaut du combiné 7" par la jauge en direct choisie, affichée en continu en arrière-plan.|Ersetzt die Standard-Navigationskachel des 7"-Displays durch die gewählte Live-Anzeige im Hintergrund.|Reemplaza el mosaico de navegación del cuadro de 7" por el indicador seleccionado en segundo plano.|Sostituisce il riquadro Navigazione del quadro 7" con l'indicatore live selezionato in background.|Vervangt de standaard navigatietegel van het 7"-scherm door de gekozen live meter op de achtergrond.|7" göstergedeki varsayılan Navigasyon kutucuğunu seçili canlı göstergeyle değiştirir ve arka planda sürekli çizer.|Nahradí výchozí dlaždici Navigace na 7" displeji vybraným živým ukazatelem vykreslovaným na pozadí.|Αντικαθιστά το προεπιλεγμένο πλακίδιο Πλοήγησης του πίνακα 7" με το επιλεγμένο ζωντανό όργανο στο παρασκήνιο.
-cluster_nav_gauge|Navigation tile gauge|Jauge de la tuile Navigation|Anzeige für Navigationskachel|Indicador del mosaico Navegación|Indicatore riquadro Navigazione|Meter voor navigatietegel|Navigasyon kutucuğu göstergesi|Ukazatel dlaždice Navigace|Όργανο πλακιδίου Πλοήγησης
-cluster_media_gauge|Media tile gauge|Jauge de la tuile Média|Anzeige für Medienkachel|Indicador del mosaico Multimedia|Indicatore riquadro Media|Meter voor mediateget|Medya kutucuğu göstergesi|Ukazatel dlaždice Média|Όργανο πλακιδίου Πολυμέσων
-cluster_wheel_cycle|Cycle gauges with steering wheel|Changer de jauge au volant|Anzeigen per Lenkrad wechseln|Cambiar indicadores desde el volante|Cambia indicatori dal volante|Meters wisselen met stuur|Göstergeleri direksiyondan değiştir|Přepínat ukazatele na volantu|Εναλλαγή οργάνων από το τιμόνι
-cluster_wheel_cycle_desc|Press Up or Down on the right joystick while it controls the cluster to switch gauges.|Appuyez sur Haut ou Bas sur le joystick droit lorsqu'il contrôle le combiné pour changer de jauge.|Drücken Sie am rechten Joystick nach oben oder unten, um die Anzeige zu wechseln.|Pulsa Arriba o Abajo en el joystick derecho cuando controla el cuadro para cambiar de indicador.|Premi Su o Giù sul joystick destro mentre controlla il quadro per cambiare indicatore.|Druk omhoog of omlaag op de rechterjoystick om van meter te wisselen.|Göstergeyi kontrol ederken sağ joystickte Yukarı veya Aşağı basarak değiştirin.|Stiskněte Nahoru nebo Dolů na pravém joysticku pro přepnutí ukazatele.|Πατήστε Πάνω ή Κάτω στο δεξί joystick όσο ελέγχει τον πίνακα για εναλλαγή οργάνων.
-cluster_charge_auto|Auto-show Charging gauge|Afficher auto. la jauge de charge|Ladeanzeige automatisch zeigen|Mostrar indicador de carga automáticamente|Mostra auto. indicatore di ricarica|Laadmeter automatisch tonen|Şarj göstergesini otomatik göster|Automaticky zobrazit ukazatel nabíjení|Αυτόματη εμφάνιση οργάνου φόρτισης
-cluster_section_tuning|Gauge display|Affichage de la jauge|Anzeigeeinstellungen|Visualización del indicador|Visualizzazione indicatore|Meterweergave|Gösterge görünümü|Zobrazení ukazatele|Εμφάνιση οργάνου
-cluster_power_scale|Power scale ceiling|Plafond de l'échelle de puissance|Obergrenze Leistungsskala|Tope de escala de potencia|Limite scala potenza|Bovengrens vermogensschaal|Güç ölçeği üst sınırı|Horní limit škály výkonu|Ανώτατο όριο κλίμακας ισχύος
-cluster_scale_auto|Auto (%1$d kW)|Auto (%1$d kW)|Auto (%1$d kW)|Auto (%1$d kW)|Auto (%1$d kW)|Auto (%1$d kW)|Otomatik (%1$d kW)|Auto (%1$d kW)|Αυτόματο (%1$d kW)
-cluster_power_unit|Power unit|Unité de puissance|Leistungseinheit|Unidad de potencia|Unità di potenza|Vermogenseenheid|Güç birimi|Jednotka výkonu|Μονάδα ισχύος
-cluster_unit_hp|hp|ch|PS|CV|CV|pk|bg|k|hp
-cluster_cons_unit|Consumption unit|Unité de consommation|Verbrauchseinheit|Unidad de consumo|Unità di consumo|Verbruikseenheid|Tüketim birimi|Jednotka spotřeby|Μονάδα κατανάλωσης
-cluster_refresh|Refresh rate|Fréquence de rafraîchissement|Bildwiederholrate|Frecuencia de actualización|Frequenza di aggiornamento|Verversingssnelheid|Yenileme hızı|Obnovovací frekvence|Ρυθμός ανανέωσης
-cluster_section_compat|Cluster signal|Signal combiné|Displaysignal|Señal del cuadro|Segnale quadro|Schermsignaal|Gösterge sinyali|Signál displeje|Σήμα πίνακα
-cluster_always_show|Always show on cluster display|Toujours afficher sur le combiné|Immer auf dem Display anzeigen|Mostrar siempre en el cuadro|Mostra sempre sul quadro|Altijd tonen op scherm|Gösterge ekranında her zaman göster|Vždy zobrazit na displeji|Πάντα εμφάνιση στον πίνακα
-cluster_always_show_desc|Ignores the active cluster tab reading (use only if your firmware does not report tab changes).|Ignore la lecture de l'onglet actif du combiné (uniquement si votre firmware ne remonte pas les changements).|Ignoriert den aktiven Display-Reiter (nur wenn Ihre Firmware Reiterwechsel nicht meldet).|Ignora la lectura de la pestaña activa del cuadro (solo si tu firmware no informa cambios).|Ignora la lettura della scheda attiva del quadro (usa solo se il firmware non segnala i cambi).|Negeert de actieve tabbladlezing (alleen als je firmware geen tabbladwissels meldt).|Aktif gösterge sekmesi okumasını yoksayar (yalnızca firmware sekme değişikliklerini bildirmiyorsa kullanın).|Ignoruje čtení aktivní záložky displeje (pouze pokud firmware nehlásí změny).|Αγνοεί την ανάγνωση ενεργής καρτέλας (χρησιμοποιήστε μόνο αν το firmware δεν αναφέρει αλλαγές).
-cluster_resend_ready|Re-send display ready signal|Renvoyer le signal écran prêt|Bereitschaftssignal erneut senden|Reenviar señal de pantalla lista|Reinvia segnale display pronto|Signaal scherm gereed opnieuw verzenden|Ekran hazır sinyalini yeniden gönder|Znovu odeslat signál připravenosti displeje|Επαναποστολή σήματος ετοιμότητας οθόνης
-cluster_send_btn|Send now|Envoyer|Jetzt senden|Enviar ahora|Invia ora|Nu verzenden|Şimdi gönder|Odeslat nyní|Αποστολή τώρα
-cluster_signal_ok|Cluster display ready signal sent|Signal écran prêt envoyé|Bereitschaftssignal gesendet|Señal de pantalla lista enviada|Segnale display pronto inviato|Signaal scherm gereed verzonden|Ekran hazır sinyali gönderildi|Signál připravenosti displeje odeslán|Το σήμα ετοιμότητας οθόνης στάλθηκε
-cluster_signal_fail|Cluster service did not accept the signal|Le service du combiné a refusé le signal|Display-Dienst hat das Signal abgelehnt|El servicio del cuadro rechazó la señal|Il servizio quadro non ha accettato il segnale|Schermservice accepteerde het signaal niet|Gösterge hizmeti sinyali kabul etmedi|Služba displeje signál nepřijala|Η υπηρεσία πίνακα δεν αποδέχθηκε το σήμα
-cluster_gauge_stock|Off (stock tile)|Désactivé (tuile d'origine)|Aus (Originalkachel)|Desactivado (mosaico original)|Disattivo (riquadro originale)|Uit (standaardtegel)|Kapalı (orijinal kutucuk)|Vypnuto (výchozí dlaždice)|Απενεργό (αρχικό πλακίδιο)
-cluster_gauge_drift|Drift power gauge (Hi-Fi)|Jauge Drift (Hi-Fi)|Drift-Anzeige (Hi-Fi)|Indicador Drift (Hi-Fi)|Indicatore Drift (Hi-Fi)|Drift-meter (Hi-Fi)|Drift göstergesi (Hi-Fi)|Ukazatel Drift (Hi-Fi)|Όργανο Drift (Hi-Fi)
-cluster_gauge_drift_lite|Drift power gauge (Lite)|Jauge Drift (Léger)|Drift-Anzeige (Lite)|Indicador Drift (Ligero)|Indicatore Drift (Lite)|Drift-meter (Lite)|Drift göstergesi (Hafif)|Ukazatel Drift (Lite)|Όργανο Drift (Lite)
-cluster_gauge_power|Classic power & regen|Puissance et régénération classiques|Klassische Leistung & Rekuperation|Potencia y regeneración clásicas|Potenza e rigenerazione classiche|Klassiek vermogen & regeneratie|Klasik güç ve rejenerasyon|Klasický výkon a rekuperace|Κλασική ισχύς & ανάκτηση
-cluster_gauge_cons|Live consumption|Consommation en direct|Live-Verbrauch|Consumo en vivo|Consumo in tempo reale|Live verbruik|Anlık tüketim|Okamžitá spotřeba|Ζωντανή κατανάλωση
-cluster_gauge_battery|Battery|Batterie|Batterie|Batería|Batteria|Batterij|Batarya|Baterie|Μπαταρία
 cluster_gauge_tyres|Tyre pressures|Pression des pneus|Reifendruck|Presión de neumáticos|Pressione pneumatici|Bandenspanning|Lastik basınçları|Tlak v pneumatikách|Πιέσεις ελαστικών
-cluster_gauge_charging|Charging monitor|Suivi de charge|Lade-Monitor|Monitor de carga|Monitor ricarica|Laadmonitor|Şarj izleyicisi|Monitor nabíjení|Παρακολούθηση φόρτισης
-cluster_tab_trip|Trip computer|Ordinateur de bord|Bordcomputer|Ordenador de viaje|Computer di bordo|Boordcomputer|Yol bilgisayarı|Palubní počítač|Υπολογιστής ταξιδιού
-cluster_tab_nav|Nav tab|Onglet Nav|Nav-Reiter|Pestaña Nav|Scheda Nav|Nav-tab|Nav sekmesi|Záložka Nav|Καρτέλα Nav
-cluster_tab_media|Media tab|Onglet Média|Medien-Reiter|Pestaña Multimedia|Scheda Media|Media-tab|Medya sekmesi|Záložka Média|Καρτέλα Πολυμέσων
-cluster_tab_call|Phone tab|Onglet Téléphone|Telefon-Reiter|Pestaña Teléfono|Scheda Telefono|Telefoon-tab|Telefon sekmesi|Záložka Telefon|Καρτέλα Τηλεφώνου
-cluster_tab_warnings|Warnings tab|Onglet Alertes|Warnungen-Reiter|Pestaña Avisos|Scheda Avvisi|Waarschuwingen-tab|Uyarılar sekmesi|Záložka Varování|Καρτέλα Προειδοποιήσεων
-cluster_tab_settings|Settings tab|Onglet Réglages|Einstellungen-Reiter|Pestaña Ajustes|Scheda Impostazioni|Instellingen-tab|Ayarlar sekmesi|Záložka Nastavení|Καρτέλα Ρυθμίσεων
-cluster_tab_adas|ADAS tab|Onglet ADAS|ADAS-Reiter|Pestaña ADAS|Scheda ADAS|ADAS-tab|ADAS sekmesi|Záložka ADAS|Καρτέλα ADAS
 cluster_lbl_trip|Trip|Trajet|Fahrt|Viaje|Viaggio|Rit|Yolculuk|Jízda|Διαδρομή
-cluster_lbl_regen|Regen|Régén.|Rekup.|Regen.|Rig.|Regen.|Rejen.|Rekup.|Ανάκτ.
 cluster_lbl_range|Range|Auton.|Reichw.|Auton.|Auton.|Bereik|Menzil|Dojezd|Αυτον.
 cluster_charge_done|Complete|Terminée|Fertig|Completa|Completa|Voltooid|Tamamlandı|Dokončeno|Ολοκλ.
 cluster_dur_hm|%1$dh %2$dm|%1$dh %2$dm|%1$d Std. %2$d Min.|%1$dh %2$dm|%1$dh %2$dm|%1$du %2$dm|%1$ds %2$dd|%1$dh %2$dm|%1$dω %2$dλ

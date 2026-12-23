@@ -192,7 +192,6 @@ class SettingsActivity : AppCompatActivity() {
         when (i.getStringExtra(EXTRA_OPEN)) {
             OPEN_DATA -> { showTab(TAB_SYSTEM); window.decorView.post { if (!isFinishing) dataWindow() } }
             OPEN_RADAR -> { showTab(TAB_CAR); window.decorView.post { if (!isFinishing) app.mg4dash.radar.RadarPage.show(this) { refreshSummaries() } } }
-            OPEN_CLUSTER -> { showTab(TAB_CAR); window.decorView.post { if (!isFinishing) ClusterWindow.show(this) { refreshSummaries() } } }
         }
     }
 
@@ -426,10 +425,9 @@ class SettingsActivity : AppCompatActivity() {
         switchDoor(comfort, R.drawable.ic_radar, getString(R.string.du_radars), { getString(R.string.sm_radar, onOff(prefs.radarWifiOnly)) },
             { prefs.radarOn }, { app.mg4dash.radar.RadarWarner.set(this, it) }) { app.mg4dash.radar.RadarPage.show(this, closed) }
         // The Vehicle page's gauges and the 7" cluster's, together
-        door(comfort, R.drawable.ic_cluster_gauge, getString(R.string.sg_gauges), {
-            app.mg4dash.ui.SimpleGaugeOptions.where(this) + " · " + getString(R.string.sg_on_cluster) + ": " +
-                if (prefs.clusterNavTakeover) ClusterWindow.gaugeLabel(this, app.mg4dash.cluster.ClusterGaugeKind.fromId(prefs.clusterNavGauge)) else onOff(false)
-        }) { app.mg4dash.ui.SimpleGaugeOptions.show(this, closed) }
+        val gauges = app.mg4dash.ui.GaugePopup
+        switchDoor(comfort, R.drawable.ic_cluster_gauge, getString(R.string.sg_gauges), { gauges.summary(this) },
+            { app.mg4dash.ui.GaugeSet(prefs).places.isNotEmpty() }, { gauges.turn(this, it); closed(); if (it) gauges.open(this, back = true) }) { gauges.open(this, back = true) }
 
         val services = panel(tab.right, getString(R.string.st_energy_services))
         door(services, R.drawable.ic_bolt, getString(R.string.st_energy_charging), { getString(R.string.sm_energy, onOff(prefs.chargeHistory), onOff(prefs.v2lAuto)) }) {
@@ -775,7 +773,6 @@ class SettingsActivity : AppCompatActivity() {
         const val EXTRA_OPEN = "open"
         const val OPEN_DATA = "data"
         const val OPEN_RADAR = "radar"
-        const val OPEN_CLUSTER = "cluster"
 
         private const val TAB_HEIGHT_DP = 64
         /** 24 px in the page's context: a row's summary, the notes, the counter. */
@@ -1097,6 +1094,9 @@ class SettingsActivity : AppCompatActivity() {
         if (closedForMaintenance) { super.onResume(); return }
         super.onResume()
         Fullscreen.apply(this)
+        // The gauges' settings, over the Vehicle page, may have changed the buttons' colour and their own line
+        if (app.mg4dash.ui.Themes.signature(this) != themeSig) { app.mg4dash.ui.Themes.recreateSmooth(this); return }
+        refreshSummaries()
         themeHandler.postDelayed(themeWatch, 5000)
         // 1.9.1 review: recreated during the 30 s (theme, language), the confirmation shown again over the new one
         app.mg4dash.system.HomeConfirm.show(this)

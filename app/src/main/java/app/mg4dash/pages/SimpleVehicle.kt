@@ -22,7 +22,8 @@ import app.mg4dash.system.AidSwitch
 import app.mg4dash.system.Apps
 import app.mg4dash.system.Prefs
 import app.mg4dash.system.Units
-import app.mg4dash.ui.GaugeSides
+import app.mg4dash.ui.GaugePlace
+import app.mg4dash.ui.GaugeSet
 import app.mg4dash.ui.FitText
 import app.mg4dash.ui.Kit
 import app.mg4dash.ui.ProcessDialog
@@ -41,11 +42,11 @@ internal class SimpleVehicle(
     private val b = SimpleBoard(a)
     private var car = VehicleState()
     private var started = false
-    /** The gauges, a tab of its own on the driver's side, the other one or both, as chosen in the settings. */
-    private val gaugeSides = GaugeSides.of(Prefs(a))
-    private val gauges: List<Pair<SimpleBoard.Pane, SimpleDrivingPage>> = listOfNotNull(
-        if (gaugeSides.driver) b.driver to SimpleDrivingPage(a) { it.simpleGaugeDriver } else null,
-        if (gaugeSides.other) b.other to SimpleDrivingPage(a) { it.simpleGaugeOther } else null)
+    /** The sides with gauges, a tab of its own on each, as chosen in the settings. */
+    private val gaugePlaces = gaugePlaces()
+    private val gauges: List<Pair<SimpleBoard.Pane, SimpleDrivingPage>> =
+        gaugePlaces.map { (if (it == GaugePlace.DRIVER) b.driver else b.other) to SimpleDrivingPage(a, it) }
+    private fun gaugePlaces() = listOf(GaugePlace.DRIVER, GaugePlace.OTHER).filter { it in GaugeSet(Prefs(a)).places }
     private var locked: Boolean? = null
     private val wheels = listOf(R.string.vh_tire_fl, R.string.vh_tire_fr, R.string.vh_tire_rl, R.string.vh_tire_rr)
     private val speed = b.label(0, 31f)
@@ -71,8 +72,9 @@ internal class SimpleVehicle(
         b.other.add(R.drawable.ic_road, R.string.tr_filter_trips, trips())
         b.other.add(R.drawable.ic_settings, R.string.st_tab_system, system())
         gauges.forEach { (side, g) -> side.add(R.drawable.ic_cluster_gauge, R.string.sg_tab, g) }
-        b.driver.changed = { showGauges() }
-        b.other.changed = { showState(); showGauges() }
+        val prefs = Prefs(a)
+        b.driver.changed = { if (gauges.isNotEmpty()) prefs.simpleGaugeTabDriver = it; showGauges() }
+        b.other.changed = { if (gauges.isNotEmpty()) prefs.simpleGaugeTabOther = it; showState(); showGauges() }
         val head = k.row()
         gear.gravity = Gravity.CENTER
         gear.setBackgroundResource(R.drawable.bg_chip); gear.isSelected = true
@@ -95,15 +97,32 @@ internal class SimpleVehicle(
         state.gravity = Gravity.CENTER
         b.middle.addView(state, k.lp(-1, k.dp(70)))
         b.mount(body)
+        // With gauges, each side opens on the tab it was left on; a tab gone since stays on the first
+        if (gauges.isNotEmpty()) {
+            b.driver.select(prefs.simpleGaugeTabDriver, animated = false)
+            b.other.select(prefs.simpleGaugeTabOther, animated = false)
+        }
     }
 
     /** A gauge reads the car only while its tab is the one open. */
     private fun showGauges() = gauges.forEach { (side, g) -> g.shown(started && side.index == GAUGE_TAB) }
 
+    val middle: View get() = b.middle
+
+    /** The gauges' settings are [on] over the page: the gauges in sight, in a made-up drive; [flicked] when a swipe changed one. */
+    fun preview(on: Boolean, flicked: () -> Unit = {}) = gauges.forEach { (side, g) ->
+        g.demo = on; g.flicked = flicked
+        if (!on) g.refreshOptions()
+        if (on) side.select(GAUGE_TAB, animated = false)
+    }
+
+    /** The gauges as chosen now. */
+    fun refreshGauges() = gauges.forEach { (_, g) -> g.refreshOptions() }
+
     /** The option changed in the settings meanwhile: the page built again. */
     fun shown(on: Boolean) {
         started = on
-        if (on && GaugeSides.of(Prefs(a)) != gaugeSides) { a.recreate(); return }
+        if (on && gaugePlaces() != gaugePlaces) { a.recreate(); return }
         showGauges()
     }
 

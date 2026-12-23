@@ -1,15 +1,14 @@
 /*
- * MG4Dash — standalone instrument cluster gauges policy & math.
- * Cluster display geometry, tab IDs, ready-signal IDs and logarithmic gauge curves informed by
+ * MG4Dash — standalone instrument cluster gauges policy.
+ * Cluster display geometry, tab IDs and ready-signal IDs informed by
  * MG4Control (GPL-3.0-or-later) and MG4Link (GPL-3.0-or-later).
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 package app.mg4dash.cluster
 
-import app.mg4dash.system.Firmware
+import app.mg4dash.ui.GaugeKind
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /** Tabs of the MG4 instrument cluster (`IPK_CLUSTER_TAB_BTN_STS`, 0x21407b18). */
@@ -29,52 +28,23 @@ enum class ClusterTab(val value: Int) {
 }
 
 /** Custom gauges that MG4Dash renders directly inside the 7" instrument cluster's 260×260 window. */
-enum class ClusterGaugeKind(val id: String) {
-    /** High-fidelity Drive-mode-aware Drift Power Gauge (mirrors Driver screen 1:1). */
-    DRIFT_POWER("drift"),
-    /** Lightweight vector Drive-mode Drift Power Gauge (minimal cluster styling, zero particles/shaders). */
-    DRIFT_LITE("drift_lite"),
-    POWER("power"),
-    CONSUMPTION("consumption"),
-    BATTERY("battery"),
-    TYRES("tyres"),
-    CHARGING("charging");
-
-    companion object {
-        /** Gauges cycled with the steering wheel joystick while driving. */
-        val DRIVING_CYCLE: List<ClusterGaugeKind> = listOf(DRIFT_POWER, DRIFT_LITE, POWER, CONSUMPTION, BATTERY, TYRES)
-
-        /** Optional value meaning "leave the stock cluster page untouched". */
-        const val NONE = "none"
-
-        /** Its id in the first builds: a choice saved then is kept. */
-        private const val OLD_BATTERY = "battery_cabin"
-
-        fun fromId(id: String?): ClusterGaugeKind = fromIdOrNull(id) ?: DRIFT_POWER
-
-        fun fromIdOrNull(id: String?): ClusterGaugeKind? =
-            if (id.isNullOrBlank() || id == NONE) null else if (id == OLD_BATTERY) BATTERY else values().firstOrNull { it.id == id }
-
-        fun next(current: ClusterGaugeKind, step: Int): ClusterGaugeKind {
-            val idx = DRIVING_CYCLE.indexOf(current).let { if (it < 0) 0 else it }
-            val size = DRIVING_CYCLE.size
-            return DRIVING_CYCLE[((idx + step) % size + size) % size]
-        }
-    }
-}
-
-/** Consumption gauge display unit. */
-enum class ClusterConsUnit(val id: String) {
-    WH_PER_DIST("wh"),
-    KWH_PER_100("kwh100");
-
-    companion object {
-        fun fromId(id: String?): ClusterConsUnit = values().firstOrNull { it.id == id } ?: KWH_PER_100
-    }
+enum class ClusterGaugeKind(internal val simple: GaugeKind? = null) {
+    /** One of the power dials. */
+    DRIFT_POWER,
+    POWER(GaugeKind.POWER),
+    CONSUMPTION(GaugeKind.CONSUMPTION),
+    BATTERY(GaugeKind.BATTERY),
+    TYRES(GaugeKind.TYRES),
+    HISTORY(GaugeKind.HISTORY),
+    ENERGY(GaugeKind.ENERGY),
+    LIVE(GaugeKind.LIVE),
+    TRIP(GaugeKind.TRIP),
+    /** Shown by itself while the car charges. */
+    CHARGING
 }
 
 /**
- * Pure policy, display geometry, visibility rules, and gauge math for the MG4 7" instrument cluster.
+ * Pure policy, display geometry, and visibility rules for the MG4 7" instrument cluster.
  * Kept free of Android framework calls so every rule is exhaustively unit-tested.
  */
 object ClusterPolicy {
@@ -91,32 +61,6 @@ object ClusterPolicy {
 
     /** Maximum age of a cached cluster tab reading before falling back. */
     const val TAB_STALE_MS = 5_000L
-
-    /** Speed threshold below which consumption switches to live idle kW. */
-    const val STOP_KMH = 5f
-
-    /** Logarithmic scale bounds & curvature for Power/Regen and Consumption gauges. */
-    const val DEFAULT_MAX_KW = 170f
-    const val REGEN_MAX_KW = 60f
-    const val IDLE_MAX_KW = 20f
-    const val WH_DIST_MAX = 3000f
-    const val POWER_CURVE_KW = 20f
-    const val REGEN_CURVE_KW = 10f
-    const val WH_DIST_CURVE = 100f
-    const val KM_PER_MI = 1.609344f
-    const val HP_PER_KW = 1.35962f
-
-    /** Preset full-scale power options in kW (0 = Auto). */
-    val POWER_MAX_CHOICES = listOf(0, 125, 150, 170, 200, 320)
-
-    /** Refresh interval choices in milliseconds. */
-    val REFRESH_CHOICES_MS = listOf(250, 500, 1000)
-
-    /** Firmwares known to route Display #1 into the instrument cluster. */
-    val KNOWN_CLUSTER_FIRMWARES = setOf(Firmware.Gen.SWI133, Firmware.Gen.SWI68, Firmware.Gen.SWI165)
-
-    /** SAIC system packages that drive Display #1 projection into the cluster MCU. */
-    val CLUSTER_HOST_PACKAGES = listOf("com.saicmotor.hmi.clusterprojection", "com.saicmotor.caripk")
 
     /** Vendor properties for cluster tab & "image ready" handshake. */
     const val PROP_CLUSTER_TAB = 0x21407b18
@@ -155,10 +99,6 @@ object ClusterPolicy {
         return Placement(x, y, side)
     }
 
-    /** Whether this firmware/head-unit image is known to project Display #1 to the cluster. */
-    fun isHardwareSupported(gen: Firmware.Gen, hasClusterHostApp: Boolean, hasClusterDisplay: Boolean): Boolean =
-        gen in KNOWN_CLUSTER_FIRMWARES || hasClusterHostApp || hasClusterDisplay
-
     /**
      * Resolves the effective cluster tab, keeping [lastTab] for [TAB_STALE_MS] if the latest read
      * failed transiently so brief binder hiccups never flicker the gauge.
@@ -179,80 +119,12 @@ object ClusterPolicy {
     }
 
     /**
-     * Decides which gauge to render on the cluster right now, or `null` to leave the overlay
-     * transparent so the stock cluster page shows cleanly underneath.
+     * Decides which gauge to render on the cluster right now, or `null` to leave the overlay transparent so the stock page
+     * shows cleanly underneath: the driver's on the Navigation tab, the charge's while the car charges.
      */
-    fun resolveVisibleGauge(
-        navTakeover: Boolean,
-        navGauge: ClusterGaugeKind,
-        mediaGauge: ClusterGaugeKind?,
-        alwaysShow: Boolean,
-        chargeAuto: Boolean,
-        charging: Boolean,
-        tab: ClusterTab?,
-        gearRaw: Int?,
-        screenOn: Boolean,
-        maintenance: Boolean,
-    ): ClusterGaugeKind? {
-        if (maintenance || !screenOn || gearRaw == GEAR_REVERSE) return null
-        if (!navTakeover && mediaGauge == null) return null
-
-        val target: ClusterGaugeKind? = when {
-            alwaysShow && navTakeover -> navGauge
-            tab == ClusterTab.NAVIGATION && navTakeover -> navGauge
-            tab == ClusterTab.MEDIA && mediaGauge != null -> mediaGauge
-            alwaysShow && mediaGauge != null -> mediaGauge
-            else -> null
-        } ?: return null
-
-        return if (chargeAuto && charging) ClusterGaugeKind.CHARGING else target
-    }
-
-    /** Signed fraction for the Power/Regen arc: -1 (max regen) .. 0 .. +1 (full discharge). */
-    fun powerArcFraction(kw: Float, maxKw: Float = DEFAULT_MAX_KW): Float {
-        if (!kw.isFinite()) return 0f
-        val cap = maxKw.coerceAtLeast(40f)
-        return if (kw < 0f) {
-            -(ln(1.0 + (-kw) / REGEN_CURVE_KW) / ln(1.0 + REGEN_MAX_KW / REGEN_CURVE_KW)).toFloat().coerceIn(0f, 1f)
-        } else {
-            (ln(1.0 + kw / POWER_CURVE_KW) / ln(1.0 + cap / POWER_CURVE_KW)).toFloat().coerceIn(0f, 1f)
-        }
-    }
-
-    /** Consumption ring fraction (0..1) on a logarithmic scale up to 3000 Wh/unit. */
-    fun consumptionFraction(whPerUnit: Float): Float {
-        if (!whPerUnit.isFinite() || whPerUnit <= 0f) return 0f
-        return (ln(1.0 + whPerUnit / WH_DIST_CURVE) / ln(1.0 + WH_DIST_MAX / WH_DIST_CURVE)).toFloat().coerceIn(0f, 1f)
-    }
-
-    /** Idle/stopped power fraction (0..1) up to [IDLE_MAX_KW]. */
-    fun idlePowerFraction(kw: Float): Float =
-        if (!kw.isFinite() || kw <= 0f) 0f else (kw / IDLE_MAX_KW).coerceIn(0f, 1f)
-
-    /** Instant consumption in Wh per distance unit (km or mi), or null when stopped/regenerating. */
-    fun instantWhPerUnit(kw: Float?, speedKmh: Float?, miles: Boolean): Float? {
-        if (kw == null || speedKmh == null || !kw.isFinite() || !speedKmh.isFinite()) return null
-        if (speedKmh < STOP_KMH || kw < 0f) return null
-        val whPerKm = kw * 1000f / speedKmh
-        return if (miles) whPerKm * KM_PER_MI else whPerKm
-    }
-
-    /** Auto-learned power ceiling snapped up to clean car tiers (125 / 150 / 170 / 200 / 320 kW). */
-    fun effectiveMaxKw(choiceKw: Int, learnedKw: Int, observedKw: Float? = null): Int {
-        if (choiceKw in POWER_MAX_CHOICES && choiceKw > 0) return choiceKw
-        val base = learnedKw.coerceAtLeast(150)
-        val peak = observedKw?.takeIf { it.isFinite() && it > 0f } ?: 0f
-        val need = maxOf(base.toFloat(), peak)
-        return when {
-            need <= 150f -> 150
-            need <= 170f -> 170
-            need <= 200f -> 200
-            else -> 320
-        }
-    }
-
-    /** Power value converted to kW or hp. */
-    fun displayPower(kw: Float, hp: Boolean): Float = if (hp) kw * HP_PER_KW else kw
+    fun resolveVisibleGauge(on: Boolean, gauge: ClusterGaugeKind, charging: Boolean, tab: ClusterTab?, gearRaw: Int?, screenOn: Boolean, maintenance: Boolean): ClusterGaugeKind? =
+        if (!on || maintenance || !screenOn || gearRaw == GEAR_REVERSE || tab != ClusterTab.NAVIGATION) null
+        else if (charging) ClusterGaugeKind.CHARGING else gauge
 
     /** Exponential smoothing towards [target] given elapsed [dtMs] and time constant [tauMs]. */
     fun smooth(previous: Float?, target: Float, dtMs: Long, tauMs: Long = 350L): Float {
@@ -265,18 +137,6 @@ object ClusterPolicy {
     fun formatPower(value: Float, locale: Locale = Locale.getDefault()): String {
         val v = abs(value)
         return if (v < 9.95f) String.format(locale, "%.1f", v) else String.format(locale, "%d", v.roundToInt())
-    }
-
-    /** Format Wh/unit or kWh/100 units cleanly. */
-    fun formatConsumption(whPerUnit: Float, unit: ClusterConsUnit, locale: Locale = Locale.getDefault()): String {
-        val v = abs(whPerUnit)
-        return when (unit) {
-            ClusterConsUnit.WH_PER_DIST -> String.format(locale, "%d", v.roundToInt())
-            ClusterConsUnit.KWH_PER_100 -> {
-                val per100 = v / 10f
-                if (per100 < 99.95f) String.format(locale, "%.1f", per100) else String.format(locale, "%d", per100.roundToInt())
-            }
-        }
     }
 
     /**
@@ -315,8 +175,8 @@ object ClusterPolicy {
             const val KEY_DOWN = 298
             const val DUPLICATE_WINDOW_MS = 100L
 
-            fun canStep(swcMode: Int?, gaugeVisible: Boolean, wheelCycleEnabled: Boolean, chargingOverride: Boolean): Boolean =
-                wheelCycleEnabled && gaugeVisible && !chargingOverride && swcMode == SWC_MODE_CLUSTER
+            fun canStep(swcMode: Int?, gaugeVisible: Boolean, chargingOverride: Boolean): Boolean =
+                gaugeVisible && !chargingOverride && swcMode == SWC_MODE_CLUSTER
         }
     }
 }

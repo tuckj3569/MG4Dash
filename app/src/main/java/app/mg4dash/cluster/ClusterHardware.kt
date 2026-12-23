@@ -17,6 +17,7 @@ import app.mg4dash.car.DriveSettings
 import app.mg4dash.car.VehicleState
 import app.mg4dash.energy.ChargeKind
 import app.mg4dash.energy.ChargeLog
+import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.energy.EnergyMonitor
 import app.mg4dash.energy.InstantCons
 import app.mg4dash.showroom.TyreStatus
@@ -27,7 +28,7 @@ import app.mg4dash.system.TrueSocStore
 import app.mg4dash.system.Units
 import app.mg4dash.ui.DriftGaugeMath
 import app.mg4dash.ui.DriftGaugeThemes
-import app.mg4dash.ui.GaugeLooks
+import app.mg4dash.ui.GaugeSpot
 
 /** Tyre pressure / sensor alert level exposed publicly for [ClusterGaugeView]. */
 enum class ClusterTyreAlert { NORMAL, WATCH, LOW, SENSOR }
@@ -63,17 +64,10 @@ data class ClusterSnapshot(
     val chargeAddedKwh: Float? = null,
     val chargeDone: Boolean = false,
     val miles: Boolean = false,
-    val useHp: Boolean = false,
-    val consUnit: ClusterConsUnit = ClusterConsUnit.KWH_PER_100,
-    val maxKw: Int = ClusterPolicy.DEFAULT_MAX_KW.toInt(),
-    val showHvPack: Boolean = false,
-    val powerUnit: DriftGaugeMath.PowerUnit = DriftGaugeMath.PowerUnit.KW,
-    val shiftLights: Boolean = true,
-    val openingSweep: Boolean = true,
+    val scale: DriftGaugeMath.PowerScale = DriftGaugeMath.PowerScale.forModel(64, xpower = false),
     val consPer100: Float? = null,
-    val consSource: DriftGaugeMath.GaugeConsSource = DriftGaugeMath.GaugeConsSource.INSTANT,
     val batteryModel: Int = 64,
-    val xpower: Boolean = false,
+    val energy: DriveEnergy = DriveEnergy(),
     val driftTheme: DriftGaugeThemes.ResolvedTheme? = null,
 )
 
@@ -83,16 +77,6 @@ internal object ClusterHardware {
     private const val AREA_GLOBAL = 0x1000000
     private const val MG4LINK_YIELD_ACTION = "com.allgo.app.androidauto.CLUSTER_YIELD"
     private val READY_AREAS = intArrayOf(0, AREA_GLOBAL)
-
-    @Volatile private var cachedHostApp: String? = null
-
-    /** Returns the installed SAIC cluster projection package name, or null if absent. */
-    fun clusterHostApp(context: Context): String? {
-        cachedHostApp?.let { return it.ifEmpty { null } }
-        val found = ClusterPolicy.CLUSTER_HOST_PACKAGES.firstOrNull { Firmware.installed(context, it) }
-        cachedHostApp = found ?: ""
-        return found
-    }
 
     /** Finds the physical cluster display (Display #1 on MG4), or null if none is attached. */
     fun findClusterDisplay(context: Context): Display? {
@@ -191,16 +175,11 @@ internal object ClusterHardware {
         }
     }
 
-    /** The look of [driveMode], as the driver made it. */
-    fun resolveDriftTheme(prefs: Prefs, driveMode: Int?): DriftGaugeThemes.ResolvedTheme = GaugeLooks(prefs).clusterTheme(driveMode)
-
-    /** Reads current live telemetry off the main thread for rendering on the cluster or preview. */
-    fun readTelemetry(context: Context, maxKw: Int): ClusterSnapshot {
+    /** Reads the car off the main thread, for the gauge [spot] shows. */
+    fun readTelemetry(context: Context, spot: GaugeSpot): ClusterSnapshot {
         val prefs = Prefs(context)
         val s = CarBridge.state.value
         val miles = Units.miles(context)
-        val useHp = prefs.clusterUseHp || prefs.simpleGaugeUnit == 1
-        val consUnit = ClusterConsUnit.fromId(prefs.clusterConsUnit)
 
         val volts = CarProps.getFloat(CarProps.BMS_PACK_VOL)?.takeIf { it in 100f..900f }
         val amps = CarProps.getFloat(CarProps.BMS_PACK_CRNT)?.takeIf { it.isFinite() && it in -600f..1200f }
@@ -247,17 +226,8 @@ internal object ClusterHardware {
         }
         val targetPct = CarProps.targetSocPercent(CarProps.getInt(CarProps.CHRG_TRGT_SOC))
         val chargeDone = !isCharging && (pluggedAc || pluggedDc) && s.chargeStatus == 2
-        val consSource = DriftGaugeMath.GaugeConsSource.of(prefs.simpleGaugeCons)
-        val instantPer100 = if (rawKw != null && speed != null && speed > 5f) {
-            (rawKw / speed) * 100f
-        } else null
-        val activeConsPer100 = when (consSource) {
-            DriftGaugeMath.GaugeConsSource.INSTANT -> instantPer100 ?: trip.per100
-            DriftGaugeMath.GaugeConsSource.TRIP -> trip.per100
-            DriftGaugeMath.GaugeConsSource.LAST_KM -> EnergyMonitor.lastKm.value
-            DriftGaugeMath.GaugeConsSource.CHARGE -> EnergyMonitor.sinceCharge.value.per100
-        }
-        val powerUnit = if (prefs.clusterUseHp) DriftGaugeMath.PowerUnit.HP else DriftGaugeMath.PowerUnit.of(prefs.simpleGaugeUnit)
+        // Now, else the drive's average
+        val per100 = if (rawKw != null && speed != null && speed > 5f) rawKw / speed * 100f else trip.per100
 
         return ClusterSnapshot(
             powerKw = rawKw,
@@ -281,39 +251,28 @@ internal object ClusterHardware {
             chargeAddedKwh = liveCharge?.kwh?.takeIf { it > 0f },
             chargeDone = chargeDone,
             miles = miles,
-            useHp = useHp,
-            consUnit = consUnit,
-            maxKw = maxKw,
-            showHvPack = prefs.simpleGaugeHv,
-            powerUnit = powerUnit,
-            shiftLights = prefs.simpleGaugeShift,
-            openingSweep = prefs.simpleGaugeSweep,
-            consPer100 = activeConsPer100,
-            consSource = consSource,
+            scale = DriftGaugeMath.PowerScale.of(prefs),
+            consPer100 = per100,
             batteryModel = prefs.batteryModel,
-            xpower = prefs.xpower,
-            driftTheme = resolveDriftTheme(prefs, s.driveMode),
+            energy = DriveEnergy.read(context, shownSoc),
+            driftTheme = spot.theme(s.driveMode),
         )
     }
 
-    /** The simulated car only: a real car never shows made-up values. */
-    fun demoSnapshot(context: Context, maxKw: Int): ClusterSnapshot {
+    /** Made-up values, moving with [nowMs]: the simulated car and the settings' preview only, never what a real car shows. */
+    fun demoSnapshot(context: Context, spot: GaugeSpot, nowMs: Long): ClusterSnapshot {
         val prefs = Prefs(context)
         val s = CarBridge.state.value
         val mode = s.driveMode ?: DriftGaugeThemes.MODE_NORMAL
-        val miles = Units.miles(context)
-        val consSource = DriftGaugeMath.GaugeConsSource.of(prefs.simpleGaugeCons)
-        val powerUnit = if (prefs.clusterUseHp) DriftGaugeMath.PowerUnit.HP else DriftGaugeMath.PowerUnit.of(prefs.simpleGaugeUnit)
-        val tyres = listOf(252, 248, 272, 276).mapIndexed { i, kpa ->
-            ClusterTyre(kpa, Units.pressureNumber(context, kpa), 22 + i % 2, ClusterTyreAlert.NORMAL)
-        }
+        val kw = DriftGaugeMath.demoKw(nowMs)
+        val volts = 372f - kw * 0.16f
         return ClusterSnapshot(
-            powerKw = 28.4f,
-            packVolts = 358.2f,
-            packAmps = 79.3f,
+            powerKw = kw,
+            packVolts = volts,
+            packAmps = kw * 1000f / volts,
             battery12V = 13.4f,
-            speedKmh = 72f,
-            socPercent = s.batteryPercent?.toFloat() ?: 76.4f,
+            speedKmh = 82f,
+            socPercent = s.batteryPercent?.toFloat() ?: 76f,
             socExact = true,
             rangeKm = s.rangeKm ?: 278,
             driveMode = mode,
@@ -321,26 +280,17 @@ internal object ClusterHardware {
             tripRegenKwh = 1.2f,
             tripDistKm = 18.6f,
             outsideTempC = s.outsideTemp ?: 14.0f,
-            tyres = tyres,
-            charging = false,
+            tyres = listOf(252, 248, 272, 276).mapIndexed { i, kpa -> ClusterTyre(kpa, Units.pressureNumber(context, kpa), 22 + i % 2, ClusterTyreAlert.NORMAL) },
             chargeKind = ChargeKind.DC,
             chargeRemainMin = 24,
             chargeTargetPct = 80,
             chargeAddedKwh = 14.8f,
-            chargeDone = false,
-            miles = miles,
-            useHp = prefs.clusterUseHp || prefs.simpleGaugeUnit == 1,
-            consUnit = ClusterConsUnit.fromId(prefs.clusterConsUnit),
-            maxKw = maxKw,
-            showHvPack = prefs.simpleGaugeHv,
-            powerUnit = powerUnit,
-            shiftLights = prefs.simpleGaugeShift,
-            openingSweep = prefs.simpleGaugeSweep,
-            consPer100 = 16.2f,
-            consSource = consSource,
+            miles = Units.miles(context),
+            scale = DriftGaugeMath.PowerScale.of(prefs),
+            consPer100 = (kw / 82f * 100f).coerceIn(-14f, 38f),
             batteryModel = prefs.batteryModel,
-            xpower = prefs.xpower,
-            driftTheme = resolveDriftTheme(prefs, mode),
+            energy = DriveEnergy.demo(nowMs, s.batteryPercent?.toFloat() ?: 76f, prefs.batteryKwh, prefs.kwhPrice, DriftGaugeMath::demoKw),
+            driftTheme = spot.theme(mode),
         )
     }
 }

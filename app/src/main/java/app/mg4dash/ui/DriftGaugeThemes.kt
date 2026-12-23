@@ -4,8 +4,8 @@ import androidx.core.graphics.ColorUtils
 import app.mg4dash.R
 
 /**
- * The five looks the gauges come with, one per drive mode, and what they are made of. Pure: no view here.
- * Each is only a starting point: every part can be changed in every mode, see [GaugeLook] and [GaugeLooks].
+ * What the power dials are made of, and the look the five drawn ones come with. Pure: no view here.
+ * Each is only a starting point: see [GaugeLook].
  */
 object DriftGaugeThemes {
 
@@ -15,96 +15,69 @@ object DriftGaugeThemes {
     const val MODE_SPORT = 4
     const val MODE_SNOW = 6
     const val MODE_CUSTOM = 7
+    val MODES = listOf(MODE_ECO, MODE_NORMAL, MODE_SPORT, MODE_SNOW, MODE_CUSTOM)
 
-    /** Distinct gauge layout rendered for each MG4 drive mode (selectable in every mode). */
-    enum class ModeLayout(val id: Int, val labelRes: Int) {
-        CUSTOM_DRIFT(0, R.string.sg_t_custom),
-        NORMAL_ARC(1, R.string.sg_t_normal),
-        ECO_BALANCE(2, R.string.sg_t_eco),
-        SPORT_IMPACT(3, R.string.sg_t_sport),
-        SNOW_DIAL(4, R.string.sg_t_snow),
+    /** How a power dial is drawn. */
+    enum class ModeLayout {
+        CUSTOM_DRIFT, NORMAL_ARC, ECO_BALANCE, SPORT_IMPACT, SNOW_DIAL,
 
         // The classic dials, drawn by [ClassicDials]
-        CLASSIC_ROUND(5, R.string.sg_t_round),
-        CLASSIC_HALF(6, R.string.sg_t_half),
-        CLASSIC_TWIN(7, R.string.sg_t_twin),
-        CLASSIC_CHRONO(8, R.string.sg_t_chrono),
-        CLASSIC_RIBBON(9, R.string.sg_t_ribbon);
+        CLASSIC_ROUND, CLASSIC_HALF, CLASSIC_TWIN, CLASSIC_CHRONO, CLASSIC_RIBBON;
 
         /** A dial with a printed face and a hand, whose face, numerals, marks and rim can be chosen. */
-        val classic: Boolean get() = id >= 5
-
-        companion object {
-            fun of(id: Int): ModeLayout = entries.firstOrNull { it.id == id } ?: CUSTOM_DRIFT
-
-            /** Maps option value (0 = Custom Drift default, 1..5 = layout id + 1) to an override. */
-            fun fromOverride(overrideId: Int): ModeLayout? =
-                if (overrideId <= 0) null else entries.firstOrNull { it.id == overrideId - 1 }
-        }
+        val classic: Boolean get() = this >= CLASSIC_ROUND
     }
 
-    /** Selectable needle silhouette rendered on analog dial and pod gauges. */
-    enum class NeedleStyle(val id: Int, val labelRes: Int) {
-        CLASSIC_TAPER(0, R.string.sg_n_classic),
-        KATANA_BLADE(1, R.string.sg_n_katana),
-        LASER_HALO(2, R.string.sg_n_laser),
-        SPLIT_HOLLOW(3, R.string.sg_n_split),
-        TWIN_ARROW(4, R.string.sg_n_arrow),
-        LONG_HAND(5, R.string.sg_n_long),
-        RING_HAND(6, R.string.sg_n_ring);
+    /** The needle of a dial. */
+    enum class NeedleStyle(val id: Int) {
+        CLASSIC_TAPER(0),
+        KATANA_BLADE(1),
+        LASER_HALO(2),
+        SPLIT_HOLLOW(3),
+        TWIN_ARROW(4),
+        LONG_HAND(5),
+        RING_HAND(6);
 
         companion object {
             fun of(id: Int): NeedleStyle = entries.firstOrNull { it.id == id } ?: CLASSIC_TAPER
-
-            /** Maps option value (0 = default, 1..5 = style id + 1) to an override. */
-            fun fromOverride(overrideId: Int): NeedleStyle? =
-                if (overrideId <= 0) null else entries.firstOrNull { it.id == overrideId - 1 }
         }
     }
 
     /** Procedural cockpit face texture finish layered inside the dark gauge well. */
-    enum class FaceFinish(val id: Int, val labelRes: Int) {
-        SMOKED_GLASS(0, R.string.sg_f_smoked),
-        CARBON_WEAVE(1, R.string.sg_f_carbon),
-        BRUSHED_ALLOY(2, R.string.sg_f_brushed),
-        CRT_GRID(3, R.string.sg_f_crt),
-        FORGED_CARBON(4, R.string.sg_f_forged),
-        OLED_PURE(5, R.string.sg_f_oled);
-
-        companion object {
-            fun of(id: Int): FaceFinish = entries.firstOrNull { it.id == id } ?: SMOKED_GLASS
-
-            /** Maps option value (0 = default, 1..6 = finish id + 1) to an override. */
-            fun fromOverride(overrideId: Int): FaceFinish? =
-                if (overrideId <= 0) null else entries.firstOrNull { it.id == overrideId - 1 }
-        }
+    enum class FaceFinish {
+        SMOKED_GLASS,
+        CARBON_WEAVE,
+        BRUSHED_ALLOY,
+        CRT_GRID,
+        FORGED_CARBON,
+        OLED_PURE
     }
 
     /** The letters of a classic dial. */
-    enum class Numerals(val id: Int, val labelRes: Int) {
-        MODERN(0, R.string.sg_num_modern),
-        SERIF(1, R.string.sg_num_serif),
-        NARROW(2, R.string.sg_num_narrow),
-        ITALIC(3, R.string.sg_num_italic);
+    enum class Numerals(val id: Int) {
+        MODERN(0),
+        SERIF(1),
+        NARROW(2),
+        ITALIC(3);
 
         companion object { fun of(id: Int): Numerals = entries.firstOrNull { it.id == id } ?: MODERN }
     }
 
     /** The marks around a classic dial. */
-    enum class Marks(val id: Int, val labelRes: Int) {
-        LINES(0, R.string.sg_m_lines),
-        BATONS(1, R.string.sg_m_batons),
-        DOTS(2, R.string.sg_m_dots),
-        RAILWAY(3, R.string.sg_m_railway);
+    enum class Marks(val id: Int) {
+        LINES(0),
+        BATONS(1),
+        DOTS(2),
+        RAILWAY(3);
 
         companion object { fun of(id: Int): Marks = entries.firstOrNull { it.id == id } ?: LINES }
     }
 
     /** The ring around a classic dial, in the rim's colour. */
-    enum class Bezel(val id: Int, val labelRes: Int) {
-        CHROME(0, R.string.sg_b_chrome),
-        FLAT(1, R.string.sg_b_flat),
-        NONE(2, R.string.sg_e_none);
+    enum class Bezel(val id: Int) {
+        CHROME(0),
+        FLAT(1),
+        NONE(2);
 
         companion object { fun of(id: Int): Bezel = entries.firstOrNull { it.id == id } ?: CHROME }
     }
@@ -157,53 +130,24 @@ object DriftGaugeThemes {
         }
     }
 
-    /** Strength of the moving effects. */
-    enum class FxLevel(val id: Int, val labelRes: Int) {
-        OFF(0, R.string.sg_fx_off),
-        SUBTLE(1, R.string.sg_fx_subtle),
-        ARCADE_MAX(2, R.string.sg_fx_max);
-
-        companion object {
-            fun of(id: Int): FxLevel = entries.firstOrNull { it.id == id } ?: ARCADE_MAX
-        }
-    }
-
-    /** Ambient procedural FX signature rendered inside the gauge well. */
-    enum class FxKind(val id: Int, val labelRes: Int) {
-        NONE(0, R.string.sg_e_none),
-        FROST(1, R.string.sg_e_frost),
-        BIO_ORBS(2, R.string.sg_e_orbs),
-        EMBERS(3, R.string.sg_e_embers),
-        RETRO_GRID(4, R.string.sg_e_grid),
-        SPEED_LINES(5, R.string.sg_e_lines);
-
-        companion object { fun of(id: Int): FxKind = entries.firstOrNull { it.id == id } ?: NONE }
-    }
-
     /** The colours offered in one touch, for any part of the look. */
-    enum class OverrideColor(val id: Int, val labelRes: Int, val argb: Int) {
-        PRESET(0, R.string.sg_preset, 0),
-        CYAN(1, R.string.sg_c_cyan, 0xFF00E5FF.toInt()),
-        AMBER(2, R.string.sg_c_amber, 0xFFFF9500.toInt()),
-        CRIMSON(3, R.string.sg_c_crimson, 0xFFFF2A44.toInt()),
-        EMERALD(4, R.string.sg_c_emerald, 0xFF00E676.toInt()),
-        YELLOW(5, R.string.sg_c_yellow, 0xFFFFE600.toInt()),
-        MAGENTA(6, R.string.sg_c_magenta, 0xFFFF2E97.toInt()),
-        VIOLET(7, R.string.sg_c_violet, 0xFF9B5CFF.toInt()),
-        ICE(8, R.string.sg_c_ice, 0xFF8EEAFF.toInt()),
-        ACID(9, R.string.sg_c_acid, 0xFFB8FF00.toInt()),
-        WHITE(10, R.string.sg_c_white, 0xFFF2F7FF.toInt());
-
-        companion object {
-            fun of(id: Int): OverrideColor = entries.firstOrNull { it.id == id } ?: PRESET
-        }
+    enum class Swatch(val labelRes: Int, val argb: Int) {
+        WHITE(R.string.sg_c_white, 0xFFF2F7FF.toInt()),
+        IVORY(R.string.sg_c_ivory, 0xFFF3EAD3.toInt()),
+        YELLOW(R.string.sg_c_yellow, 0xFFFFE600.toInt()),
+        AMBER(R.string.sg_c_amber, 0xFFFF9500.toInt()),
+        CRIMSON(R.string.sg_c_crimson, 0xFFFF2A44.toInt()),
+        MAGENTA(R.string.sg_c_magenta, 0xFFFF2E97.toInt()),
+        VIOLET(R.string.sg_c_violet, 0xFF9B5CFF.toInt()),
+        CYAN(R.string.sg_c_cyan, 0xFF00E5FF.toInt()),
+        ICE(R.string.sg_c_ice, 0xFF8EEAFF.toInt()),
+        EMERALD(R.string.sg_c_emerald, 0xFF00E676.toInt()),
+        ACID(R.string.sg_c_acid, 0xFFB8FF00.toInt()),
+        BLACK(R.string.sg_c_black, 0xFF000000.toInt()),
     }
 
-    /** Authored theme + layout definition for one MG4 drive mode. */
+    /** The look one of the drawn dials comes with. */
     data class DriftGaugeTheme(
-        val id: Int,
-        val key: String,
-        val nameRes: Int,
         val layout: ModeLayout,
         val wellTop: Int,
         val wellBottom: Int,
@@ -235,14 +179,9 @@ object DriftGaugeThemes {
         val vignettePulse: Float,
         val needleStyle: NeedleStyle,
         val faceFinish: FaceFinish,
-        val fxKind: FxKind,
-        val fxLevel: FxLevel,
     ) {
-        fun toResolved(hasOverrides: Boolean = false): ResolvedTheme = ResolvedTheme(
-            sourceId = id,
-            nameRes = nameRes,
+        fun toResolved(): ResolvedTheme = ResolvedTheme(
             layout = layout,
-            hasOverrides = hasOverrides,
             wellTop = wellTop,
             wellBottom = wellBottom,
             wellAmbient = wellAmbient,
@@ -273,8 +212,6 @@ object DriftGaugeThemes {
             vignettePulse = vignettePulse.coerceIn(0f, 0.8f),
             needleStyle = needleStyle,
             faceFinish = faceFinish,
-            fxKind = fxKind,
-            fxLevel = fxLevel,
             dial = DialFace.of(ColorUtils.blendARGB(wellTop, 0xFFFFFFFF.toInt(), 0.04f), textHero, textSub, tickMajor, redline, cruise, regen, hv, needleCore),
         )
     }
@@ -304,10 +241,7 @@ object DriftGaugeThemes {
 
     /** Fully resolved theme snapshot ready for cross-fade lerp and rendering. */
     data class ResolvedTheme(
-        val sourceId: Int,
-        val nameRes: Int,
         val layout: ModeLayout,
-        val hasOverrides: Boolean,
         val wellTop: Int,
         val wellBottom: Int,
         val wellAmbient: Int,
@@ -338,19 +272,14 @@ object DriftGaugeThemes {
         val vignettePulse: Float,
         val needleStyle: NeedleStyle,
         val faceFinish: FaceFinish,
-        val fxKind: FxKind,
-        val fxLevel: FxLevel,
         val dial: DialFace,
     )
 
     // -------------------------------------------------------------------------
-    // 5 Handcrafted Drive-Mode Personalities
+    // The five drawn dials
     // -------------------------------------------------------------------------
 
-    private val SNOW_THEME = DriftGaugeTheme(
-        id = MODE_SNOW,
-        key = "snow",
-        nameRes = R.string.sg_t_snow,
+    private val HAND = DriftGaugeTheme(
         layout = ModeLayout.SNOW_DIAL,
         wellTop = 0xFF0A1D32.toInt(),
         wellBottom = 0xFF040C16.toInt(),
@@ -382,14 +311,9 @@ object DriftGaugeThemes {
         vignettePulse = 0.26f,
         needleStyle = NeedleStyle.LASER_HALO,
         faceFinish = FaceFinish.SMOKED_GLASS,
-        fxKind = FxKind.FROST,
-        fxLevel = FxLevel.SUBTLE,
     )
 
-    private val ECO_THEME = DriftGaugeTheme(
-        id = MODE_ECO,
-        key = "eco",
-        nameRes = R.string.sg_t_eco,
+    private val BALANCE = DriftGaugeTheme(
         layout = ModeLayout.ECO_BALANCE,
         wellTop = 0xFF061B14.toInt(),
         wellBottom = 0xFF030B08.toInt(),
@@ -421,14 +345,9 @@ object DriftGaugeThemes {
         vignettePulse = 0.22f,
         needleStyle = NeedleStyle.SPLIT_HOLLOW,
         faceFinish = FaceFinish.SMOKED_GLASS,
-        fxKind = FxKind.BIO_ORBS,
-        fxLevel = FxLevel.SUBTLE,
     )
 
-    private val NORMAL_THEME = DriftGaugeTheme(
-        id = MODE_NORMAL,
-        key = "normal",
-        nameRes = R.string.sg_t_normal,
+    private val ARC = DriftGaugeTheme(
         layout = ModeLayout.NORMAL_ARC,
         wellTop = 0xFF0B1220.toInt(),
         wellBottom = 0xFF04070E.toInt(),
@@ -460,14 +379,9 @@ object DriftGaugeThemes {
         vignettePulse = 0.0f,
         needleStyle = NeedleStyle.CLASSIC_TAPER,
         faceFinish = FaceFinish.OLED_PURE,
-        fxKind = FxKind.NONE,
-        fxLevel = FxLevel.OFF,
     )
 
-    private val SPORT_THEME = DriftGaugeTheme(
-        id = MODE_SPORT,
-        key = "sport",
-        nameRes = R.string.sg_t_sport,
+    private val BARS = DriftGaugeTheme(
         layout = ModeLayout.SPORT_IMPACT,
         wellTop = 0xFF1C080B.toInt(),
         wellBottom = 0xFF080203.toInt(),
@@ -499,14 +413,9 @@ object DriftGaugeThemes {
         vignettePulse = 0.70f,
         needleStyle = NeedleStyle.KATANA_BLADE,
         faceFinish = FaceFinish.CARBON_WEAVE,
-        fxKind = FxKind.EMBERS,
-        fxLevel = FxLevel.ARCADE_MAX,
     )
 
-    private val CUSTOM_THEME = DriftGaugeTheme(
-        id = MODE_CUSTOM,
-        key = "custom",
-        nameRes = R.string.sg_t_custom,
+    private val DRIFT = DriftGaugeTheme(
         layout = ModeLayout.CUSTOM_DRIFT,
         wellTop = 0xFF1B0733.toInt(),
         wellBottom = 0xFF080214.toInt(),
@@ -538,35 +447,16 @@ object DriftGaugeThemes {
         vignettePulse = 0.52f,
         needleStyle = NeedleStyle.TWIN_ARROW,
         faceFinish = FaceFinish.CRT_GRID,
-        fxKind = FxKind.RETRO_GRID,
-        fxLevel = FxLevel.ARCADE_MAX,
     )
 
-    /** All 5 handcrafted drive-mode themes in `DriveSettings.DRIVE_MODES` order. */
-    val ALL_MODES: List<DriftGaugeTheme> = listOf(
-        SNOW_THEME,
-        ECO_THEME,
-        NORMAL_THEME,
-        SPORT_THEME,
-        CUSTOM_THEME,
-    )
+    private val DRAWN = listOf(HAND, BALANCE, ARC, BARS, DRIFT).associate { it.layout to it.toResolved() }
 
-    /** Returns the authored theme for [driveMode]; null or unknown falls back to Normal. */
-    fun modeFor(driveMode: Int?): DriftGaugeTheme = when (driveMode) {
-        MODE_SNOW -> SNOW_THEME
-        MODE_ECO -> ECO_THEME
-        MODE_NORMAL -> NORMAL_THEME
-        MODE_SPORT -> SPORT_THEME
-        MODE_CUSTOM -> CUSTOM_THEME
-        else -> NORMAL_THEME
-    }
-
-    /** [driveMode]'s look with the driver's changes, in every mode; null or unknown: Normal. */
-    fun resolve(driveMode: Int?, look: GaugeLook = GaugeLook()): ResolvedTheme = look.resolve(driveMode)
+    /** The look [layout] comes with; a classic dial's own is in its colours ([Gauge.design]). */
+    fun design(layout: ModeLayout): ResolvedTheme = DRAWN[layout] ?: DRAWN.getValue(ModeLayout.NORMAL_ARC).copy(layout = layout)
 
     /**
      * Smoothly interpolates visual colors and float strengths between [a] and [b] at fraction [t].
-     * Discrete layout/FX enums and identity metadata snap from [a] to [b] at `t >= 0.5f`.
+     * Discrete layout enums and identity metadata snap from [a] to [b] at `t >= 0.5f`.
      */
     fun lerp(a: ResolvedTheme, b: ResolvedTheme, t: Float): ResolvedTheme {
         val k = t.coerceIn(0f, 1f)
@@ -574,10 +464,7 @@ object DriftGaugeThemes {
         if (k >= 1f) return b
         val snap = if (k >= 0.5f) b else a
         return ResolvedTheme(
-            sourceId = snap.sourceId,
-            nameRes = snap.nameRes,
             layout = snap.layout,
-            hasOverrides = snap.hasOverrides,
             wellTop = ColorUtils.blendARGB(a.wellTop, b.wellTop, k),
             wellBottom = ColorUtils.blendARGB(a.wellBottom, b.wellBottom, k),
             wellAmbient = ColorUtils.blendARGB(a.wellAmbient, b.wellAmbient, k),
@@ -608,20 +495,16 @@ object DriftGaugeThemes {
             vignettePulse = a.vignettePulse + (b.vignettePulse - a.vignettePulse) * k,
             needleStyle = snap.needleStyle,
             faceFinish = snap.faceFinish,
-            fxKind = snap.fxKind,
-            fxLevel = snap.fxLevel,
             dial = DialFace.lerp(a.dial, b.dial, k),
         )
     }
 
-    /** Returns true if [a] and [b] produce identical rendered visuals (ignoring identity metadata). */
+    /** Returns true if [a] and [b] produce identical rendered visuals. */
     fun sameVisuals(a: ResolvedTheme, b: ResolvedTheme): Boolean =
         a.layout == b.layout &&
             a.dial == b.dial &&
-            a.fxLevel == b.fxLevel &&
             a.needleStyle == b.needleStyle &&
             a.faceFinish == b.faceFinish &&
-            a.fxKind == b.fxKind &&
             a.wellTop == b.wellTop &&
             a.wellBottom == b.wellBottom &&
             a.wellAmbient == b.wellAmbient &&

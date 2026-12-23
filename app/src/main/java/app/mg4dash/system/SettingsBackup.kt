@@ -41,7 +41,7 @@ object SettingsBackup {
         "rhd_cached", "hvac", "manual_dir", "manual_fan", "manual_recirc", "ac_cycle_active", "climhold_scheduled", "last_soc",
         "weather_code", "radar_isa_log", "radar_isa_write",
         BatteryStore.COPY, BatteryStore.NMC_SEEN,   // this car's battery (the shared key's copy, the NMC seen)
-        "cluster_power_learned",   // the peak power seen on this car
+        "cluster_power_learned",   // the peak power seen on this car, in earlier versions
         "cabin_ismart",   // the MG iSMART account: encrypted with a key of this car, of no use elsewhere
     )
 

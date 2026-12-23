@@ -1,11 +1,16 @@
 package app.mg4dash.ui
 
 import android.app.Activity
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.os.Build
 import android.os.SystemClock
+import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import app.mg4dash.BuildConfig
+import app.mg4dash.R
 import app.mg4dash.car.CarBridge
 import app.mg4dash.car.CarProps
 import app.mg4dash.car.VehicleState
@@ -14,9 +19,7 @@ import app.mg4dash.energy.EnergyMonitor
 import app.mg4dash.energy.InstantCons
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
-import app.mg4dash.ui.DriftGaugeMath.GaugeConsSource
 import app.mg4dash.ui.DriftGaugeMath.PowerScale
-import app.mg4dash.ui.DriftGaugeMath.PowerUnit
 import app.mg4dash.ui.DriftGaugeMath.VoltageRange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,65 +29,65 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.sin
 
 /**
- * The Gauge tab, one on each side of the Vehicle page, when the driver chose it ([Prefs.simpleGauge], off by default): a gauge
- * filling the whole pane. [chosen] reads what this side shows: the big dial ([DriftPowerGaugeView]), or a [SimpleGaugeView] in
- * its place. It is only looked at: which sides have one, what it shows and its look are in Settings › Car › Gauges ([SimpleGaugeOptions]).
+ * The Gauge tab of a side of the Vehicle page, when the driver chose gauges for it: one filling the whole pane, the big dial
+ * ([DriftPowerGaugeView]) or a [SimpleGaugeView] in its place. A swipe up or down goes to the next one chosen, holding it opens its colours; everything else
+ * is in Settings › Car › Gauges ([GaugePopup]), which opens over this page with a made-up drive ([demo]).
  */
-class SimpleDrivingPage(private val a: Activity, private val chosen: (Prefs) -> Int = { GaugeKind.DIAL.id }) : FrameLayout(a) {
+class SimpleDrivingPage(private val a: Activity, place: GaugePlace) : FrameLayout(a) {
+    /** The settings are open over the page: a made-up drive. */
+    internal var demo = false
+    private val madeUp get() = demo || BuildConfig.MOCK && !isRobolectric
     private val prefs = Prefs(a)
-    private val looks = GaugeLooks(prefs)
+    internal val spot = GaugeSpot(prefs, place)
 
     internal val gauge = DriftPowerGaugeView(a)
     internal val simple = SimpleGaugeView(a)
+    internal val dots = GaugeDots(a)
     internal var kind = GaugeKind.DIAL; private set
+    /** Called when a swipe changed the gauge. */
+    internal var flicked: () -> Unit = {}
     private val instantCons = InstantCons()
     private var scope: CoroutineScope? = null
     private var xpowerHits = 0
     private var lastTripSeq = -1
-    private var demoTick = 0
-    private var lastRenderedDriveMode: Int? = null
 
     init {
-        addView(gauge, LayoutParams(-1, -1))
-        addView(simple, LayoutParams(-1, -1))
+        addView(SwipeBox(a, horizontal = false) { flick(it) }.apply {
+            addView(gauge, LayoutParams(-1, -1))
+            addView(simple, LayoutParams(-1, -1))
+        }, LayoutParams(-1, -1))
+        addView(dots, LayoutParams(-2, -2, Gravity.CENTER_VERTICAL or Gravity.END))
+        for (v in listOf(gauge, simple)) v.setOnLongClickListener { spot.now?.let { g -> GaugePopup.colours(a, g) }; true }
         refreshOptions()
     }
 
-    internal fun activeTheme(): DriftGaugeThemes.ResolvedTheme = resolveTheme(CarBridge.state.value.driveMode)
+    /** The next gauge of this side (+1) or the one before (−1). */
+    private fun flick(by: Int) {
+        if (spot.step(by) == null) return
+        refreshOptions()
+        showDots()
+        flicked()
+    }
 
-    private fun resolveTheme(driveMode: Int?): DriftGaugeThemes.ResolvedTheme = looks.theme(driveMode)
+    private fun showDots() = spot.gauges.let { dots.show(it.size, it.indexOf(spot.now)) }
 
-    fun render(s: VehicleState = CarBridge.state.value) {
-        val prevMode = lastRenderedDriveMode
-        if (s.driveMode != null) lastRenderedDriveMode = s.driveMode
-        val modeChanged = prevMode != null && s.driveMode != null && prevMode != s.driveMode
-
-        val theme = resolveTheme(s.driveMode)
-        gauge.setTheme(theme, animate = true)
+    fun render(s: VehicleState = CarBridge.state.value, animate: Boolean = true) {
+        val theme = spot.theme(s.driveMode)
+        gauge.setTheme(theme, animate)
         simple.theme = theme
-        if (modeChanged) {
-            gauge.triggerModeSweepIfEnabled()
-        }
     }
 
     fun refreshOptions() {
-        kind = GaugeKind.of(chosen(prefs))
+        kind = (spot.now ?: Gauge.ARC).kind
         gauge.visibility = if (kind == GaugeKind.DIAL) View.VISIBLE else View.GONE
         simple.visibility = if (kind == GaugeKind.DIAL) View.GONE else View.VISIBLE
         if (kind != GaugeKind.DIAL) simple.kind = kind
-        gauge.followPeaksReset()
-        gauge.showHvGauge = prefs.simpleGaugeHv
-        gauge.powerUnit = PowerUnit.of(prefs.simpleGaugeUnit)
-        gauge.shiftLights = prefs.simpleGaugeShift
-        gauge.openingSweep = prefs.simpleGaugeSweep
-        val remembered = prefs.raw.getFloat("power_scale_kw", 0f)
-        gauge.powerScale = PowerScale.forModel(prefs.batteryModel, prefs.xpower, remembered)
+        gauge.powerScale = PowerScale.of(prefs)
         gauge.voltageRange = VoltageRange.forModel(prefs.batteryModel)
         simple.maxKw = gauge.powerScale.peakKw
-        render(CarBridge.state.value)
+        render(animate = false)
         pushCurrentTelemetry()
     }
 
@@ -95,6 +98,7 @@ class SimpleDrivingPage(private val a: Activity, private val chosen: (Prefs) -> 
         if (!on) return
 
         refreshOptions()
+        showDots()
 
         scope = MainScope().also { s ->
             s.launch {
@@ -128,11 +132,7 @@ class SimpleDrivingPage(private val a: Activity, private val chosen: (Prefs) -> 
     /** A simple gauge reads what the 7" cluster's does. */
     private suspend fun pollSimpleOnce() {
         if (gauge.staticForTest) return
-        val max = simple.maxKw.toInt()
-        simple.snapshot = if (BuildConfig.MOCK && !isRobolectric) {
-            val (volts, amps) = mockDemoSample(); val kw = volts * amps / 1000f
-            ClusterHardware.demoSnapshot(a, max).copy(powerKw = kw, consPer100 = (kw / 82f * 100f).coerceIn(-14f, 38f))
-        } else withContext(Dispatchers.IO) { ClusterHardware.readTelemetry(a, max) }
+        simple.snapshot = if (madeUp) ClusterHardware.demoSnapshot(a, spot, SystemClock.elapsedRealtime()) else withContext(Dispatchers.IO) { ClusterHardware.readTelemetry(a, spot) }
     }
 
     private suspend fun pollTelemetryOnce() {
@@ -144,11 +144,11 @@ class SimpleDrivingPage(private val a: Activity, private val chosen: (Prefs) -> 
         }
 
         val state = CarBridge.state.value
-        val plugged = VehicleState.isPlugged(state.chargeStatus)
-        val charging = VehicleState.isCharging(state.chargeStatus)
+        val plugged = !demo && VehicleState.isPlugged(state.chargeStatus)
+        val charging = !demo && VehicleState.isCharging(state.chargeStatus)
 
-        val (volts, amps) = if (BuildConfig.MOCK && !isRobolectric) {
-            mockDemoSample()
+        val (volts, amps) = if (madeUp) {
+            demoSample(charging)
         } else {
             withContext(Dispatchers.IO) {
                 val v = CarProps.getFloat(CarProps.BMS_PACK_VOL)?.takeIf { it in 100f..900f }
@@ -160,12 +160,12 @@ class SimpleDrivingPage(private val a: Activity, private val chosen: (Prefs) -> 
 
         // Remember XPower auto-detection and scale widening just like MainActivity
         val rolling = (state.speedKmh ?: 0f) > 5f && !plugged
-        xpowerHits = if (rolling && kw != null && kw >= PowerBar.XPOWER_DETECT_KW && kw < 400f) xpowerHits + 1 else 0
+        xpowerHits = if (!demo && rolling && kw != null && kw >= PowerBar.XPOWER_DETECT_KW && kw < 400f) xpowerHits + 1 else 0
         if (xpowerHits >= 2 && !prefs.xpower) {
             prefs.xpower = true
-            gauge.powerScale = PowerScale.forModel(prefs.batteryModel, true, prefs.raw.getFloat("power_scale_kw", 0f))
+            gauge.powerScale = PowerScale.of(prefs)
         }
-        if (kw != null && !plugged) {
+        if (kw != null && !plugged && !demo) {
             val prevMax = gauge.powerScale.maxDrawKw
             val next = gauge.powerScale.widenFor(kw)
             if (next.maxDrawKw > prevMax) prefs.raw.edit().putFloat("power_scale_kw", next.maxDrawKw).apply()
@@ -178,13 +178,12 @@ class SimpleDrivingPage(private val a: Activity, private val chosen: (Prefs) -> 
     }
 
     private fun pushCurrentTelemetry(
-        plugged: Boolean = VehicleState.isPlugged(CarBridge.state.value.chargeStatus),
-        charging: Boolean = VehicleState.isCharging(CarBridge.state.value.chargeStatus),
+        plugged: Boolean = !demo && VehicleState.isPlugged(CarBridge.state.value.chargeStatus),
+        charging: Boolean = !demo && VehicleState.isCharging(CarBridge.state.value.chargeStatus),
         speedKmh: Float? = CarBridge.state.value.speedKmh,
     ) {
         if (gauge.staticForTest) return
-        val src = GaugeConsSource.of(prefs.simpleGaugeCons)
-        val instantVal = if (BuildConfig.MOCK && !isRobolectric) {
+        val instantVal = if (madeUp) {
             lastKw?.let { (it / 82f * 100f).coerceIn(-14f, 38f) }
         } else if (plugged) {
             instantCons.clear(); null
@@ -192,22 +191,14 @@ class SimpleDrivingPage(private val a: Activity, private val chosen: (Prefs) -> 
             instantCons.add(SystemClock.elapsedRealtime(), lastKw, speedKmh)
         }
 
-        val tripAvg = EnergyMonitor.sinceStart.value.per100
-        val cons = when (src) {
-            GaugeConsSource.INSTANT -> instantVal ?: tripAvg
-            GaugeConsSource.TRIP -> tripAvg
-            GaugeConsSource.LAST_KM -> EnergyMonitor.lastKm.value
-            GaugeConsSource.CHARGE -> EnergyMonitor.sinceCharge.value.per100
-        }
-
+        val tripAvg = EnergyMonitor.sinceStart.value.per100 ?: if (madeUp) 15.4f else null
         gauge.updateTelemetry(
             DriftGaugeTelemetry(
                 kw = lastKw,
                 volts = lastVolts,
                 amps = lastAmps,
-                consPer100 = cons,
+                consPer100 = instantVal ?: tripAvg,
                 tripAvgPer100 = tripAvg,
-                consSource = src,
                 plugged = plugged,
                 charging = charging,
                 speedKmh = speedKmh,
@@ -215,25 +206,15 @@ class SimpleDrivingPage(private val a: Activity, private val chosen: (Prefs) -> 
         )
     }
 
-    /** Smooth 14-second synthetic drive wave for emulator showcase (cruise -> boost -> regen). */
-    private fun mockDemoSample(): Pair<Float, Float> {
-        val phase = (demoTick++ * 0.045f) % (2f * Math.PI.toFloat())
-        val wave = sin(phase)
-        val kw = when {
-            wave > 0.2f -> 18f + ((wave - 0.2f) / 0.8f).let { it * it } * 124f
-            wave < -0.35f -> -(((-wave) - 0.35f) / 0.65f) * 42f
-            else -> 12f + wave * 18f
-        }
-        val baseV = when (prefs.batteryModel) {
-            51 -> 346f
-            77 -> 414f
-            else -> 398f
-        }
-        val volts = (baseV - kw * 0.16f).coerceIn(305f, 455f)
-        val amps = kw * 1000f / volts
-        return volts to amps
+    /** The battery's volts and amps for the made-up drive. */
+    private fun demoSample(charging: Boolean): Pair<Float, Float> {
+        val kw = if (charging) -7.2f else DriftGaugeMath.demoKw(SystemClock.elapsedRealtime())
+        val rest = when (prefs.batteryModel) { 51 -> 346f; 77 -> 414f; else -> 398f }
+        val volts = (rest - kw * 0.16f).coerceIn(305f, 455f)
+        return volts to kw * 1000f / volts
     }
 
+    internal fun activeTheme() = gauge.targetTheme
     internal val pollingActive: Boolean get() = scope != null
 
     companion object {
@@ -242,4 +223,37 @@ class SimpleDrivingPage(private val a: Activity, private val chosen: (Prefs) -> 
         private val isRobolectric: Boolean
             get() = Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
     }
+}
+
+/** Which of the gauges is shown, one dot each: there for a moment when a gauge comes up, then gone. */
+internal class GaugeDots(context: Context) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    internal var count = 0; private set
+    internal var at = 0; private set
+    private val fade = Runnable { animate().alpha(0f).setDuration(500).start() }
+
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; alpha = 0f }
+
+    fun show(count: Int, at: Int) {
+        removeCallbacks(fade); animate().cancel()
+        val again = this.count != count
+        this.count = count; this.at = at
+        if (again) requestLayout()
+        invalidate()
+        if (count < 2) { alpha = 0f; return }
+        alpha = 1f
+        postDelayed(fade, 1_500)
+    }
+
+    override fun onDetachedFromWindow() { removeCallbacks(fade); alpha = 0f; super.onDetachedFromWindow() }
+
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension((26 * d).toInt(), (count * STEP * d).toInt())
+
+    override fun onDraw(c: Canvas) = repeat(count) { i ->
+        fill.color = if (i == at) Themes.select(context) else Themes.color(context, R.color.text_sub)
+        c.drawCircle(width / 2f, (i + 0.5f) * STEP * d, (if (i == at) 6 else 4) * d, fill)
+    }
+
+    private companion object { const val STEP = 20 }
 }

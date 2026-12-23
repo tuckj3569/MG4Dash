@@ -25,9 +25,8 @@ object Profiles {
         // Home: style, layout and cards of each place, the shortcuts card's tiles, the connection bar
         "climate_layout", "phone_layout", "energy_layout", "vehicle_layout",
         "home_style", "simple_pages", "simple_start", "simple_heating",
-        "simple_gauge", "simple_gauge_hv", "simple_gauge_unit", "simple_gauge_cons", "simple_gauge_shift", "simple_gauge_sweep", "simple_gauge_layout",
-        "simple_gauge_accent", "simple_gauge_regen_color", "simple_gauge_needle", "simple_gauge_finish", "simple_gauge_fx",
-        "simple_gauge_driver", "simple_gauge_other", "simple_gauge_sides",
+        "simple_gauge_tab_driver", "simple_gauge_tab_other",
+        "simple_gauge", "simple_gauge_sides", "simple_gauge_driver", "simple_gauge_other",   // before "gauge_"
         "start_page", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
         "stack_auto", "weather_page", "shortcuts_page", "energy_card_power", "conn_icons_hidden", "conn_icons_hidden_simple", "conn_usb_shown", "fav_phone_count",
         // Look: theme, background, colour, transitions, night at sunset, effects and their volume
@@ -56,7 +55,7 @@ object Profiles {
     )
 
     /** The settings that follow the profile, by family. */
-    val PERSONAL_PREFIXES = listOf("gauge_look_", "slots_", "slot_now_", "conn_slot_", "wc_", "sc_", "fav_phone_", "radar_snd_", "radar_vol_", "radar_rep_",
+    val PERSONAL_PREFIXES = listOf("gauge_", "slots_", "slot_now_", "conn_slot_", "wc_", "sc_", "fav_phone_", "radar_snd_", "radar_vol_", "radar_rep_",
         // The smart brightness's learnt curves (one per light / dark look)
         "bright_curve_",
         // The cards switched off (Settings › Home › Cards offered)

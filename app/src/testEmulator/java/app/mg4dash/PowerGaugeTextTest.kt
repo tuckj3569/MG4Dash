@@ -12,13 +12,12 @@ import app.mg4dash.cluster.ClusterTyreAlert
 import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
-import app.mg4dash.ui.DriftGaugeMath.GaugeConsSource
-import app.mg4dash.ui.DriftGaugeMath.PowerUnit
-import app.mg4dash.ui.DriftGaugeThemes
-import app.mg4dash.ui.DriftGaugeThemes.ModeLayout
+import app.mg4dash.ui.Gauge
 import app.mg4dash.ui.GaugeKind
-import app.mg4dash.ui.GaugeLooks
-import app.mg4dash.ui.GaugePart
+import app.mg4dash.ui.GaugeLook
+import app.mg4dash.ui.GaugePlace
+import app.mg4dash.ui.ColourTheme
+import app.mg4dash.ui.GaugeSet
 import app.mg4dash.ui.SimpleDrivingPage
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The rules of the Vehicle page on the power gauge, texts drawn on the dial included: nothing under 20 sp, no text over
- * another or out of the gauge, and readable colours; in every language, drive mode, unit, theme, with and without the voltage.
+ * another or out of the gauge, and readable colours; every dial in every language and theme, with and without the voltage.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -42,10 +41,13 @@ class PowerGaugeTextTest {
     private class Recorder(bitmap: Bitmap, private val density: Float) : Canvas(bitmap) {
         val written = mutableListOf<Written>()
         override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
+            if (text.isEmpty()) return
             val b = Rect(); paint.getTextBounds(text, 0, text.length, b)
             val w = paint.measureText(text)
             val left = when (paint.textAlign) { Paint.Align.CENTER -> x - w / 2; Paint.Align.RIGHT -> x - w; else -> x }
-            written += Written(text, paint.textSize / density, RectF(left, y + b.top, left + w, y + b.bottom), paint.color)
+            // Where it lands and how big, the gauge's own scaling included
+            val box = RectF(left, y + b.top, left + w, y + b.bottom); @Suppress("DEPRECATION") matrix.mapRect(box)
+            @Suppress("DEPRECATION") written += Written(text, matrix.mapRadius(paint.textSize) / density, box, paint.color)
             super.drawText(text, x, y, paint)
         }
     }
@@ -54,7 +56,8 @@ class PowerGaugeTextTest {
         val bad = linkedSetOf<String>()
         for (light in listOf(false, true)) {
             val prefs = Prefs(RuntimeEnvironment.getApplication())
-            prefs.raw.edit().clear().putBoolean("tutorial_shortcuts_seen", true).putBoolean("simple_gauge", true).putBoolean("simple_gauge_shift", true).commit()
+            prefs.raw.edit().clear().putBoolean("tutorial_shortcuts_seen", true).commit()
+            choose(prefs, Gauge.ARC, Gauge.CONSUMPTION)
             prefs.homeStyle = 1; prefs.themeMode = if (light) 2 else 1; prefs.themeStyle = if (light) 1 else 2
             val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
             try {
@@ -62,61 +65,133 @@ class PowerGaugeTextTest {
                 repeat(3) { ClimatePageBench.layout(root) }
                 val page = openTabs(root).first()
                 val density = page.resources.displayMetrics.scaledDensity
-                val g = page.gauge
-                for (mode in listOf(6, 2, 3, 4, 7)) for (hv in listOf(false, true)) for (unit in PowerUnit.entries)
-                    for (kw in listOf(-48f, 0f, 13f, 148f)) for (src in GaugeConsSource.entries) {
-                        g.showHvGauge = hv; g.powerUnit = unit
-                        pose(page, mode, kw, src)
-                        val at = "mode $mode hv $hv $unit $kw $src"
-                        for (w in draw(g, density)) {
-                            if (w.sp < 19.9f) bad += "$at: '${w.text}' ${w.sp} sp"
-                            if (w.box.left < 0 || w.box.top < 0 || w.box.right > g.width || w.box.bottom > g.height) bad += "$at: '${w.text}' out ${w.box}"
-                        }
-                        val texts = draw(g, density, at, bad).filter { android.graphics.Color.alpha(it.color) > 200 }
-                        for (i in texts.indices) for (j in 0 until i) if (texts[i].text != texts[j].text && RectF.intersects(texts[i].box, texts[j].box))
-                            bad += "$at: '${texts[i].text}' ${texts[i].box} over '${texts[j].text}' ${texts[j].box}"
-                    }
+                dials(page, density, bad)
+                charging(page, density, bad)
                 simple(openTabs(root).last(), density, bad)
-                classic(page, density, bad)
             } finally { c.pause().stop().destroy() }
         }
+        cluster(bad)
         assertTrue("${bad.size}:\n" + bad.take(60).joinToString("\n"), bad.isEmpty())
     }
 
-    /** The same rules for the simple gauges, in their longest values, whatever the look. */
-    private fun simple(page: SimpleDrivingPage, density: Float, bad: MutableSet<String>) {
-        val g = page.simple
-        assertTrue("shown on the other side", g.isShown && g.width > 300)
-        for (look in GaugeLooks.PRESETS) for (kind in GaugeKind.entries - GaugeKind.DIAL) for (kw in listOf(null, -48.4f, 148.6f)) for (unit in PowerUnit.entries) {
-            g.kind = kind; g.theme = look.look.resolve(3)
-            g.snapshot = sample(kw, unit)
-            val at = "simple $kind $kw $unit ${g.resources.getResourceEntryName(look.nameRes)}"
-            val texts = draw(g, density, at, bad)
-            assertTrue(at, texts.size >= if (kind == GaugeKind.TYRES) 5 else 4)
-            for (w in texts) {
-                if (w.sp < 19.9f) bad += "$at: '${w.text}' ${w.sp} sp"
-                if (w.text.endsWith("…")) bad += "$at: '${w.text}' cut"
-                if (w.box.left < 0 || w.box.top < 0 || w.box.right > g.width || w.box.bottom > g.height) bad += "$at: '${w.text}' out ${w.box}"
-            }
-            for (i in texts.indices) for (j in 0 until i) if (RectF.intersects(texts[i].box, texts[j].box)) bad += "$at: '${texts[i].text}' ${texts[i].box} over '${texts[j].text}' ${texts[j].box}"
+    /** The same gauges in the 7" cluster's square: smaller, still nothing cut, over something else or under 14 px. */
+    private fun cluster(bad: MutableSet<String>) {
+        val tile = app.mg4dash.cluster.ClusterGaugeView(RuntimeEnvironment.getApplication()).at(260, 260)
+        for (g in Gauge.entries) for (kw in listOf(null, -48.4f, 0f, 13f, 148.6f)) {
+            tile.bind(g.onCluster, sample(kw).copy(packVolts = 374f, packAmps = (kw ?: 0f) * 2.67f, speedKmh = 80f, driveMode = 3, driftTheme = GaugeLook().theme(g, 3)), animateMs = 0L)
+            if (g.dial) tile.dial.setSnapshotForTest(DriftGaugeTelemetry(kw = kw, volts = 374.2f, amps = (kw ?: 0f) * 2.67f, consPer100 = if ((kw ?: 0f) < 0) -12.4f else 16.4f, tripAvgPer100 = 15.6f, speedKmh = 80f), peakDrawKw = 148f)
+            val at = "cluster $g $kw"; val texts = solid(draw(tile, 1f, at, bad))
+            assertTrue("$at: ${texts.map { it.text }}", texts.size >= 3)
+            if (g == Gauge.CHRONO && texts.none { "374" in it.text }) bad += "$at: no voltage in ${texts.map { it.text }}"
+            rules(texts, tile, at, bad, sp = 13.9f)
         }
     }
 
-    /** The same for the classic dials: each text against the colour really under it, a face may be light. */
-    private fun classic(page: SimpleDrivingPage, density: Float, bad: MutableSet<String>) {
-        val g = page.gauge
-        for (look in GaugeLooks.CLASSICS) for (layout in ModeLayout.entries.filter { it.classic }) for (hv in listOf(false, true)) for (unit in PowerUnit.entries) for (kw in listOf(-48.4f, 0f, 148.6f)) {
-            g.showHvGauge = hv; g.powerUnit = unit
-            pose(page, 3, kw); g.setThemeForTest(look.look.with(GaugePart.LAYOUT, layout.id).resolve(3).copy(fxLevel = DriftGaugeThemes.FxLevel.OFF))
-            val at = "$layout ${g.resources.getResourceEntryName(look.nameRes)} hv $hv $unit $kw"
-            val texts = draw(g, density, at, bad)
-            assertTrue(at, texts.size >= 7)
-            for (w in texts) {
-                if (w.sp < 19.9f) bad += "$at: '${w.text}' ${w.sp} sp"
-                if (w.box.left < 0 || w.box.top < 0 || w.box.right > g.width || w.box.bottom > g.height) bad += "$at: '${w.text}' out ${w.box}"
-            }
-            for (i in texts.indices) for (j in 0 until i) if (RectF.intersects(texts[i].box, texts[j].box)) bad += "$at: '${texts[i].text}' ${texts[i].box} over '${texts[j].text}' ${texts[j].box}"
+    private fun exact(w: Int) = android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY)
+    private fun <T : android.view.View> T.at(w: Int, h: Int) = apply { measure(exact(w), exact(h)); layout(0, 0, w, h) }
+
+    /**
+     * A gauge looks on the cluster as it does on a side: the same drawing in the same room, whatever its colours. What differs is
+     * the background of the page, and the few words moved or left out: far less than from one gauge to another.
+     */
+    @Test fun sameOnTheCluster() {
+        val ctx = RuntimeEnvironment.getApplication(); val n = 20; val space = app.mg4dash.ui.DriftPowerGaugeView.CLUSTER_SPACE.toInt()
+        val dial = app.mg4dash.ui.DriftPowerGaugeView(ctx).at(space, space); val simple = app.mg4dash.ui.SimpleGaugeView(ctx).at(space, space); val tile = app.mg4dash.cluster.ClusterGaugeView(ctx).at(260, 260)
+        fun squares(v: android.view.View): List<Int> {
+            val bmp = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888).apply { eraseColor(app.mg4dash.cluster.ClusterGaugeView.CLUSTER_BG) }
+            v.draw(Canvas(bmp).apply { scale(260f / v.width, 260f / v.height) }); val side = 260 / n
+            return List(n * n) { i ->
+                val px = IntArray(side * side); bmp.getPixels(px, 0, side, i % n * side, i / n * side, side, side)
+                android.graphics.Color.rgb(px.sumOf { it shr 16 and 255 } / px.size, px.sumOf { it shr 8 and 255 } / px.size, px.sumOf { it and 255 } / px.size)
+            }.also { bmp.recycle() }
         }
+        val bad = mutableListOf<String>()
+        for (c in ColourTheme.entries) {
+            val sides = LinkedHashMap<Gauge, List<Int>>(); val tiles = LinkedHashMap<Gauge, List<Int>>()
+            for (g in Gauge.entries) {
+                val theme = GaugeLook().with(c).theme(g, 3); val snap = sample(64f).copy(packVolts = 374f, packAmps = 171f, speedKmh = 80f, driftTheme = theme)
+                tile.bind(g.onCluster, snap, animateMs = 0L)
+                val side = if (g.dial) dial.apply { setThemeForTest(theme); setSnapshotForTest(DriftGaugeTelemetry(kw = 64f, volts = 374f, amps = 171f, consPer100 = snap.consPer100, tripAvgPer100 = snap.tripAvgPer100, speedKmh = 80f), peakDrawKw = 64f) }
+                    else simple.apply { kind = g.kind; this.theme = theme; maxKw = snap.scale.peakKw; snapshot = snap }
+                sides[g] = squares(side); tiles[g] = squares(tile)
+            }
+            fun off(a: List<Int>, b: List<Int>) = a.zip(b) { x, y -> listOf(16, 8, 0).sumOf { kotlin.math.abs((x shr it and 255) - (y shr it and 255)) } / 3 }.average()
+            for ((g, shown) in tiles) {
+                val own = off(sides.getValue(g), shown); val (other, least) = sides.filterKeys { it != g }.mapValues { off(it.value, shown) }.minByOrNull { it.value }!!
+                println("same $g $c $own $other $least")
+                // Of 255. Two dials can differ by their colours only, and be the same in others
+                if (own > 12.0 || own > least + 0.5) bad += "$g $c: $own, and $least from $other"
+            }
+        }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    private fun rules(texts: List<Written>, g: android.view.View, at: String, bad: MutableSet<String>, sp: Float = 19.9f) {
+        for (w in texts) {
+            if (w.sp < sp) bad += "$at: '${w.text}' ${w.sp} sp"
+            if (w.text.endsWith("…")) bad += "$at: '${w.text}' cut"
+            if (w.box.left < 0 || w.box.top < 0 || w.box.right > g.width || w.box.bottom > g.height) bad += "$at: '${w.text}' out ${w.box}"
+        }
+        for (i in texts.indices) for (j in 0 until i) if (texts[i].text != texts[j].text && RectF.intersects(texts[i].box, texts[j].box)) bad += "$at: '${texts[i].text}' ${texts[i].box} over '${texts[j].text}' ${texts[j].box}"
+    }
+
+    private fun solid(texts: List<Written>) = texts.filter { android.graphics.Color.alpha(it.color) > 200 }
+
+    /** Every dial. Each text against the colour really under it: a face may be light. */
+    private fun dials(page: SimpleDrivingPage, density: Float, bad: MutableSet<String>) {
+        val g = page.gauge
+        for (dial in Gauge.DIALS) for (kw in listOf(-48.4f, 0f, 13f, 148.6f)) {
+            pose(page, dial, kw)
+            val at = "$dial $kw"
+            val texts = solid(draw(g, density, at, bad))
+            assertTrue("$at: ${texts.map { it.text }}", texts.size >= if (dial.layout.classic) 7 else 3)
+            rules(texts, g, at, bad)
+        }
+    }
+
+    /** Charging, said in words on every dial. */
+    private fun charging(page: SimpleDrivingPage, density: Float, bad: MutableSet<String>) {
+        val g = page.gauge; val word = g.context.getString(R.string.charge_btn)
+        for (dial in Gauge.DIALS) for (kw in listOf(-7.2f, -138.4f)) {
+            g.setThemeForTest(GaugeLook().theme(dial, 3))
+            g.setSnapshotForTest(DriftGaugeTelemetry(kw = kw, volts = 389f, amps = kw * 2.57f, consPer100 = 16.4f, tripAvgPer100 = 15.6f, plugged = true, charging = true))
+            val at = "charging $dial $kw"
+            val texts = solid(draw(g, density, at, bad))
+            if (texts.none { word in it.text }) bad += "$at: not said in ${texts.map { it.text }}"
+            rules(texts, g, at, bad)
+        }
+    }
+
+    /** The same rules for the simple gauges, in their longest values. */
+    private fun simple(page: SimpleDrivingPage, density: Float, bad: MutableSet<String>) {
+        val g = page.simple
+        assertTrue("shown on the other side", g.isShown && g.width > 300)
+        for (gauge in Gauge.entries.filter { !it.dial }) for (kw in listOf(null, -48.4f, 148.6f)) {
+            g.kind = gauge.kind; g.theme = GaugeLook().theme(gauge, 3); g.snapshot = sample(kw)
+            val texts = draw(g, density, "$gauge $kw", bad)
+            assertTrue("$gauge $kw", texts.size >= if (gauge.kind == GaugeKind.TYRES) 5 else 4)
+            rules(texts, g, "$gauge $kw", bad)
+        }
+    }
+
+    /** All the colours on all the gauges, on the page and on the cluster: what is written is read. The language changes nothing here. */
+    @Test fun everyColour() {
+        val bad = linkedSetOf<String>()
+        val ctx = RuntimeEnvironment.getApplication()
+        val dial = app.mg4dash.ui.DriftPowerGaugeView(ctx).at(588, 584); val simple = app.mg4dash.ui.SimpleGaugeView(ctx).at(588, 584); val tile = app.mg4dash.cluster.ClusterGaugeView(ctx).at(260, 260)
+        for (g in Gauge.entries) for (c in ColourTheme.entries) for ((mode, kw) in listOf(4 to 148.6f, 7 to -48.4f)) {
+            val theme = GaugeLook().with(c).theme(g, mode); val at = "$g $c mode $mode"
+            if (g.dial) {
+                dial.setThemeForTest(theme)
+                dial.setSnapshotForTest(DriftGaugeTelemetry(kw = kw, volts = 374.2f, amps = kw * 2.67f, consPer100 = 16.4f, tripAvgPer100 = 15.6f, speedKmh = 80f))
+                draw(dial, 1f, at, bad)
+            } else { simple.kind = g.kind; simple.theme = theme; simple.snapshot = sample(kw); draw(simple, 1f, at, bad) }
+            tile.bind(g.onCluster, sample(kw).copy(packVolts = 374f, packAmps = kw * 2.67f, speedKmh = 80f, driveMode = mode, driftTheme = theme), animateMs = 0L)
+            val written = draw(tile, 1f, "cluster $at", bad)
+            assertTrue("cluster $at", written.isNotEmpty())
+            for (w in written) if (w.box.left < 0 || w.box.top < 0 || w.box.right > 260 || w.box.bottom > 260) bad += "cluster $at: '${w.text}' out ${w.box}"
+        }
+        assertTrue("${bad.size}:\n" + bad.take(60).joinToString("\n"), bad.isEmpty())
     }
 
     /** What is written on [g], drawn on its page; with [bad], each text is also held against the colour really under it. */
@@ -126,7 +201,8 @@ class PowerGaugeTextTest {
         val texts = Recorder(bmp, density).also { g.draw(it) }.written
         if (bad != null) for (w in texts) if (android.graphics.Color.alpha(w.color) > 200) {
             // The middle one: a mark or the hand may cross the figure
-            val under = (0..12).flatMap { i -> listOf(w.box.top - 2, w.box.bottom + 2).map { y -> bmp.getPixel((w.box.left + w.box.width() * i / 12f).toInt().coerceIn(0, g.width - 1), y.toInt().coerceIn(0, g.height - 1)) } }
+            val by = if (g.width < 300) 1 else 2
+            val under = (0..12).flatMap { i -> listOf(w.box.top - by, w.box.bottom + by).map { y -> bmp.getPixel((w.box.left + w.box.width() * i / 12f).toInt().coerceIn(0, g.width - 1), y.toInt().coerceIn(0, g.height - 1)) } }
                 .map { it or (0xFF shl 24) }.sortedBy { ColorUtils.calculateLuminance(it) }.let { it[it.size / 2] }
             if (ColorUtils.calculateContrast(w.color or (0xFF shl 24), under) < 2.9) bad += "$at: '${w.text}' ${Integer.toHexString(w.color)} contrast on ${Integer.toHexString(under)}"
         }
@@ -145,6 +221,12 @@ class PowerGaugeTextTest {
     @Config(qualifiers = "el-w1920dp-h720dp-land-mdpi") @Test fun el() = check()
 
     companion object {
+        /** [driver] and [other] on their sides, both in the set; null: no gauge there. */
+        fun choose(prefs: Prefs, driver: Gauge?, other: Gauge?) = GaugeSet(prefs).run {
+            gauges = listOfNotNull(driver, other); places = setOfNotNull(GaugePlace.DRIVER.takeIf { driver != null }, GaugePlace.OTHER.takeIf { other != null })
+            spot(GaugePlace.DRIVER).now = driver; spot(GaugePlace.OTHER).now = other
+        }
+
         /** The Gauge tab opened on each side: the driver's gauge first. */
         fun openTabs(root: android.view.View): List<SimpleDrivingPage> {
             val name = root.context.getString(R.string.sg_tab)
@@ -153,17 +235,17 @@ class PowerGaugeTextTest {
             return ClimatePageBench.all(root).filterIsInstance<SimpleDrivingPage>()
         }
 
-        fun sample(kw: Float?, unit: PowerUnit = PowerUnit.KW) = ClusterSnapshot(powerKw = kw, battery12V = 13.4f, socPercent = 76f, rangeKm = 284, tripAvgPer100 = 15.6f,
-            consPer100 = kw?.let { if (it < 0) -12.4f else 16.4f }, powerUnit = unit,
+        fun sample(kw: Float?) = ClusterSnapshot(powerKw = kw, energy = app.mg4dash.energy.DriveEnergy.demo(9_800L, 76f, 61f, if ((kw ?: 0f) < 0f) 0.25f else 0f, app.mg4dash.ui.DriftGaugeMath::demoKw).let { e -> if (kw == null) e.copy(nowPer100 = null) else e.copy(nowPer100 = if (kw < 0f) -12.4f else 28.6f) }, battery12V = 13.4f, socPercent = 76f, rangeKm = 284, tripAvgPer100 = 15.6f,
+            consPer100 = kw?.let { if (it < 0) -12.4f else 16.4f },
             tyres = List(4) { ClusterTyre(250, "2.5", 22, if (it == 3) ClusterTyreAlert.LOW else ClusterTyreAlert.NORMAL) })
 
-        /** The dial still, at [kw]. */
-        fun pose(page: SimpleDrivingPage, mode: Int, kw: Float, src: GaugeConsSource = GaugeConsSource.INSTANT) {
-            page.gauge.setThemeForTest(DriftGaugeThemes.resolve(mode).copy(fxLevel = DriftGaugeThemes.FxLevel.OFF))
+        /** [gauge] of [page] still, at [kw]. */
+        fun pose(page: SimpleDrivingPage, gauge: Gauge, kw: Float, mode: Int = 3, look: GaugeLook = GaugeLook()) {
+            page.gauge.setThemeForTest(look.theme(gauge, mode))
             page.simple.snapshot = sample(kw)
             page.gauge.setSnapshotForTest(
-                DriftGaugeTelemetry(kw = kw, volts = 374.2f, amps = kw * 2.67f, consPer100 = if (kw < 0) -12.4f else 16.4f, tripAvgPer100 = 15.6f, consSource = src, speedKmh = 80f),
-                holdDrawKw = 148f, peakDrawKw = 148f, minVolts = 338f, restVolts = 398f,
+                DriftGaugeTelemetry(kw = kw, volts = 374.2f, amps = kw * 2.67f, consPer100 = if (kw < 0) -12.4f else 16.4f, tripAvgPer100 = 15.6f, speedKmh = 80f),
+                peakDrawKw = 148f,
             )
         }
     }

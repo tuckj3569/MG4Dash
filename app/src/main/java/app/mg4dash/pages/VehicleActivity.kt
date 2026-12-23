@@ -61,6 +61,8 @@ class VehicleActivity : PageActivity() {
     override val page = app.mg4dash.ui.Dock.Page.VEHICLE
 
     internal var simpleView: SimpleVehicle? = null
+    /** The page's middle, where the gauges' settings open. */
+    internal val middle: View get() = simpleView?.middle ?: stage
     internal var doorToggleForTest: ((Boolean?) -> Unit)? = null
 
     internal fun toggleDoors(locked: Boolean?) {
@@ -113,6 +115,7 @@ class VehicleActivity : PageActivity() {
     override fun onStop() {
         super.onStop()
         if (::stage.isInitialized) stage.plug.stop()
+        if (!isChangingConfigurations) app.mg4dash.ui.GaugePopup.on(this)?.close()
     }
 
     override fun buildBody() {
@@ -126,6 +129,7 @@ class VehicleActivity : PageActivity() {
         } else buildFull()
         stage.refresh()
         watchVehicle()
+        app.mg4dash.ui.GaugePopup.attach(this)
     }
 
     private fun buildFull() {

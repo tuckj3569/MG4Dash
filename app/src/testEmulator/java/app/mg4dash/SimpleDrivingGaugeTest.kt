@@ -7,17 +7,16 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import app.mg4dash.SimpleHomeBench.all
-import app.mg4dash.SimpleHomeBench.home
 import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
-import app.mg4dash.ui.DriftGaugeMath.GaugeConsSource
 import app.mg4dash.ui.DriftGaugeThemes
-import app.mg4dash.ui.DriftGaugeThemes.ModeLayout
+import app.mg4dash.ui.Gauge
 import app.mg4dash.ui.GaugeKind
 import app.mg4dash.ui.GaugeLook
-import app.mg4dash.ui.GaugePart
+import app.mg4dash.ui.GaugePlace
+import app.mg4dash.ui.GaugePopup
+import app.mg4dash.ui.GaugeSet
 import app.mg4dash.ui.SimpleDrivingPage
-import app.mg4dash.ui.SimplePages.Page
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36,6 +35,7 @@ import org.robolectric.shadows.ShadowDialog
 class SimpleDrivingGaugeTest {
     private val bench = SimpleHomeBench
     private val prefs get() = bench.prefs
+    private val set get() = GaugeSet(prefs)
 
     private val controllers = mutableListOf<org.robolectric.android.controller.ActivityController<VehicleActivity>>()
 
@@ -49,20 +49,10 @@ class SimpleDrivingGaugeTest {
         controllers.clear()
     }
 
-    private fun openDriving(
-        style: Int = 2,
-        light: Boolean = false,
-        edit: android.content.SharedPreferences.Editor.() -> Unit = {},
-    ): Pair<VehicleActivity, SimpleDrivingPage> {
-        prefs.raw.edit().clear()
-            .putInt("home_style", 1)
-            .putBoolean("simple_gauge", true)
-            .putInt("theme_style", style)
-            .putInt("theme_mode", if (light) 2 else 1)
-            .putBoolean("simple_gauge_sweep", false)
-            .putBoolean("tutorial_shortcuts_seen", true)
-            .apply { edit() }
-            .commit()
+    /** The Vehicle page with [driver] and [other] ticked for its sides, both Gauge tabs opened; the driver's gauge. */
+    private fun openDriving(style: Int = 2, light: Boolean = false, driver: List<Gauge> = listOf(Gauge.ARC), other: Gauge = Gauge.CONSUMPTION): Pair<VehicleActivity, SimpleDrivingPage> {
+        prefs.raw.edit().clear().putInt("home_style", 1).putInt("theme_style", style).putInt("theme_mode", if (light) 2 else 1).putBoolean("tutorial_shortcuts_seen", true).commit()
+        PowerGaugeTextTest.choose(prefs, driver.first(), other); set.gauges = driver + other
         val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
         controllers += c
         val a = c.get()
@@ -94,50 +84,78 @@ class SimpleDrivingGaugeTest {
         bmp.recycle()
     }
 
-    @Test fun allFiveModeLayoutsRenderWithHvOffAndOnAcrossThemes() {
+    @Test fun everyDialRendersAcrossThemes() {
         for ((themeStyle, light) in listOf(2 to false, 2 to true, 1 to false, 1 to true)) {
             bench.reset()
             val (a, page) = openDriving(themeStyle, light)
             page.gauge.setSnapshotForTest(
                 DriftGaugeTelemetry(kw = 128f, volts = 341.2f, amps = 375f, consPer100 = 21.4f, tripAvgPer100 = 16.2f),
-                holdDrawKw = 142f,
                 peakDrawKw = 142f,
-                minVolts = 322f,
-                restVolts = 358f,
             )
-            for (layout in ModeLayout.entries) {
-                val resolved = DriftGaugeThemes.resolve(DriftGaugeThemes.MODE_CUSTOM, GaugeLook(mapOf(GaugePart.LAYOUT to layout.id)))
-                for (hv in listOf(false, true)) {
-                    page.gauge.setThemeForTest(resolved, fxTimeMs = 1_650L)
-                    page.gauge.showHvGauge = hv
-                    layoutActivity(a)
-                    draw(page.gauge)
-                }
+            for (g in Gauge.DIALS) {
+                page.gauge.setThemeForTest(GaugeLook().theme(g, DriftGaugeThemes.MODE_CUSTOM))
+                layoutActivity(a)
+                draw(page.gauge)
             }
         }
     }
 
-    @Test fun driveModeSwitchesLayoutAndConsumptionZoneCyclesAndPersists() {
-        val (a, page) = openDriving()
-        page.gauge.setSnapshotForTest(
-            DriftGaugeTelemetry(kw = 42f, volts = 392f, amps = 107f, consPer100 = 16.4f, consSource = GaugeConsSource.INSTANT),
-        )
-        val expected = listOf(6 to ModeLayout.SNOW_DIAL, 2 to ModeLayout.ECO_BALANCE, 3 to ModeLayout.NORMAL_ARC, 4 to ModeLayout.SPORT_IMPACT, 7 to ModeLayout.CUSTOM_DRIFT)
-        for ((mode, expectedLayout) in expected) {
-            bench.car.value = bench.car.value.copy(driveMode = mode)
-            bench.idle()
-            assertEquals(expectedLayout, page.activeTheme().layout)
-            layoutActivity(a)
-            draw(page.gauge)
+    /** The drive mode colours the lit power, the dial stays the one chosen; a touch changes nothing and opens nothing. */
+    @Test fun theDriveModeColoursTheDialOnly() {
+        val (a, page) = openDriving(driver = listOf(Gauge.HAND))
+        page.gauge.setSnapshotForTest(DriftGaugeTelemetry(kw = 42f, volts = 392f, amps = 107f, consPer100 = 16.4f))
+        for (mode in listOf(6, 2, 3, 4, 7)) {
+            bench.car.value = bench.car.value.copy(driveMode = mode); bench.idle()
+            assertEquals(Gauge.HAND.layout, page.activeTheme().layout); assertEquals(GaugeLook().theme(Gauge.HAND, mode).cruise, page.activeTheme().cruise)
+            layoutActivity(a); draw(page.gauge)
         }
-
-        // Looked at only: a touch changes nothing and opens nothing
+        val before = prefs.raw.all
         for (v in listOf(page.gauge, page.simple)) {
-            assertFalse(v.isClickable || v.isLongClickable)
+            assertFalse(v.isClickable)
             for (x in listOf(0.1f, 0.5f, 0.95f)) for (y in listOf(0.05f, 0.5f, 0.8f)) tapAt(v, v.width * x, v.height * y)
         }
-        assertEquals(GaugeConsSource.INSTANT.id, prefs.simpleGaugeCons)
+        assertEquals(before, prefs.raw.all)
         assertTrue("no window", ShadowDialog.getLatestDialog() == null)
+    }
+
+    private fun swipe(v: View, dx: Float, dy: Float) {
+        val t = SystemClock.uptimeMillis(); val x = v.width / 2f; val y = v.height / 2f
+        fun send(action: Int, k: Float) = MotionEvent.obtain(t, t + (k * 160).toLong(), action, x + dx * k, y + dy * k, 0).let { v.dispatchTouchEvent(it); it.recycle() }
+        send(MotionEvent.ACTION_DOWN, 0f); for (i in 1..8) send(MotionEvent.ACTION_MOVE, i / 8f); send(MotionEvent.ACTION_UP, 1f)
+        bench.idle(1)
+    }
+
+    /** Up and down through the gauges chosen, the other side staying as it is; the last one is there the next time. */
+    @Test fun swipeUpAndDown() {
+        val chosen = listOf(Gauge.HAND, Gauge.CHRONO, Gauge.BATTERY)
+        val (a, page) = openDriving(driver = chosen, other = Gauge.CHRONO)
+        val other = gauges(a.window.decorView).last()
+        fun shows(p: SimpleDrivingPage) = if (p.simple.isShown) p.simple.kind else p.activeTheme().layout
+        fun seen(g: Gauge) = if (g.dial) g.layout else g.kind
+        for (g in listOf(Gauge.CHRONO, Gauge.BATTERY, Gauge.HAND, Gauge.CHRONO)) {
+            swipe(page, 0f, -250f)
+            assertEquals(g, page.spot.now); assertEquals(seen(g), shows(page)); assertEquals("only one is there", 1, listOf(page.gauge, page.simple).count { it.isShown })
+            assertEquals("the other side stays", seen(Gauge.CHRONO), shows(other))
+        }
+        swipe(page, 0f, 250f); assertEquals(Gauge.HAND, page.spot.now)
+        swipe(page, 0f, 250f); assertEquals(Gauge.BATTERY, page.spot.now)
+        swipe(page, -250f, 10f); assertEquals("sideways is not for the gauges", Gauge.BATTERY, page.spot.now)
+        swipe(other, 0f, 250f); assertEquals(seen(Gauge.HAND), shows(other)); assertEquals(Gauge.BATTERY, page.spot.now)
+        controllers.removeLast().pause().stop().destroy()
+        val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible(); controllers += c; bench.idle(1); layoutActivity(c.get())
+        assertEquals(listOf(Gauge.BATTERY, Gauge.HAND), PowerGaugeTextTest.openTabs(c.get().window.decorView).map { it.spot.now })
+    }
+
+    /** One dot per gauge, there when a gauge comes up and gone soon after; none for a single one. */
+    @Test fun theDotsFadeAway() {
+        fun wait(ms: Long) = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        val (_, page) = openDriving(driver = listOf(Gauge.HAND, Gauge.CHRONO, Gauge.BATTERY), other = Gauge.HAND)
+        assertEquals(3, page.dots.count); assertEquals(0, page.dots.at); assertTrue("there on opening: ${page.dots.alpha}", page.dots.alpha > 0.9f)
+        wait(2_500); assertEquals(0f, page.dots.alpha, 0.01f)
+        swipe(page, 0f, -250f); assertEquals(1, page.dots.at); assertTrue(page.dots.alpha > 0.9f)
+        wait(2_500); assertEquals(0f, page.dots.alpha, 0.01f)
+        val (_, alone) = openDriving(driver = listOf(Gauge.TYRES), other = Gauge.TYRES)
+        assertEquals("no other gauge, no dots", 0f, alone.dots.alpha, 0f); swipe(alone, 0f, -250f); assertEquals(0f, alone.dots.alpha, 0f)
     }
 
     private fun row(root: View, label: String): View {
@@ -148,50 +166,85 @@ class SimpleDrivingGaugeTest {
 
     private fun gauges(root: View) = all(root).filterIsInstance<SimpleDrivingPage>()
 
-    /** Everything is set in Settings › Car › Gauges, then seen on the Vehicle page. */
-    @Test fun allTheOptionsAreInTheSettings() {
+    /** One line in Settings › Car: its switch turns the gauges on and opens their popup, or off; a touch on the line opens it too. */
+    @Test fun oneLineInTheSettings() {
         prefs.raw.edit().clear().putInt("home_style", 1).putInt("bar_side", 1).putBoolean("tutorial_shortcuts_seen", true).commit()
         val sc = Robolectric.buildActivity(app.mg4dash.settings.SettingsActivity::class.java,
             android.content.Intent().putExtra(app.mg4dash.settings.SettingsActivity.EXTRA_TAB, app.mg4dash.settings.SettingsActivity.TAB_CAR)).setup().visible()
         try {
-            val a = sc.get(); bench.idle()
-            row(a.window.decorView, a.getString(R.string.sg_gauges)).performClick(); bench.idle()
-            val d = ShadowDialog.getLatestDialog(); val dv = d.window!!.decorView
-            val labels = all(dv).filterIsInstance<TextView>().map { it.text.toString() }
-            for (res in listOf(R.string.sg_where, R.string.sg_on_left, R.string.sg_on_right, R.string.sg_cluster_project, R.string.sg_look, R.string.sg_hv, R.string.sg_unit, R.string.sg_cons, R.string.sg_shift, R.string.sg_sweep, R.string.sg_reset_peaks))
-                assertTrue(a.getString(res), a.getString(res) in labels)
-            dv.measure(View.MeasureSpec.makeMeasureSpec(if (d.window!!.attributes.width > 0) d.window!!.attributes.width else 1920, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.AT_MOST))
-            assertTrue("fits the screen: ${dv.measuredHeight}", dv.measuredHeight <= 720)
-            row(dv, a.getString(R.string.sg_hv)).performClick(); bench.idle()
-            assertTrue(prefs.simpleGaugeHv)
-            val reset = app.mg4dash.ui.DriftPowerGaugeView.peaksReset
-            all(dv).first { it is TextView && it.text.toString() == a.getString(R.string.sg_reset_peaks_btn) }.performClick()
-            assertEquals(reset + 1, app.mg4dash.ui.DriftPowerGaugeView.peaksReset)
-            d.dismiss()
-        } finally { sc.pause().stop().destroy() }
+            val a = sc.get(); bench.idle(); val name = a.getString(R.string.sg_gauges)
+            val line = row(a.window.decorView, name); val switch = all(line).first { it.contentDescription == name && it !== line && it.hasOnClickListeners() }
+            fun said() = all(line).filterIsInstance<TextView>().map { it.text.toString() }
+            fun opened() = org.robolectric.Shadows.shadowOf(a).nextStartedActivity?.component?.className
+            assertTrue("${said()}", a.getString(R.string.sg_fx_off) in said()); assertEquals(null, opened())
+            switch.performClick(); bench.idle()
+            assertEquals(GaugePlace.entries.toSet(), set.places); assertEquals(VehicleActivity::class.java.name, opened()); assertTrue("the line follows: ${said()}", said().any { a.getString(R.string.sg_t_arc) in it })
+            switch.performClick(); bench.idle(); assertEquals(emptySet<GaugePlace>(), set.places); assertEquals("off opens nothing", null, opened())
+            line.performClick(); bench.idle(); assertEquals(VehicleActivity::class.java.name, opened()); assertEquals("looking turns nothing on", emptySet<GaugePlace>(), set.places)
+            // Changed over the Vehicle page meanwhile
+            set.gauges = listOf(Gauge.CHRONO); set.places = setOf(GaugePlace.CLUSTER); sc.pause().resume(); bench.idle()
+            assertTrue("${said()}", a.getString(R.string.cluster_tile) + " · " + a.getString(R.string.sg_t_chrono) in said())
+        } finally { app.mg4dash.cluster.ClusterOverlayController.setNavTakeover(sc.get(), false); sc.pause().stop().destroy() }
     }
 
     @Test fun leftRightOrBothAsChosen() {
-        val sides = app.mg4dash.ui.GaugeSides.values()
-        for (bar in listOf(1, 2)) for (side in sides) {
+        for (bar in listOf(1, 2)) for (chosen in listOf(emptyList(), listOf(GaugePlace.DRIVER), listOf(GaugePlace.OTHER), listOf(GaugePlace.DRIVER, GaugePlace.OTHER))) {
             prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("tutorial_shortcuts_seen", true).commit()
             prefs.barSide = bar
-            side.save(prefs)
-            assertEquals(side, app.mg4dash.ui.GaugeSides.of(prefs))
+            set.gauges = listOf(Gauge.HALF, Gauge.POWER); set.places = chosen.toSet()
             val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
             try {
                 val a = c.get(); bench.idle(1); layoutActivity(a)
                 val root = a.window.decorView
                 val lefts = SimpleHomeBench.shown(root).filter { it.isClickable && it.contentDescription == a.getString(R.string.sg_tab) }.map { SimpleHomeBench.at(it).left < 960 }.toSet()
-                val said = app.mg4dash.ui.SimpleGaugeOptions.where(a)
-                val expected = when (said) {
-                    a.getString(R.string.sg_left) -> setOf(true); a.getString(R.string.sg_right) -> setOf(false)
-                    a.getString(R.string.sg_both) -> setOf(true, false); else -> emptySet()
-                }
-                assertEquals("bar $bar $side: $said", expected, lefts)
+                val said = GaugePopup.summary(a)
+                val expected = setOfNotNull(true.takeIf { a.getString(R.string.sg_left) in said }, false.takeIf { a.getString(R.string.sg_right) in said })
+                assertEquals("bar $bar $chosen: $said", expected, lefts); assertEquals(chosen.size, lefts.size)
                 assertEquals(expected.size, gauges(root).size)
+                assertEquals("which ones: $said", chosen.isNotEmpty(), a.getString(R.string.sg_t_half) + ", " + a.getString(R.string.wc_power) in said)
             } finally { c.pause().stop().destroy() }
         }
+    }
+
+    /** Each side opens again on the tab it was left on, with gauges only. */
+    @Test fun theLastTabOnlyWithGauges() {
+        for (on in listOf(true, false)) {
+            prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("tutorial_shortcuts_seen", true).commit()
+            if (on) PowerGaugeTextTest.choose(prefs, Gauge.ARC, null)
+            fun page(test: (VehicleActivity, View) -> Unit) {
+                val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
+                try { val a = c.get(); bench.idle(1); layoutActivity(a); test(a, a.window.decorView) } finally { c.pause().stop().destroy() }
+            }
+            fun tab(root: View, name: Int) = SimpleHomeBench.shown(root).first { it.isClickable && it.contentDescription == root.context.getString(name) }
+            fun open(root: View, name: Int) = (tab(root, name) as android.view.ViewGroup).let { t -> (0 until t.childCount).map(t::getChildAt).filterIsInstance<TextView>().first().currentTextColor }
+            var usual = 0
+            page { a, root ->
+                usual = open(root, R.string.wc_driving)
+                assertEquals("first the usual ones", usual, open(root, R.string.flow_opt_tyres))
+                assertFalse(usual == open(root, R.string.tr_filter_trips))
+                tab(root, if (on) R.string.sg_tab else R.string.simple_access).performClick(); tab(root, R.string.tr_filter_trips).performClick(); bench.idle(1)
+            }
+            page { _, root ->
+                assertEquals("gauges $on", on, usual == open(root, R.string.tr_filter_trips))
+                assertEquals("gauges $on", !on, usual == open(root, R.string.wc_driving))
+                if (on) assertTrue("the gauge reads the car at once", gauges(root).single().pollingActive)
+            }
+            // The gauge's side turned off since: the first tab, nothing broken
+            if (on) { set.places = setOf(GaugePlace.OTHER); page { _, root -> assertEquals(usual, open(root, R.string.wc_driving)) } }
+        }
+    }
+
+    /** Charging: what goes into the battery, counted up; only plugged in: nothing. Never a peak of the drive. */
+    @Test fun chargingPower() {
+        val math = app.mg4dash.ui.DriftGaugeMath
+        assertEquals(7.2f, math.shownKw(-7.2f, plugged = true, charging = true), 0f)
+        assertEquals(0f, math.shownKw(-7.2f, plugged = true, charging = false), 0f)
+        assertEquals(0f, math.shownKw(1.1f, plugged = true, charging = true), 0f)
+        assertEquals(-30f, math.shownKw(-30f, plugged = false, charging = false), 0f)
+        assertEquals(0f, math.shownKw(null, plugged = true, charging = true), 0f)
+        val (_, page) = openDriving()
+        page.gauge.setSnapshotForTest(DriftGaugeTelemetry(kw = -87f, volts = 390f, amps = -223f, plugged = true, charging = true))
+        assertEquals(87f, page.gauge.currentShownKw, 0f)
     }
 
     /** No frame: along its four sides the gauge is the page itself. */
@@ -227,7 +280,8 @@ class SimpleDrivingGaugeTest {
     }
 
     @Test fun aGaugeTabOnEachSideAndTheUsualPanesStay() {
-        prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("simple_gauge", true).putBoolean("tutorial_shortcuts_seen", true).commit()
+        prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("tutorial_shortcuts_seen", true).commit()
+        PowerGaugeTextTest.choose(prefs, Gauge.ARC, Gauge.CONSUMPTION)
         val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
         controllers += c
         val a = c.get(); val root = a.window.decorView
@@ -236,7 +290,7 @@ class SimpleDrivingGaugeTest {
         assertEquals("one gauge on each side", 2, pages.size)
         assertTrue("closed until asked for", pages.none { it.isShown || it.pollingActive })
         assertTrue("Driving is still the first tab", SimpleHomeBench.texts(root).contains(a.getString(R.string.vh_drive_mode)))
-        assertEquals("the big dial for the driver, a simple gauge on the other side", listOf(GaugeKind.DIAL, GaugeKind.CONSUMPTION), pages.map { it.kind })
+        assertEquals("each side its own", listOf(GaugeKind.DIAL, GaugeKind.CONSUMPTION), pages.map { it.kind })
         val tabs = SimpleHomeBench.shown(root).filter { it.isClickable && it.contentDescription == a.getString(R.string.sg_tab) }.sortedBy { SimpleHomeBench.at(it).left }
         assertEquals(2, tabs.size)
         assertTrue("one on each side of the middle", SimpleHomeBench.at(tabs[0]).right < 960 && SimpleHomeBench.at(tabs[1]).left > 960)
@@ -247,7 +301,8 @@ class SimpleDrivingGaugeTest {
     }
 
     @Test fun pollingStopsOnAnotherTab() {
-        prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("simple_gauge", true).putBoolean("simple_gauge_sweep", false).putBoolean("tutorial_shortcuts_seen", true).commit()
+        prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("tutorial_shortcuts_seen", true).commit()
+        PowerGaugeTextTest.choose(prefs, Gauge.ARC, null)
         val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
         try {
             val a = c.get()
@@ -270,13 +325,9 @@ class SimpleDrivingGaugeTest {
         }
     }
 
-    @Test fun usualPaneUnlessChosenAndNothingMovesByDefault() {
-        assertFalse("off by default", prefs.simpleGauge)
-        val (a, page) = openDriving()
-        for (mode in listOf(6, 2, 3, 4, 7)) {
-            bench.car.value = bench.car.value.copy(driveMode = mode); bench.idle()
-            assertEquals(app.mg4dash.ui.DriftGaugeThemes.FxLevel.OFF, page.activeTheme().fxLevel)
-        }
+    @Test fun usualPaneUnlessChosen() {
+        for (p in GaugePlace.entries) assertTrue("off by default", set.spot(p).gauges.isEmpty())
+        val (a, _) = openDriving()
         prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("tutorial_shortcuts_seen", true).commit()
         val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
         controllers += c

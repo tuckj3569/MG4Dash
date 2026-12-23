@@ -519,10 +519,7 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
             }
             if (tile == Tile.CLUSTER) {
                 close(now = false)
-                if (activity != null) app.mg4dash.settings.ClusterWindow.show(activity)
-                else ctx.startActivity(android.content.Intent(ctx, app.mg4dash.settings.SettingsActivity::class.java)
-                    .putExtra(app.mg4dash.settings.SettingsActivity.EXTRA_OPEN, app.mg4dash.settings.SettingsActivity.OPEN_CLUSTER)
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                GaugePopup.open(activity ?: ctx)
                 return
             }
             ShortcutTiles.settingsAction(tile)?.let { action ->

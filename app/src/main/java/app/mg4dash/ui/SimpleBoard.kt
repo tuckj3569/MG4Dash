@@ -172,6 +172,12 @@ internal class SimpleBoard(private val a: PageActivity) {
     }
 }
 
+/** The width and height of an outside pane of a Simple page, its tabs left out. The bar there is always the wide one, 4 dp of it over the margin. */
+internal fun simplePaneSize(a: android.app.Activity): Pair<Int, Int> {
+    val kit = Kit(a); val screen = a.resources.displayMetrics
+    return (screen.widthPixels - kit.dp(16 + 12 - 4) - kit.dp(Dock.WIDE_BAR_DP) - 3 * kit.dp(SimpleHome.GAP)) / 3 to screen.heightPixels - kit.dp(12 + 12) - kit.dp(SimpleHome.BAR) - kit.dp(SimpleHome.GAP)
+}
+
 /** Tab selection shared with the home pane, over the panel outline chosen in Settings. */
 internal fun simpleTab(view: View, icon: ImageView, text: TextView, on: Boolean) {
     val c = view.context

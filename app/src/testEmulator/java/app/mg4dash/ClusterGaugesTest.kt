@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
-import app.mg4dash.cluster.ClusterConsUnit
 import app.mg4dash.cluster.ClusterGaugeKind
 import app.mg4dash.cluster.ClusterGaugeView
 import app.mg4dash.cluster.ClusterHardware
@@ -15,16 +14,18 @@ import app.mg4dash.cluster.ClusterPolicy
 import app.mg4dash.cluster.ClusterPolicy.DisplayInfo
 import app.mg4dash.cluster.ClusterPolicy.JoystickStepper
 import app.mg4dash.cluster.ClusterTab
-import app.mg4dash.settings.ClusterWindow
-import app.mg4dash.system.Firmware
 import app.mg4dash.system.Prefs
 import app.mg4dash.system.Profiles
 import app.mg4dash.ui.DriftGaugeThemes
+import app.mg4dash.ui.Gauge
+import app.mg4dash.ui.GaugeLook
+import app.mg4dash.ui.GaugePlace
+import app.mg4dash.ui.ColourTheme
+import app.mg4dash.ui.GaugeSet
 import app.mg4dash.ui.ShortcutTiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -36,8 +37,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowDialog
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +44,8 @@ import java.util.concurrent.TimeUnit
 class ClusterGaugesTest {
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     private val prefs get() = Prefs(ctx)
+    private val set get() = GaugeSet(prefs)
+    private val spot get() = set.spot(GaugePlace.CLUSTER)
 
     @Before fun clean() {
         prefs.raw.edit().clear().commit()
@@ -84,52 +85,16 @@ class ClusterGaugesTest {
         assertEquals(ClusterPolicy.Placement(20, 0, 260), ClusterPolicy.placement(300, 260))
     }
 
-    @Test fun visibilityPolicyRespectsTabsReverseScreenMaintenanceAndCharging() {
-        assertNull(ClusterPolicy.resolveVisibleGauge(
-            navTakeover = false, navGauge = ClusterGaugeKind.DRIFT_POWER, mediaGauge = null,
-            alwaysShow = false, chargeAuto = true, charging = false,
-            tab = ClusterTab.NAVIGATION, gearRaw = 4, screenOn = true, maintenance = false,
-        ))
-        assertEquals(ClusterGaugeKind.DRIFT_POWER, ClusterPolicy.resolveVisibleGauge(
-            navTakeover = true, navGauge = ClusterGaugeKind.DRIFT_POWER, mediaGauge = null,
-            alwaysShow = false, chargeAuto = true, charging = false,
-            tab = ClusterTab.NAVIGATION, gearRaw = 4, screenOn = true, maintenance = false,
-        ))
-        assertNull(ClusterPolicy.resolveVisibleGauge(
-            navTakeover = true, navGauge = ClusterGaugeKind.DRIFT_POWER, mediaGauge = null,
-            alwaysShow = false, chargeAuto = true, charging = false,
-            tab = ClusterTab.TRIP_COMPUTER, gearRaw = 4, screenOn = true, maintenance = false,
-        ))
-        assertNull(ClusterPolicy.resolveVisibleGauge(
-            navTakeover = true, navGauge = ClusterGaugeKind.DRIFT_POWER, mediaGauge = null,
-            alwaysShow = true, chargeAuto = true, charging = false,
-            tab = ClusterTab.NAVIGATION, gearRaw = ClusterPolicy.GEAR_REVERSE, screenOn = true, maintenance = false,
-        ))
-        assertNull(ClusterPolicy.resolveVisibleGauge(
-            navTakeover = true, navGauge = ClusterGaugeKind.DRIFT_POWER, mediaGauge = null,
-            alwaysShow = true, chargeAuto = true, charging = false,
-            tab = ClusterTab.NAVIGATION, gearRaw = 4, screenOn = false, maintenance = false,
-        ))
-        assertNull(ClusterPolicy.resolveVisibleGauge(
-            navTakeover = true, navGauge = ClusterGaugeKind.DRIFT_POWER, mediaGauge = null,
-            alwaysShow = true, chargeAuto = true, charging = false,
-            tab = ClusterTab.NAVIGATION, gearRaw = 4, screenOn = true, maintenance = true,
-        ))
-        assertEquals(ClusterGaugeKind.CHARGING, ClusterPolicy.resolveVisibleGauge(
-            navTakeover = true, navGauge = ClusterGaugeKind.DRIFT_POWER, mediaGauge = null,
-            alwaysShow = false, chargeAuto = true, charging = true,
-            tab = ClusterTab.NAVIGATION, gearRaw = 1, screenOn = true, maintenance = false,
-        ))
-        assertEquals(ClusterGaugeKind.TYRES, ClusterPolicy.resolveVisibleGauge(
-            navTakeover = true, navGauge = ClusterGaugeKind.DRIFT_POWER, mediaGauge = ClusterGaugeKind.TYRES,
-            alwaysShow = false, chargeAuto = true, charging = false,
-            tab = ClusterTab.MEDIA, gearRaw = 4, screenOn = true, maintenance = false,
-        ))
-        assertEquals(ClusterGaugeKind.BATTERY, ClusterPolicy.resolveVisibleGauge(
-            navTakeover = true, navGauge = ClusterGaugeKind.BATTERY, mediaGauge = null,
-            alwaysShow = true, chargeAuto = true, charging = false,
-            tab = null, gearRaw = 4, screenOn = true, maintenance = false,
-        ))
+    /** The driver's gauge on the Navigation tab only, the charge's while charging; the car's own page in reverse, screen off, in maintenance. */
+    @Test fun shownOnTheNavigationTabOnly() {
+        fun shown(on: Boolean = true, charging: Boolean = false, tab: ClusterTab? = ClusterTab.NAVIGATION, gear: Int? = 4, screen: Boolean = true, maintenance: Boolean = false) =
+            ClusterPolicy.resolveVisibleGauge(on, ClusterGaugeKind.BATTERY, charging, tab, gear, screen, maintenance)
+        assertEquals(ClusterGaugeKind.BATTERY, shown())
+        assertEquals(ClusterGaugeKind.BATTERY, shown(gear = null))
+        assertEquals(ClusterGaugeKind.CHARGING, shown(charging = true, gear = 1))
+        for (tab in ClusterTab.entries + null) if (tab != ClusterTab.NAVIGATION) for (charging in listOf(false, true)) assertNull("$tab", shown(charging = charging, tab = tab))
+        assertNull(shown(on = false)); assertNull(shown(on = false, charging = true))
+        assertNull(shown(gear = ClusterPolicy.GEAR_REVERSE)); assertNull(shown(screen = false)); assertNull(shown(maintenance = true))
     }
 
     @Test fun readySignalsOrderMatchesSaicHandshake() {
@@ -155,162 +120,64 @@ class ClusterGaugesTest {
         assertNull(stepper.onKey(JoystickStepper.KEY_DOWN, down = true, longPress = true, nowMs = 1600L))
         assertNull(stepper.onKey(JoystickStepper.KEY_DOWN, down = false, longPress = false, nowMs = 1800L))
 
-        assertTrue(JoystickStepper.canStep(ClusterPolicy.SWC_MODE_CLUSTER, true, true, false))
-        assertFalse(JoystickStepper.canStep(0, true, true, false))
-        assertFalse(JoystickStepper.canStep(2, true, true, false))
-        assertFalse(JoystickStepper.canStep(ClusterPolicy.SWC_MODE_CLUSTER, false, true, false))
-        assertFalse(JoystickStepper.canStep(ClusterPolicy.SWC_MODE_CLUSTER, true, false, false))
-        assertFalse(JoystickStepper.canStep(ClusterPolicy.SWC_MODE_CLUSTER, true, true, true))
+        val focus = ClusterPolicy.SWC_MODE_CLUSTER
+        assertTrue(JoystickStepper.canStep(focus, gaugeVisible = true, chargingOverride = false))
+        for (other in listOf(null, 0, 2)) assertFalse(JoystickStepper.canStep(other, gaugeVisible = true, chargingOverride = false))
+        assertFalse(JoystickStepper.canStep(focus, gaugeVisible = false, chargingOverride = false))
+        assertFalse(JoystickStepper.canStep(focus, gaugeVisible = true, chargingOverride = true))
     }
 
-    @Test fun logarithmicGaugeMathAndAutoScaling() {
-        assertEquals(0f, ClusterPolicy.powerArcFraction(0f, 170f), 0.001f)
-        assertTrue(ClusterPolicy.powerArcFraction(40f, 170f) in 0.35f..0.65f)
-        assertTrue(ClusterPolicy.powerArcFraction(-20f, 170f) in -0.75f..-0.45f)
-        assertEquals(1f, ClusterPolicy.powerArcFraction(500f, 170f), 0.001f)
-        assertEquals(-1f, ClusterPolicy.powerArcFraction(-120f, 170f), 0.001f)
-
-        assertNull(ClusterPolicy.instantWhPerUnit(10f, 3f, miles = false))
-        assertNull(ClusterPolicy.instantWhPerUnit(-10f, 50f, miles = false))
-        assertEquals(200f, ClusterPolicy.instantWhPerUnit(10f, 50f, miles = false)!!, 0.1f)
-        assertEquals(321.87f, ClusterPolicy.instantWhPerUnit(10f, 50f, miles = true)!!, 0.2f)
-
-        assertEquals(150, ClusterPolicy.effectiveMaxKw(0, 150, 90f))
-        assertEquals(170, ClusterPolicy.effectiveMaxKw(0, 150, 162f))
-        assertEquals(320, ClusterPolicy.effectiveMaxKw(0, 150, 260f))
-        assertEquals(200, ClusterPolicy.effectiveMaxKw(200, 150, 310f))
-
-        assertEquals("18.4", ClusterPolicy.formatConsumption(184f, ClusterConsUnit.KWH_PER_100, Locale.US))
-        assertEquals("184", ClusterPolicy.formatConsumption(184f, ClusterConsUnit.WH_PER_DIST, Locale.US))
+    /** Up and down on the wheel's stick: the gauges ticked for the cluster, round and round, and no other. */
+    @Test fun theStickGoesThroughTheChosenOnes() {
+        assertEquals("nothing chosen, nothing to go through", null, ClusterOverlayController.cycleGauge(ctx, +1))
+        spot.on = true; set.gauges = listOf(Gauge.TWIN); assertNull("only one", ClusterOverlayController.cycleGauge(ctx, +1))
+        set.gauges = listOf(Gauge.TYRES, Gauge.TWIN, Gauge.HAND); spot.now = Gauge.HAND; set.spot(GaugePlace.DRIVER).apply { on = true; now = Gauge.TWIN }
+        assertEquals(listOf(Gauge.TWIN, Gauge.TYRES, Gauge.HAND), List(3) { ClusterOverlayController.cycleGauge(ctx, +1) })
+        assertEquals(Gauge.TYRES, ClusterOverlayController.cycleGauge(ctx, -1))
+        assertEquals("the last one is there again", Gauge.TYRES, spot.now)
+        assertEquals("the sides are not touched", Gauge.TWIN, set.spot(GaugePlace.DRIVER).now)
     }
 
-    @Test fun drivingGaugeCycleWrapsCleanly() {
-        assertEquals(ClusterGaugeKind.DRIFT_LITE, ClusterGaugeKind.next(ClusterGaugeKind.DRIFT_POWER, +1))
-        assertEquals(ClusterGaugeKind.POWER, ClusterGaugeKind.next(ClusterGaugeKind.DRIFT_LITE, +1))
-        assertEquals(ClusterGaugeKind.CONSUMPTION, ClusterGaugeKind.next(ClusterGaugeKind.POWER, +1))
-        assertEquals(ClusterGaugeKind.BATTERY, ClusterGaugeKind.next(ClusterGaugeKind.CONSUMPTION, +1))
-        assertEquals(ClusterGaugeKind.TYRES, ClusterGaugeKind.next(ClusterGaugeKind.BATTERY, +1))
-        assertEquals("a choice saved under its first name is kept", ClusterGaugeKind.BATTERY, ClusterGaugeKind.fromIdOrNull("battery_cabin"))
-        assertEquals(ClusterGaugeKind.BATTERY, ClusterGaugeKind.fromId("battery_cabin"))
-        assertEquals(ClusterGaugeKind.DRIFT_POWER, ClusterGaugeKind.next(ClusterGaugeKind.TYRES, +1))
-        assertEquals(ClusterGaugeKind.TYRES, ClusterGaugeKind.next(ClusterGaugeKind.DRIFT_POWER, -1))
-    }
-
+    /** On the instruments' black and nothing else around, whatever the gauge, the colours and the drive mode. */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun everyGaugeAndDriveModeRendersToClusterCanvasWithoutError() {
-        val baseSnap = ClusterHardware.demoSnapshot(ctx, 170)
+    fun everyGaugeOnTheClusterBlack() {
         val view = ClusterGaugeView(ctx)
-        view.measure(
-            View.MeasureSpec.makeMeasureSpec(260, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(260, View.MeasureSpec.EXACTLY),
-        )
-        view.layout(0, 0, 260, 260)
-
-        for (kind in ClusterGaugeKind.values()) {
-            val bmp = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            view.bind(kind, baseSnap, animateMs = 0L)
-            view.draw(canvas)
-            assertEquals("gauge $kind painted cluster background", ClusterGaugeView.CLUSTER_BG, bmp.getPixel(2, 2))
-            bmp.recycle()
+        val exact = View.MeasureSpec.makeMeasureSpec(260, View.MeasureSpec.EXACTLY)
+        view.measure(exact, exact); view.layout(0, 0, 260, 260)
+        val bmp = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888)
+        fun check(kind: ClusterGaugeKind, snap: app.mg4dash.cluster.ClusterSnapshot, at: String) {
+            bmp.eraseColor(0); view.bind(kind, snap, animateMs = 0L); view.draw(Canvas(bmp))
+            for ((x, y) in listOf(2 to 2, 257 to 2, 2 to 257, 257 to 257)) assertEquals(at, ClusterGaugeView.CLUSTER_BG, bmp.getPixel(x, y))
+            assertTrue("$at: drawn", (0 until 260 step 4).any { x -> (0 until 260 step 4).any { y -> bmp.getPixel(x, y) != ClusterGaugeView.CLUSTER_BG } })
         }
-
-        // Verify all 5 Drive Mode layouts on DRIFT_POWER (high-fidelity DriftPowerGaugeView clusterMode)
-        val dumpDir = System.getenv("CLUSTER_DUMP_DIR")?.takeIf { it.isNotBlank() }?.let { java.io.File(it).apply { mkdirs() } }
-        val modeCases = listOf(
-            Triple("normal", DriftGaugeThemes.MODE_NORMAL, 42.6f),
-            Triple("eco", DriftGaugeThemes.MODE_ECO, 14.2f),
-            Triple("sport", DriftGaugeThemes.MODE_SPORT, 148.5f),
-            Triple("snow", DriftGaugeThemes.MODE_SNOW, 26.8f),
-            Triple("custom", DriftGaugeThemes.MODE_CUSTOM, 134.0f),
-        )
-        for ((tag, mode, kw) in modeCases) {
-            val snap = baseSnap.copy(
-                driveMode = mode,
-                powerKw = kw,
-                packVolts = 352.4f,
-                packAmps = kw * 1000f / 352.4f,
-                driftTheme = DriftGaugeThemes.modeFor(mode).toResolved(),
-            )
-            // Hi-Fi Drift Power
-            val bmp = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            view.bind(ClusterGaugeKind.DRIFT_POWER, snap, animateMs = 0L)
-            view.draw(canvas)
-            assertEquals("driveMode $mode (Hi-Fi) painted cluster background", ClusterGaugeView.CLUSTER_BG, bmp.getPixel(2, 2))
-            if (dumpDir != null) {
-                java.io.File(dumpDir, "cluster_hifi_$tag.png").outputStream().use {
-                    bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
-                }
-            }
-            bmp.recycle()
-
-            // Lite Drift Power
-            val liteBmp = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888)
-            view.bind(ClusterGaugeKind.DRIFT_LITE, snap, animateMs = 0L)
-            view.draw(Canvas(liteBmp))
-            assertEquals("driveMode $mode (Lite) painted cluster background", ClusterGaugeView.CLUSTER_BG, liteBmp.getPixel(2, 2))
-            liteBmp.recycle()
-        }
-        // Also verify Custom + HV Pack + FX off renders cleanly
-        val hvSnap = baseSnap.copy(
-            driveMode = DriftGaugeThemes.MODE_CUSTOM,
-            powerKw = -32.4f,
-            packVolts = 368.8f,
-            packAmps = -88f,
-            showHvPack = true,
-            driftTheme = DriftGaugeThemes.modeFor(DriftGaugeThemes.MODE_CUSTOM).toResolved(),
-        )
-        val hvBmp = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888)
-        view.bind(ClusterGaugeKind.DRIFT_POWER, hvSnap, animateMs = 0L)
-        view.draw(Canvas(hvBmp))
-        assertEquals(ClusterGaugeView.CLUSTER_BG, hvBmp.getPixel(2, 2))
-        if (dumpDir != null) {
-            java.io.File(dumpDir, "cluster_hifi_custom_hv_regen.png").outputStream().use {
-                hvBmp.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
-        }
-        hvBmp.recycle()
+        val base = ClusterHardware.demoSnapshot(ctx, spot, 0L)
+        for (kind in ClusterGaugeKind.entries) check(kind, base, "$kind")
+        for (g in Gauge.entries) for (c in ColourTheme.entries) for ((mode, kw) in listOf(DriftGaugeThemes.MODE_ECO to -32.4f, DriftGaugeThemes.MODE_SPORT to 148.5f))
+            check(g.onCluster, base.copy(driveMode = mode, powerKw = kw, driftTheme = GaugeLook().with(c).theme(g, mode)), "$g $c $mode $kw")
+        bmp.recycle()
     }
 
-    @Test fun shortcutTileAndWindowToggleNavigationTakeover() {
+    @Test fun shortcutTileAndPopup() {
         assertFalse("off by default", prefs.clusterNavTakeover)
+        set.gauges = listOf(Gauge.CHRONO, Gauge.BATTERY); assertFalse("chosen is not on", prefs.clusterNavTakeover)
         val before = ShortcutTiles.read(ctx, ShortcutTiles.Tile.CLUSTER)
-        assertTrue(before.available)
-        assertFalse(before.inverted)
+        assertTrue(before.available); assertFalse(before.inverted)
 
         ShortcutTiles.act(ctx, ShortcutTiles.Tile.CLUSTER, before)
         shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
         assertTrue(prefs.clusterNavTakeover)
-
-        val after = ShortcutTiles.read(ctx, ShortcutTiles.Tile.CLUSTER)
-        assertTrue(after.inverted)
+        assertEquals("the same gauges come back", listOf(Gauge.CHRONO, Gauge.BATTERY), spot.gauges)
+        assertTrue(ShortcutTiles.read(ctx, ShortcutTiles.Tile.CLUSTER).inverted)
 
         val a = Robolectric.buildActivity(Activity::class.java).setup().get()
         a.setTheme(R.style.Theme_MG4Launcher)
-        ClusterWindow.show(a)
-        shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
-        val dialog = ShadowDialog.getLatestDialog()
-        assertNotNull(dialog)
-        assertTrue(dialog.isShowing)
-        dialog.dismiss()
+        app.mg4dash.ui.GaugePopup.open(a)
+        assertEquals("over the Vehicle page", app.mg4dash.pages.VehicleActivity::class.java.name, shadowOf(a).nextStartedActivity.component!!.className)
 
-        // Default nav gauge is DRIFT_POWER (Hi-Fi), cycling +1 moves to DRIFT_LITE (Lite)
-        val next = ClusterOverlayController.cycleGauge(ctx, +1)
-        assertEquals(ClusterGaugeKind.DRIFT_LITE, next)
-        assertEquals(ClusterGaugeKind.DRIFT_LITE.id, prefs.clusterNavGauge)
-
-        for (k in listOf(
-            "cluster_nav_takeover", "cluster_nav_gauge", "cluster_media_gauge",
-            "cluster_wheel_cycle", "cluster_charge_auto", "cluster_power_max",
-            "cluster_power_learned", "cluster_use_hp", "cluster_cons_unit",
-            "cluster_refresh_ms", "cluster_always_show",
-        )) {
-            assertTrue("key $k must be classified", Profiles.classified(k))
+        spot.now = Gauge.BATTERY
+        for (k in prefs.raw.all.keys.filter { it.startsWith("cluster_") } + "cluster_power_learned") {
+            assertTrue("key $k must be classified", Profiles.classified(k)); assertFalse("$k: the car's, not the driver's", Profiles.isPersonal(k))
         }
-        assertTrue(ClusterPolicy.isHardwareSupported(Firmware.Gen.SWI133, false, false))
-        assertTrue(ClusterPolicy.isHardwareSupported(Firmware.Gen.SWI173, true, false))
-        assertFalse(ClusterPolicy.isHardwareSupported(Firmware.Gen.SWI69, false, false))
     }
 }

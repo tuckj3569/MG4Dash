@@ -23,41 +23,24 @@ import android.view.View
 import android.view.WindowManager
 import app.mg4dash.BuildConfig
 import app.mg4dash.car.ReadyState
-import app.mg4dash.system.Firmware
 import app.mg4dash.system.Log
 import app.mg4dash.system.Maintenance
 import app.mg4dash.system.Prefs
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlin.math.roundToInt
-
-/** Live state observed by [app.mg4dash.settings.ClusterWindow] for status display & live preview. */
-data class ClusterLiveState(
-    val attached: Boolean = false,
-    val backgroundActive: Boolean = false,
-    val displayId: Int? = null,
-    val displayWidth: Int = 0,
-    val displayHeight: Int = 0,
-    val hostApp: String? = null,
-    val supported: Boolean = false,
-    val currentTab: ClusterTab? = null,
-    val visibleGauge: ClusterGaugeKind? = null,
-    val snapshot: ClusterSnapshot = ClusterSnapshot(),
-)
+import app.mg4dash.ui.Gauge
+import app.mg4dash.ui.GaugePlace
+import app.mg4dash.ui.GaugeSpot
 
 @SuppressLint("StaticFieldLeak")
 object ClusterOverlayController {
     private const val TAG = "ClusterGauges"
     private const val READY_DELAY_MS = 2_500L
     private const val YIELD_REFRESH_MS = 30_000L
+    private const val REFRESH_MS = 500L
     private val RETRY_DELAYS_MS = longArrayOf(1_500L, 4_000L, 9_000L)
 
     private val main = Handler(Looper.getMainLooper())
     private val workerThread by lazy { HandlerThread("mg4-cluster").apply { start() } }
     private val io by lazy { Handler(workerThread.looper) }
-
-    private val _live = MutableStateFlow(ClusterLiveState())
-    val live: StateFlow<ClusterLiveState> = _live
 
     @Volatile private var appContext: Context? = null
     @Volatile private var running = false
@@ -79,9 +62,7 @@ object ClusterOverlayController {
     private var smoothedKw: Float? = null
     private var lastKwAtMs = 0L
     private var lastYieldNavMs = 0L
-    private var lastYieldMediaMs = 0L
     private var yieldedNav = false
-    private var yieldedMedia = false
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {
@@ -101,10 +82,7 @@ object ClusterOverlayController {
     fun start(context: Context) {
         val app = context.applicationContext
         appContext = app
-        if (Maintenance.blocks(app, TAG)) {
-            refreshStatusSnapshot(app)
-            return
-        }
+        if (Maintenance.blocks(app, TAG)) return
         sync("start")
     }
 
@@ -127,7 +105,7 @@ object ClusterOverlayController {
         val app = appContext ?: return
         main.post {
             val prefs = Prefs(app)
-            val wanted = !Maintenance.on(app) && (prefs.clusterNavTakeover || prefs.clusterMediaGauge != ClusterGaugeKind.NONE)
+            val wanted = !Maintenance.on(app) && prefs.clusterNavTakeover
             if (wanted) {
                 registerDisplays(app)
                 attachIfPresent(app, reason)
@@ -141,52 +119,25 @@ object ClusterOverlayController {
                 unregisterDisplays(app)
                 stopPolling(app)
                 detach(reason)
-                refreshStatusSnapshot(app)
             }
         }
     }
 
-    /** Cycles the active cluster gauge (+1 next, -1 previous) from UI or steering wheel. */
-    fun cycleGauge(context: Context, step: Int): ClusterGaugeKind {
+    /** The next gauge of the cluster's own set (+1) or the one before (−1), from the steering wheel; null when there is one only. */
+    fun cycleGauge(context: Context, step: Int): Gauge? {
         val app = context.applicationContext
         appContext = app
-        val prefs = Prefs(app)
-        val tab = _live.value.currentTab
-        val onMedia = tab == ClusterTab.MEDIA && prefs.clusterMediaGauge != ClusterGaugeKind.NONE
-        val current = if (onMedia) {
-            ClusterGaugeKind.fromId(prefs.clusterMediaGauge)
-        } else {
-            ClusterGaugeKind.fromId(prefs.clusterNavGauge)
-        }
-        val next = ClusterGaugeKind.next(current, step)
-        if (onMedia) prefs.clusterMediaGauge = next.id else prefs.clusterNavGauge = next.id
-        Log.i(TAG, "cycled gauge (${if (onMedia) "media" else "nav"}): ${current.id} -> ${next.id}")
+        val next = GaugeSpot(Prefs(app), GaugePlace.CLUSTER).step(step) ?: return null
+        Log.i(TAG, "cycled gauge: ${next.id}")
         nudge()
         return next
     }
 
     /** Triggers an immediate telemetry refresh & redraw (e.g., after a setting or drive mode change). */
     fun nudge() {
-        val app = appContext ?: return
-        if (running) {
-            io.post {
-                io.removeCallbacks(tick)
-                io.post(tick)
-            }
-        } else {
-            refreshStatusSnapshot(app)
-        }
-    }
-
-    /** Manually re-sends SAIC's cluster "image ready" handshake (useful if the cluster stayed on stock UI). */
-    fun resendReadyNow(context: Context, onDone: (Boolean) -> Unit = {}) {
-        val app = context.applicationContext
-        io.post {
-            val tab = ClusterPolicy.effectiveTab(ClusterHardware.readClusterTab(), lastTabRaw, SystemClock.elapsedRealtime() - lastTabAtMs)
-                ?: ClusterTab.NAVIGATION
-            val target = if (ClusterPolicy.readySignalsFor(tab) != null) tab else ClusterTab.NAVIGATION
-            val ok = ClusterHardware.sendReadySignal(target, "manual")
-            main.post { onDone(ok) }
+        if (running) io.post {
+            io.removeCallbacks(tick)
+            io.post(tick)
         }
     }
 
@@ -202,61 +153,15 @@ object ClusterOverlayController {
         appContext = app
         val step = stepper.onKey(keyCode, down, longPress, SystemClock.elapsedRealtime()) ?: return
         io.post {
-            val prefs = Prefs(app)
             val mode = swcFunction ?: ClusterHardware.readSwcFocus()
             val canMove = ClusterPolicy.JoystickStepper.canStep(
                 swcMode = mode,
                 gaugeVisible = currentlyVisible != null,
-                wheelCycleEnabled = prefs.clusterWheelCycle,
                 chargingOverride = currentlyChargingOverride,
             )
             if (!canMove) return@post
             cycleGauge(app, step)
         }
-    }
-
-    /** Refreshes diagnostic + preview snapshot even when cluster takeover is currently off. */
-    fun refreshStatusSnapshot(context: Context) {
-        val app = context.applicationContext
-        appContext = app
-        io.post {
-            val display = ClusterHardware.findClusterDisplay(app)
-            val size = Point().also { display?.getRealSize(it) }
-            val host = ClusterHardware.clusterHostApp(app)
-            val tab = ClusterTab.fromValue(ClusterHardware.readClusterTab())
-            val prefs = Prefs(app)
-            val maxKw = ClusterPolicy.effectiveMaxKw(prefs.clusterPowerMax, prefs.clusterPowerLearned)
-            val snap = if (!BuildConfig.MOCK) {
-                ClusterHardware.readTelemetry(app, maxKw)
-            } else {
-                animatedDemoSnapshot(app, maxKw, SystemClock.elapsedRealtime())
-            }
-            _live.value = ClusterLiveState(
-                attached = view != null,
-                backgroundActive = running,
-                displayId = display?.displayId,
-                displayWidth = size.x,
-                displayHeight = size.y,
-                hostApp = host,
-                supported = ClusterPolicy.isHardwareSupported(Firmware.gen, host != null, display != null),
-                currentTab = tab,
-                visibleGauge = currentlyVisible,
-                snapshot = snap,
-            )
-        }
-    }
-
-    private fun animatedDemoSnapshot(app: Context, maxKw: Int, nowMs: Long): ClusterSnapshot {
-        val t = nowMs / 1000.0
-        val waveKw = (kotlin.math.sin(t * 0.55) * 46.0 + kotlin.math.sin(t * 1.35) * 22.0 + 24.0).toFloat().coerceIn(-45f, 150f)
-        val waveSpd = (68.0 + kotlin.math.sin(t * 0.35) * 34.0).toFloat().coerceIn(0f, 130f)
-        val volts = 358f - waveKw * 0.14f
-        return ClusterHardware.demoSnapshot(app, maxKw).copy(
-            powerKw = waveKw,
-            speedKmh = waveSpd,
-            packVolts = volts,
-            packAmps = waveKw * 1000f / volts,
-        )
     }
 
     // ── Display & overlay window management (main thread) ──
@@ -281,8 +186,7 @@ object ClusterOverlayController {
 
     private fun verifyAttached(reason: String) {
         val app = appContext ?: return
-        val prefs = Prefs(app)
-        if (Maintenance.on(app) || (!prefs.clusterNavTakeover && prefs.clusterMediaGauge == ClusterGaugeKind.NONE)) return
+        if (Maintenance.on(app) || !Prefs(app).clusterNavTakeover) return
         val display = ClusterHardware.findClusterDisplay(app) ?: return
         val v = view
         if (v == null || !v.isAttachedToWindow || attachedDisplayId != display.displayId) {
@@ -371,7 +275,7 @@ object ClusterOverlayController {
             running = false
             io.removeCallbacks(tick)
             io.removeCallbacks(delayedReady)
-            releaseYields(app)
+            releaseYield(app)
         }
     }
 
@@ -389,10 +293,10 @@ object ClusterOverlayController {
             val app = appContext ?: return
             val now = SystemClock.elapsedRealtime()
             val prefs = Prefs(app)
-            val refreshMs = prefs.clusterRefreshMs.coerceIn(250, 1000).toLong()
+            val spot = GaugeSpot(prefs, GaugePlace.CLUSTER)
 
             if (Maintenance.on(app)) {
-                releaseYields(app)
+                releaseYield(app)
                 main.post { detach("maintenance") }
                 return
             }
@@ -407,53 +311,42 @@ object ClusterOverlayController {
             val power = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
             val screenOn = power?.isInteractive != false
 
-            val baseMaxKw = ClusterPolicy.effectiveMaxKw(prefs.clusterPowerMax, prefs.clusterPowerLearned)
             val rawSnap = if (!BuildConfig.MOCK) {
-                ClusterHardware.readTelemetry(app, baseMaxKw)
+                ClusterHardware.readTelemetry(app, spot)
             } else {
-                animatedDemoSnapshot(app, baseMaxKw, now)
+                ClusterHardware.demoSnapshot(app, spot, now)
             }
 
-            // Smooth power for crisp readable arcs and learn vehicle peak kW when set to Auto
+            // Smoothed to be read; a power past the scale widens it, here and on the Vehicle page
             val kw = rawSnap.powerKw
+            var scale = rawSnap.scale
             if (kw != null && kw.isFinite()) {
                 smoothedKw = ClusterPolicy.smooth(smoothedKw, kw, now - lastKwAtMs)
                 lastKwAtMs = now
-                if (prefs.clusterPowerMax == 0 && kw > prefs.clusterPowerLearned) {
-                    val nextCap = ClusterPolicy.effectiveMaxKw(0, prefs.clusterPowerLearned, kw)
-                    if (nextCap > prefs.clusterPowerLearned) {
-                        prefs.clusterPowerLearned = nextCap
-                        Log.i(TAG, "learned peak power ceiling: $nextCap kW (peak ${kw.roundToInt()} kW)")
-                    }
+                if (!BuildConfig.MOCK && !rawSnap.charging) scale.widenFor(kw).takeIf { it.maxDrawKw > scale.maxDrawKw }?.let {
+                    scale = scale.copy(maxDrawKw = it.maxDrawKw)
+                    prefs.raw.edit().putFloat("power_scale_kw", scale.maxDrawKw).apply()
                 }
             } else if (now - lastKwAtMs > 3_000L) {
                 smoothedKw = null
             }
+            val snap = rawSnap.copy(powerKw = smoothedKw, scale = scale)
 
-            val finalMaxKw = ClusterPolicy.effectiveMaxKw(prefs.clusterPowerMax, prefs.clusterPowerLearned)
-            val snap = rawSnap.copy(powerKw = smoothedKw, maxKw = finalMaxKw)
-
-            val navGauge = ClusterGaugeKind.fromId(prefs.clusterNavGauge)
-            val mediaGauge = ClusterGaugeKind.fromIdOrNull(prefs.clusterMediaGauge)
             val visibleKind = ClusterPolicy.resolveVisibleGauge(
-                navTakeover = prefs.clusterNavTakeover,
-                navGauge = navGauge,
-                mediaGauge = mediaGauge,
-                alwaysShow = prefs.clusterAlwaysShow,
-                chargeAuto = prefs.clusterChargeAuto,
+                on = prefs.clusterNavTakeover,
+                gauge = (spot.now ?: Gauge.ARC).onCluster,
                 charging = snap.charging,
                 tab = tab,
                 gearRaw = gearRaw,
                 screenOn = screenOn,
                 maintenance = false,
             )
-            val chargeOverride = visibleKind == ClusterGaugeKind.CHARGING && snap.charging && prefs.clusterChargeAuto
 
-            // Maintain harmless MG4Link yield broadcasts while taking over Navigation or Media
-            syncYields(app, prefs.clusterNavTakeover, mediaGauge != null, now)
+            // Maintain harmless MG4Link yield broadcasts while taking over Navigation
+            syncYield(app, prefs.clusterNavTakeover, now)
 
             if (tab != prevTab || visibleKind != prevVisible) {
-                Log.i(TAG, "tab=${tab?.name ?: "?"} -> gauge=${visibleKind?.id ?: "stock"}")
+                Log.i(TAG, "tab=${tab?.name ?: "?"} -> gauge=${visibleKind?.name ?: "stock"}")
                 if (tab != null && visibleKind != null && ClusterPolicy.readySignalsFor(tab) != null) {
                     ClusterHardware.sendReadySignal(tab, "tab ${tab.name}")
                 }
@@ -462,71 +355,33 @@ object ClusterOverlayController {
             }
 
             currentlyVisible = visibleKind
-            currentlyChargingOverride = chargeOverride
+            currentlyChargingOverride = visibleKind == ClusterGaugeKind.CHARGING
 
-            val display = ClusterHardware.findClusterDisplay(app)
-            val size = Point().also { display?.getRealSize(it) }
-            val host = ClusterHardware.clusterHostApp(app)
-            _live.value = ClusterLiveState(
-                attached = view != null,
-                backgroundActive = running,
-                displayId = display?.displayId,
-                displayWidth = size.x,
-                displayHeight = size.y,
-                hostApp = host,
-                supported = ClusterPolicy.isHardwareSupported(Firmware.gen, host != null, display != null),
-                currentTab = tab,
-                visibleGauge = visibleKind,
-                snapshot = snap,
-            )
-
-            val animMs = (refreshMs * 0.75).toLong().coerceIn(180L, 650L)
             main.post {
                 val v = view ?: return@post
                 if (visibleKind == null) {
                     v.visibility = View.INVISIBLE
                 } else {
                     v.visibility = View.VISIBLE
-                    v.bind(visibleKind, snap, animMs)
+                    v.bind(visibleKind, snap)
                 }
             }
 
-            io.postDelayed(this, refreshMs)
+            io.postDelayed(this, REFRESH_MS)
         }
     }
 
-    private fun syncYields(app: Context, wantNav: Boolean, wantMedia: Boolean, now: Long) {
-        if (wantNav) {
-            if (!yieldedNav || now - lastYieldNavMs >= YIELD_REFRESH_MS) {
-                ClusterHardware.sendMg4LinkYield(app, hidden = true, page = "navigation")
-                yieldedNav = true
-                lastYieldNavMs = now
-            }
-        } else if (yieldedNav) {
-            ClusterHardware.sendMg4LinkYield(app, hidden = false, page = "navigation")
-            yieldedNav = false
-        }
-
-        if (wantMedia) {
-            if (!yieldedMedia || now - lastYieldMediaMs >= YIELD_REFRESH_MS) {
-                ClusterHardware.sendMg4LinkYield(app, hidden = true, page = "media")
-                yieldedMedia = true
-                lastYieldMediaMs = now
-            }
-        } else if (yieldedMedia) {
-            ClusterHardware.sendMg4LinkYield(app, hidden = false, page = "media")
-            yieldedMedia = false
-        }
+    private fun syncYield(app: Context, want: Boolean, now: Long) {
+        if (want && (!yieldedNav || now - lastYieldNavMs >= YIELD_REFRESH_MS)) {
+            ClusterHardware.sendMg4LinkYield(app, hidden = true, page = "navigation")
+            yieldedNav = true
+            lastYieldNavMs = now
+        } else if (!want) releaseYield(app)
     }
 
-    private fun releaseYields(app: Context) {
-        if (yieldedNav) {
-            ClusterHardware.sendMg4LinkYield(app, hidden = false, page = "navigation")
-            yieldedNav = false
-        }
-        if (yieldedMedia) {
-            ClusterHardware.sendMg4LinkYield(app, hidden = false, page = "media")
-            yieldedMedia = false
-        }
+    private fun releaseYield(app: Context) {
+        if (!yieldedNav) return
+        ClusterHardware.sendMg4LinkYield(app, hidden = false, page = "navigation")
+        yieldedNav = false
     }
 }

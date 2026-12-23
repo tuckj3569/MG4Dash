@@ -2106,6 +2106,7 @@
     <string name="sg_recovered">Teruggewonnen</string>
     <string name="sg_t_ribbon">Lintmeter</string>
     <string name="sg_undo">Herstellen</string>
+    <string name="sg_night">Dimmen \'s nachts: %1$s</string>
     <string name="sg_t_arc">Boog</string>
     <string name="sg_t_balance">Balans</string>
     <string name="sg_t_bars">Balken</string>

@@ -2108,6 +2108,7 @@ sg_used|Used|Utilisée|Verbraucht|Usada|Usata|Verbruikt|Kullanılan|Spotřebová
 sg_recovered|Recovered|Récupérée|Rückgewonnen|Recuperada|Recuperata|Teruggewonnen|Geri kazanılan|Rekuperováno|Ανάκτηση
 sg_t_ribbon|Ribbon|Ruban|Bandtacho|De cinta|A nastro|Lintmeter|Şerit|Páskový|Ταινία
 sg_undo|Undo|Annuler|Rückgängig|Deshacer|Annulla|Herstellen|Geri al|Vrátit|Αναίρεση
+sg_night|Night dimming: %1$s|Atténuation la nuit : %1$s|Nachts dimmen: %1$s|Atenuar de noche: %1$s|Attenua di notte: %1$s|Dimmen 's nachts: %1$s|Gece karartma: %1$s|Noční ztlumení: %1$s|Νυχτερινή μείωση: %1$s
 sg_t_arc|Arc|Arc|Bogen|Arco|Arco|Boog|Yay|Oblouk|Τόξο
 sg_t_balance|Balance|Équilibre|Balance|Equilibrio|Equilibrio|Balans|Denge|Rovnováha|Ισορροπία
 sg_t_bars|Bars|Barres|Balken|Barras|Barre|Balken|Çubuklar|Sloupce|Μπάρες

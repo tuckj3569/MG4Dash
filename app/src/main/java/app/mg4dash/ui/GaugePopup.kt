@@ -25,6 +25,7 @@ import app.mg4dash.cluster.ClusterGaugeView
 import app.mg4dash.cluster.ClusterHardware
 import app.mg4dash.cluster.ClusterOverlayController
 import app.mg4dash.cluster.ClusterPolicy
+import app.mg4dash.cluster.NightDim
 import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.settings.SettingsActivity
 import app.mg4dash.system.Prefs
@@ -197,8 +198,11 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         box.addView(middle, k.lp(-1, 0, 1f, t = 6))
         if (kept.part == Part.GAUGES) gauges(middle) else home(middle)
         line(54, 6, ColourTheme.entries.map { theme(it) })
-        line(54, 6, listOf(pill(s(R.string.st_tab_home), listOf(Themes.accentDots(a).getOrElse(prefs.themeAccent) { Themes.select(a) }), kept.part == Part.HOME) { show(Part.HOME) },
-            chip(s(R.string.sr_random), false) { random() }, undoChip()))
+        line(54, 6, listOfNotNull(pill(s(R.string.st_tab_home), listOf(Themes.accentDots(a).getOrElse(prefs.themeAccent) { Themes.select(a) }), kept.part == Part.HOME) { show(Part.HOME) },
+            chip(s(R.string.sr_random), false) { random() },
+            // The cluster's only: each touch goes to the next choice
+            if (GaugePlace.CLUSTER in set.places) chip(a.getString(R.string.sg_night, s(NIGHTS.getValue(set.night))), set.night != NightDim.OFF) { change { night = night.next() } } else null,
+            undoChip()))
     }
 
     private fun undoChip() = chip(s(R.string.sg_undo), false, enabled = kept.undo.isNotEmpty()) { undo() }
@@ -327,6 +331,7 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         private const val SCRIM = 0x99000000.toInt()
         private const val EXTRA = "gauges"
 
+        private val NIGHTS = mapOf(NightDim.OFF to R.string.sg_fx_off, NightDim.LOW to R.string.rg_low, NightDim.MEDIUM to R.string.rg_medium, NightDim.HIGH to R.string.rg_high)
         private val NAMES = mapOf(GaugePlace.TYRES to R.string.flow_opt_tyres, GaugePlace.CLUSTER to R.string.cluster_tile)
 
         private var kept = Kept()

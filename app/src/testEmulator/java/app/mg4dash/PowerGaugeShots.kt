@@ -82,6 +82,22 @@ class PowerGaugeShots {
         }
     }
 
+    /** The cluster's gauges by day, then at night with each choice of dimming, from the least to the most. */
+    @Test fun clusterAtNight() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val exact = android.view.View.MeasureSpec.makeMeasureSpec(260, android.view.View.MeasureSpec.EXACTLY)
+        val tile = app.mg4dash.cluster.ClusterGaugeView(ctx).apply { measure(exact, exact); layout(0, 0, 260, 260) }
+        val gauges = listOf(Gauge.ARC, Gauge.DRIFT, Gauge.ROUND, Gauge.WAVES, Gauge.BATTERY, Gauge.TYRES)
+        val dims = app.mg4dash.cluster.NightDim.entries
+        val sheet = Bitmap.createBitmap(270 * gauges.size, 270 * dims.size, Bitmap.Config.ARGB_8888); val c = Canvas(sheet); c.drawColor(0xFF666666.toInt())
+        for ((x, g) in gauges.withIndex()) for ((y, dim) in dims.withIndex()) {
+            val snap = PowerGaugeTextTest.sample(88.4f).copy(packVolts = 374f, packAmps = 236f, speedKmh = 75f, driveMode = 3, driftTheme = app.mg4dash.ui.GaugeLook().theme(g, 3), dim = dim)
+            c.save(); c.translate(270f * x + 5, 270f * y + 5); c.clipRect(0, 0, 260, 260); tile.bind(g.onCluster, snap, animateMs = 0L); tile.draw(c); c.restore()
+        }
+        File(dir, "8-cluster-night.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        sheet.recycle()
+    }
+
     /** The waves through a drive: on a side, in the other themes, then on the cluster. */
     @Test fun waves() {
         val ctx = RuntimeEnvironment.getApplication(); val prefs = Prefs(ctx); prefs.raw.edit().clear().putInt("home_style", 1).commit()

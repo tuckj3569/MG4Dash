@@ -2106,6 +2106,7 @@
     <string name="sg_recovered">Recuperata</string>
     <string name="sg_t_ribbon">A nastro</string>
     <string name="sg_undo">Annulla</string>
+    <string name="sg_night">Attenua di notte: %1$s</string>
     <string name="sg_t_arc">Arco</string>
     <string name="sg_t_balance">Equilibrio</string>
     <string name="sg_t_bars">Barre</string>

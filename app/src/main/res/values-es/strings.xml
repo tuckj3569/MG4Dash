@@ -2106,6 +2106,7 @@
     <string name="sg_recovered">Recuperada</string>
     <string name="sg_t_ribbon">De cinta</string>
     <string name="sg_undo">Deshacer</string>
+    <string name="sg_night">Atenuar de noche: %1$s</string>
     <string name="sg_t_arc">Arco</string>
     <string name="sg_t_balance">Equilibrio</string>
     <string name="sg_t_bars">Barras</string>

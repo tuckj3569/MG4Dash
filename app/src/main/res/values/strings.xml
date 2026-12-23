@@ -2106,6 +2106,7 @@
     <string name="sg_recovered">Recovered</string>
     <string name="sg_t_ribbon">Ribbon</string>
     <string name="sg_undo">Undo</string>
+    <string name="sg_night">Night dimming: %1$s</string>
     <string name="sg_t_arc">Arc</string>
     <string name="sg_t_balance">Balance</string>
     <string name="sg_t_bars">Bars</string>

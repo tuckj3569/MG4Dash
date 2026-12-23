@@ -29,6 +29,7 @@ import app.mg4dash.system.Units
 import app.mg4dash.ui.DriftGaugeMath
 import app.mg4dash.ui.DriftGaugeThemes
 import app.mg4dash.ui.GaugeSpot
+import app.mg4dash.ui.Themes
 
 /** Tyre pressure / sensor alert level exposed publicly for [ClusterGaugeView]. */
 enum class ClusterTyreAlert { NORMAL, WATCH, LOW, SENSOR }
@@ -69,6 +70,8 @@ data class ClusterSnapshot(
     val batteryModel: Int = 64,
     val energy: DriveEnergy = DriveEnergy(),
     val driftTheme: DriftGaugeThemes.ResolvedTheme? = null,
+    /** How dimmed the gauge is now: not at all by day. */
+    val dim: NightDim = NightDim.OFF,
 )
 
 /** Hardware access for the MG4 7" instrument cluster (secondary display, tab, ready signal, telemetry). */
@@ -174,6 +177,9 @@ internal object ClusterHardware {
             })
         }
     }
+
+    /** The lights on, as the app's own theme reads them (night after sunset too, with that setting); null while the car does not answer. */
+    fun readNight(context: Context): Boolean? = if (Themes.carReady()) Themes.rawNight(context) else null
 
     /** Reads the car off the main thread, for the gauge [spot] shows. */
     fun readTelemetry(context: Context, spot: GaugeSpot): ClusterSnapshot {

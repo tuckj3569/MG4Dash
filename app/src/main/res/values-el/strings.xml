@@ -2106,6 +2106,7 @@
     <string name="sg_recovered">Ανάκτηση</string>
     <string name="sg_t_ribbon">Ταινία</string>
     <string name="sg_undo">Αναίρεση</string>
+    <string name="sg_night">Νυχτερινή μείωση: %1$s</string>
     <string name="sg_t_arc">Τόξο</string>
     <string name="sg_t_balance">Ισορροπία</string>
     <string name="sg_t_bars">Μπάρες</string>

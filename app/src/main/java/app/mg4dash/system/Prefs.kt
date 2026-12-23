@@ -2,6 +2,7 @@ package app.mg4dash.system
 
 import android.content.Context
 import android.content.SharedPreferences
+import app.mg4dash.cluster.NightDim
 import app.mg4dash.ui.Soft
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -653,6 +654,11 @@ class Prefs(context: Context) {
     // ── Standalone 7" instrument cluster gauges (Display #1, Navigation tile takeover) ──
     /** The 7" cluster's Navigation tile shows the gauges chosen for it ([app.mg4dash.ui.GaugeSpot]). */
     var clusterNavTakeover by bool("cluster_nav_takeover", false)
+
+    /** How much the 7" cluster's gauges are dimmed while the lights are on ([app.mg4dash.cluster.NightDim]). */
+    var clusterNightDim: NightDim
+        get() = NightDim.of(sp.getString("cluster_night_dim", null))
+        set(v) = sp.edit().putString("cluster_night_dim", v.id).apply()
 
     val raw: SharedPreferences get() = sp
 }

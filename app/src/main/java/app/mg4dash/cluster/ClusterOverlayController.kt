@@ -63,6 +63,7 @@ object ClusterOverlayController {
     private var lastKwAtMs = 0L
     private var lastYieldNavMs = 0L
     private var yieldedNav = false
+    private val nightHold = ClusterPolicy.NightHold()
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {
@@ -330,7 +331,8 @@ object ClusterOverlayController {
             } else if (now - lastKwAtMs > 3_000L) {
                 smoothedKw = null
             }
-            val snap = rawSnap.copy(powerKw = smoothedKw, scale = scale)
+            val dim = prefs.clusterNightDim.takeIf { it != NightDim.OFF && nightHold.update(ClusterHardware.readNight(app), now) } ?: NightDim.OFF
+            val snap = rawSnap.copy(powerKw = smoothedKw, scale = scale, dim = dim)
 
             val visibleKind = ClusterPolicy.resolveVisibleGauge(
                 on = prefs.clusterNavTakeover,

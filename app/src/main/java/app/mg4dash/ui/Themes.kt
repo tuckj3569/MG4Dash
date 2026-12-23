@@ -128,7 +128,7 @@ object Themes {
     internal const val DAY_NIGHT = 289442317
 
     /** The car answers (always in the emulator build, unless a test says otherwise). */
-    private fun carReady() = readyForTest ?: (app.mg4dash.car.CarProps.ready || app.mg4dash.BuildConfig.MOCK)
+    internal fun carReady() = readyForTest ?: (app.mg4dash.car.CarProps.ready || app.mg4dash.BuildConfig.MOCK)
     /** Tests: the car ready or not; null = the real state. */
     @Volatile internal var readyForTest: Boolean? = null
 

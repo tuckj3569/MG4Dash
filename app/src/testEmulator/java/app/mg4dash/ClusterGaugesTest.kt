@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
+import androidx.core.graphics.ColorUtils
 import app.mg4dash.cluster.ClusterGaugeKind
 import app.mg4dash.cluster.ClusterGaugeView
 import app.mg4dash.cluster.ClusterHardware
@@ -14,6 +15,8 @@ import app.mg4dash.cluster.ClusterPolicy
 import app.mg4dash.cluster.ClusterPolicy.DisplayInfo
 import app.mg4dash.cluster.ClusterPolicy.JoystickStepper
 import app.mg4dash.cluster.ClusterTab
+import app.mg4dash.cluster.NightDim
+import app.mg4dash.car.CarProps
 import app.mg4dash.system.Prefs
 import app.mg4dash.system.Profiles
 import app.mg4dash.ui.DriftGaugeThemes
@@ -23,6 +26,7 @@ import app.mg4dash.ui.GaugePlace
 import app.mg4dash.ui.ColourTheme
 import app.mg4dash.ui.GaugeSet
 import app.mg4dash.ui.ShortcutTiles
+import app.mg4dash.ui.Themes
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -155,6 +159,61 @@ class ClusterGaugesTest {
         for (kind in ClusterGaugeKind.entries) check(kind, base, "$kind")
         for (g in Gauge.entries) for (c in ColourTheme.entries) for ((mode, kw) in listOf(DriftGaugeThemes.MODE_ECO to -32.4f, DriftGaugeThemes.MODE_SPORT to 148.5f))
             check(g.onCluster, base.copy(driveMode = mode, powerKw = kw, driftTheme = GaugeLook().with(c).theme(g, mode)), "$g $c $mode $kw")
+        bmp.recycle()
+    }
+
+    /** The lights decide, once they have stayed so: a bridge or a flash changes nothing, an answer missed neither. */
+    @Test fun nightFollowsTheLights() {
+        val hold = ClusterPolicy.NightHold()
+        assertTrue("not known yet: never dazzling", hold.update(null, 0))
+        assertFalse("the first answer at once", hold.update(false, 500))
+        assertFalse(hold.update(true, 1_000)); assertFalse("a bridge", hold.update(true, 5_900)); assertFalse(hold.update(false, 6_000))
+        assertFalse("counted again from the start", hold.update(true, 7_000)); assertFalse(hold.update(true, 11_900)); assertTrue(hold.update(true, 12_000))
+        assertTrue("no answer: as it was", hold.update(null, 60_000))
+        assertTrue(hold.update(false, 61_000)); assertFalse(hold.update(false, 66_000))
+    }
+
+    /** What the car says of its lights, as the app's theme takes it. */
+    @Test fun theLightsAreRead() {
+        fun car(side: Int, mode: Int) { CarProps.setIntArea(Themes.SIDE_LIGHTS, 0, side, "test"); CarProps.setIntArea(Themes.DAY_NIGHT, 0x1000000, mode, "test") }
+        try {
+            prefs.nightBySun = false; Themes.readyForTest = true
+            car(3, 1); assertEquals(true, ClusterHardware.readNight(ctx))
+            car(0, 3); assertEquals(true, ClusterHardware.readNight(ctx))
+            car(0, 1); assertEquals(false, ClusterHardware.readNight(ctx))
+            Themes.readyForTest = false; assertNull("the car does not answer yet", ClusterHardware.readNight(ctx))
+        } finally { Themes.readyForTest = null; car(0, 1) }
+    }
+
+    /** On by itself, kept as chosen, each touch the next one. */
+    @Test fun theNightDimmingChosen() {
+        assertEquals(NightDim.MEDIUM, prefs.clusterNightDim)
+        val seen = List(NightDim.entries.size) { prefs.clusterNightDim.also { prefs.clusterNightDim = it.next() } }
+        assertEquals(NightDim.entries.toSet(), seen.toSet()); assertEquals(NightDim.MEDIUM, prefs.clusterNightDim)
+        NightDim.entries.zipWithNext { a, b -> assertTrue("$b dims more than $a", b.veil > a.veil && b.glow < a.glow) }
+    }
+
+    /** Every gauge gives less light the stronger the choice, on the same black all around, and its figures are still read. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun everyGaugeDimmedAtNight() {
+        val view = ClusterGaugeView(ctx); val exact = View.MeasureSpec.makeMeasureSpec(260, View.MeasureSpec.EXACTLY)
+        view.measure(exact, exact); view.layout(0, 0, 260, 260)
+        val bmp = Bitmap.createBitmap(260, 260, Bitmap.Config.ARGB_8888); val px = IntArray(260 * 260)
+        fun light(kind: ClusterGaugeKind, snap: app.mg4dash.cluster.ClusterSnapshot): Pair<Double, Double> {
+            bmp.eraseColor(0); view.bind(kind, snap, animateMs = 0L); view.draw(Canvas(bmp)); bmp.getPixels(px, 0, 260, 0, 0, 260, 260)
+            for (at in listOf(0, 259, 259 * 260, 260 * 260 - 1)) assertEquals("$kind ${snap.dim}: the black", ClusterGaugeView.CLUSTER_BG, px[at])
+            val black = ColorUtils.calculateLuminance(ClusterGaugeView.CLUSTER_BG)
+            return px.sumOf { ColorUtils.calculateLuminance(it) - black } to px.maxOf { ColorUtils.calculateContrast(it, ClusterGaugeView.CLUSTER_BG) }
+        }
+        val base = ClusterHardware.demoSnapshot(ctx, spot, 0L).copy(powerKw = 88f, driveMode = 3)
+        val shown = Gauge.entries.map { it.onCluster to base.copy(driftTheme = GaugeLook().theme(it, 3)) } + (ClusterGaugeKind.CHARGING to base.copy(charging = true))
+        for ((kind, snap) in shown) {
+            val all = NightDim.entries.map { light(kind, snap.copy(dim = it)) }
+            all.zipWithNext { a, b -> assertTrue("$kind ${snap.driftTheme?.layout}: $all", b.first < a.first * 0.85) }
+            assertTrue("$kind ${snap.driftTheme?.layout}: still read, $all", all.last().second >= 4.5)
+            assertEquals("by day as before", all.first(), light(kind, snap))
+        }
         bmp.recycle()
     }
 

@@ -15,6 +15,7 @@ import android.graphics.Typeface
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
+import androidx.core.graphics.ColorUtils
 import app.mg4dash.R
 import app.mg4dash.energy.EnergyMonitor
 import app.mg4dash.ui.DriftGaugeMath
@@ -41,6 +42,11 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
     /** The scales as given: the dial then widens its own when a value goes past, and keeps it. */
     private var scales: Any? = null
 
+    /** Dimmed for the night: what was asked, and where the fade to it is. */
+    private var dim = NightDim.OFF
+    private var veil = 0f
+    private var fade: ValueAnimator? = null
+
     private val locale: Locale get() = resources.configuration.locales[0]
 
     init {
@@ -54,6 +60,7 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
         val same = kind == gaugeKind
         gaugeKind = kind; snapshot = snap
         glide?.cancel()
+        dimTo(snap.dim, if (isAttachedToWindow && animateMs > 0L) FADE_MS else 0L)
         dial.visibility = if (kind == ClusterGaugeKind.DRIFT_POWER) View.VISIBLE else View.GONE
         simple.visibility = if (kind.simple != null) View.VISIBLE else View.GONE
         when {
@@ -61,6 +68,23 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
             kind.simple != null -> bindSimple(kind.simple, snap, if (same && isAttachedToWindow) animateMs else 0L)
         }
         invalidate()
+    }
+
+    /** Fades to [to] in [ms]: the eyes follow, and nothing flashes on the instruments. */
+    private fun dimTo(to: NightDim, ms: Long) {
+        if (to == dim && (ms > 0L || fade?.isRunning != true)) return
+        dim = to
+        fade?.cancel(); fade = null
+        val veilWas = veil; val glowWas = dial.glow
+        fun at(k: Float) { veil = veilWas + (to.veil - veilWas) * k; dial.glow = glowWas + (to.glow - glowWas) * k; invalidate() }
+        if (ms <= 0L) return at(1f)
+        fade = ValueAnimator.ofFloat(0f, 1f).apply { duration = ms; addUpdateListener { at(it.animatedValue as Float) }; start() }
+    }
+
+    /** Over everything, whichever the gauge: the black stays the instruments' own, and all the rest goes towards it. */
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (veil > 0f) canvas.drawColor(ColorUtils.setAlphaComponent(CLUSTER_BG, (veil * 255f).roundToInt()))
     }
 
     private fun bindDial(s: ClusterSnapshot, still: Boolean) {
@@ -105,6 +129,7 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
 
     override fun onDetachedFromWindow() {
         glide?.cancel()
+        fade?.end()
         super.onDetachedFromWindow()
     }
 
@@ -155,6 +180,7 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
     companion object {
         /** The backlit black of the MG4's 7" instruments. */
         const val CLUSTER_BG: Int = 0xFF0C0C0C.toInt()
+        private const val FADE_MS = 1_200L
         private const val TRACK = 0xFF232833.toInt()
         private const val CHARGE = 0xFF2EDF86.toInt()
     }

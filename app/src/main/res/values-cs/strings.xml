@@ -2106,6 +2106,7 @@
     <string name="sg_recovered">Rekuperováno</string>
     <string name="sg_t_ribbon">Páskový</string>
     <string name="sg_undo">Vrátit</string>
+    <string name="sg_night">Noční ztlumení: %1$s</string>
     <string name="sg_t_arc">Oblouk</string>
     <string name="sg_t_balance">Rovnováha</string>
     <string name="sg_t_bars">Sloupce</string>

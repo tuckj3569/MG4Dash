@@ -449,7 +449,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     // The waves
     // ─────────────────────────────────────────────────────────────────────────
 
-    private val waves = WaveDial(cluster)
+    private val waves = WaveDial()
 
     /** The power shown, below zero for the regeneration and for what a charge brings in. */
     private fun signedKw() = if (telemetry.charging) -physics.shownKw else physics.shownKw
@@ -457,12 +457,12 @@ class DriftPowerGaugeView @JvmOverloads constructor(
     /** The figures alone in the middle: what it is doing, the power, then its unit. */
     private fun drawWaves(c: Canvas, w: Float, h: Float, kw: Float, theme: ResolvedTheme) {
         val signed = signedKw()
-        waves.rings(c, w, h, signed, motion, theme, powerScale)
+        waves.loop(c, w, h, motion, theme)
 
         val cx = w / 2f; val cy = h / 2f; val r = waves.radius(w, h); val free = r * WaveDial.FREE
         val colour = if (signed < -0.5f) theme.regen else if (signed > 0.5f) theme.cruise else theme.textSub
         val word = if (telemetry.charging) sCharge else if (kw < -0.5f) sRegen else if (kw <= 0.5f) sReady else sPower
-        val size = r * 0.47f; val base = cy + size * 0.33f
+        val size = r * 0.56f; val base = cy + size * 0.33f
 
         textP.textAlign = Paint.Align.CENTER
         textP.typeface = boldFont; textP.color = theme.textHero; textP.textSize = size

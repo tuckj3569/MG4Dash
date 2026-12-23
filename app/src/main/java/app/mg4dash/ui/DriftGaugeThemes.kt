@@ -19,7 +19,7 @@ object DriftGaugeThemes {
 
     /** How a power dial is drawn. */
     enum class ModeLayout {
-        CUSTOM_DRIFT, NORMAL_ARC, ECO_BALANCE, SPORT_IMPACT, SNOW_DIAL,
+        CUSTOM_DRIFT, NORMAL_ARC, ECO_BALANCE, SPORT_IMPACT, SNOW_DIAL, WAVES,
 
         // The classic dials, drawn by [ClassicDials]
         CLASSIC_ROUND, CLASSIC_HALF, CLASSIC_TWIN, CLASSIC_CHRONO, CLASSIC_RIBBON;
@@ -128,22 +128,6 @@ object DriftGaugeThemes {
                 return if (ColorUtils.calculateContrast(c, b) >= contrast) c else end
             }
         }
-    }
-
-    /** The colours offered in one touch, for any part of the look. */
-    enum class Swatch(val labelRes: Int, val argb: Int) {
-        WHITE(R.string.sg_c_white, 0xFFF2F7FF.toInt()),
-        IVORY(R.string.sg_c_ivory, 0xFFF3EAD3.toInt()),
-        YELLOW(R.string.sg_c_yellow, 0xFFFFE600.toInt()),
-        AMBER(R.string.sg_c_amber, 0xFFFF9500.toInt()),
-        CRIMSON(R.string.sg_c_crimson, 0xFFFF2A44.toInt()),
-        MAGENTA(R.string.sg_c_magenta, 0xFFFF2E97.toInt()),
-        VIOLET(R.string.sg_c_violet, 0xFF9B5CFF.toInt()),
-        CYAN(R.string.sg_c_cyan, 0xFF00E5FF.toInt()),
-        ICE(R.string.sg_c_ice, 0xFF8EEAFF.toInt()),
-        EMERALD(R.string.sg_c_emerald, 0xFF00E676.toInt()),
-        ACID(R.string.sg_c_acid, 0xFFB8FF00.toInt()),
-        BLACK(R.string.sg_c_black, 0xFF000000.toInt()),
     }
 
     /** The look one of the drawn dials comes with. */
@@ -276,7 +260,7 @@ object DriftGaugeThemes {
     )
 
     // -------------------------------------------------------------------------
-    // The five drawn dials
+    // The six drawn dials
     // -------------------------------------------------------------------------
 
     private val HAND = DriftGaugeTheme(
@@ -449,7 +433,41 @@ object DriftGaugeThemes {
         faceFinish = FaceFinish.CRT_GRID,
     )
 
-    private val DRAWN = listOf(HAND, BALANCE, ARC, BARS, DRIFT).associate { it.layout to it.toResolved() }
+    private val WAVES = DriftGaugeTheme(
+        layout = ModeLayout.WAVES,
+        wellTop = 0xFF090D15.toInt(),
+        wellBottom = 0xFF03050A.toInt(),
+        wellAmbient = 0x3C339DFF,
+        bezelOuter = 0xFF1C2636.toInt(),
+        bezelInner = 0xFF0A101A.toInt(),
+        bezelHighlight = 0xB8A9C7F2.toInt(),
+        accent = 0xFF339DFF.toInt(),
+        cruise = 0xFF339DFF.toInt(),
+        boost = 0xFF7DC0FF.toInt(),
+        redline = 0xFFFF3B5C.toInt(),
+        regen = 0xFF14D88A.toInt(),
+        hv = 0xFF75C2FF.toInt(),
+        trackOff = 0xFF1B2432.toInt(),
+        tickMinor = 0x669FB2CC,
+        tickMajor = 0xFFE8EFF9.toInt(),
+        textHero = 0xFFFFFFFF.toInt(),
+        textSub = 0xFFA3B2C7.toInt(),
+        needleCore = 0xFFFFFFFF.toInt(),
+        needleGlow = 0xFF339DFF.toInt(),
+        chipBg = 0xFF111826.toInt(),
+        chipStroke = 0x80339DFF.toInt(),
+        chipText = 0xFFE6F0FF.toInt(),
+        chipActiveBg = 0xFF123A66.toInt(),
+        chipActiveGlow = 0xBF339DFF.toInt(),
+        bloomStrength = 1.2f,
+        scanlineAlpha = 0.0f,
+        gridAlpha = 0.0f,
+        vignettePulse = 0.0f,
+        needleStyle = NeedleStyle.CLASSIC_TAPER,
+        faceFinish = FaceFinish.OLED_PURE,
+    )
+
+    private val DRAWN = listOf(HAND, BALANCE, ARC, BARS, DRIFT, WAVES).associate { it.layout to it.toResolved() }
 
     /** The look [layout] comes with; a classic dial's own is in its colours ([Gauge.design]). */
     fun design(layout: ModeLayout): ResolvedTheme = DRAWN[layout] ?: DRAWN.getValue(ModeLayout.NORMAL_ARC).copy(layout = layout)

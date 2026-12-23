@@ -70,7 +70,7 @@ class SettingsActivity : AppCompatActivity() {
 
     /** The summaries of the rows that open a window, written again once a window closed. */
     private val summaries = mutableListOf<() -> Unit>()
-    private fun refreshSummaries() = summaries.forEach { it() }
+    internal fun refreshSummaries() = summaries.forEach { it() }
 
     /** How many settings tab [i] hides now: the banner's counter. */
     internal fun hiddenIn(i: Int) = if (prefs.settingsAdvanced) 0 else tabs[i].advanced.sumOf { it.second }
@@ -179,6 +179,8 @@ class SettingsActivity : AppCompatActivity() {
         showTab(prefs.raw.getInt("settings_tab", 0).coerceIn(0, tabs.size - 1))
         // Not again when the screen is only built again (a theme, a profile): the tab then on screen stays
         if (savedInstanceState == null) open(intent)
+        // Open before the screen was built again: still there
+        app.mg4dash.ui.GaugePopup.attach(this)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -192,6 +194,7 @@ class SettingsActivity : AppCompatActivity() {
         when (i.getStringExtra(EXTRA_OPEN)) {
             OPEN_DATA -> { showTab(TAB_SYSTEM); window.decorView.post { if (!isFinishing) dataWindow() } }
             OPEN_RADAR -> { showTab(TAB_CAR); window.decorView.post { if (!isFinishing) app.mg4dash.radar.RadarPage.show(this) { refreshSummaries() } } }
+            OPEN_GAUGES -> { showTab(TAB_CAR); window.decorView.post { if (!isFinishing) app.mg4dash.ui.GaugePopup.open(this) } }
         }
     }
 
@@ -427,7 +430,7 @@ class SettingsActivity : AppCompatActivity() {
         // The Vehicle page's gauges and the 7" cluster's, together
         val gauges = app.mg4dash.ui.GaugePopup
         switchDoor(comfort, R.drawable.ic_cluster_gauge, getString(R.string.sg_gauges), { gauges.summary(this) },
-            { app.mg4dash.ui.GaugeSet(prefs).places.isNotEmpty() }, { gauges.turn(this, it); closed(); if (it) gauges.open(this, back = true) }) { gauges.open(this, back = true) }
+            { app.mg4dash.ui.GaugeSet(prefs).places.isNotEmpty() }, { gauges.turn(this, it); closed(); if (it) gauges.open(this) }) { gauges.open(this) }
 
         val services = panel(tab.right, getString(R.string.st_energy_services))
         door(services, R.drawable.ic_bolt, getString(R.string.st_energy_charging), { getString(R.string.sm_energy, onOff(prefs.chargeHistory), onOff(prefs.v2lAuto)) }) {
@@ -769,10 +772,11 @@ class SettingsActivity : AppCompatActivity() {
         const val TAB_LOOK = 1
         const val TAB_CAR = 2
         const val TAB_SYSTEM = 3
-        /** Window to open at once: the 4G data (its alert), the speed camera alerter (its tile over another app). */
+        /** Window to open at once: the 4G data (its alert), the speed camera alerter (its tile over another app), the gauges. */
         const val EXTRA_OPEN = "open"
         const val OPEN_DATA = "data"
         const val OPEN_RADAR = "radar"
+        const val OPEN_GAUGES = "gauges"
 
         private const val TAB_HEIGHT_DP = 64
         /** 24 px in the page's context: a row's summary, the notes, the counter. */
@@ -1094,7 +1098,6 @@ class SettingsActivity : AppCompatActivity() {
         if (closedForMaintenance) { super.onResume(); return }
         super.onResume()
         Fullscreen.apply(this)
-        // The gauges' settings, over the Vehicle page, may have changed the buttons' colour and their own line
         if (app.mg4dash.ui.Themes.signature(this) != themeSig) { app.mg4dash.ui.Themes.recreateSmooth(this); return }
         refreshSummaries()
         themeHandler.postDelayed(themeWatch, 5000)

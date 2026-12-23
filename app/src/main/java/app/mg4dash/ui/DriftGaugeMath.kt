@@ -15,8 +15,6 @@ object DriftGaugeMath {
 
     enum class PowerZone { REGEN, IDLE, CRUISE, BOOST, REDLINE }
 
-    enum class VoltageZone { LOW_WARN, SAG, NOMINAL, HIGH }
-
     /** Power scale calibrated for the MG4 battery/motor variant, auto-widening if exceeded. */
     data class PowerScale(
         val maxRegenKw: Float,

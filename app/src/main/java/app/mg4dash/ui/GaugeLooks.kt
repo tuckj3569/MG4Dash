@@ -13,16 +13,12 @@ import app.mg4dash.ui.DriftGaugeThemes.Numerals
 import app.mg4dash.ui.DriftGaugeThemes.ResolvedTheme
 
 /** One thing of a gauge's look. [key] is what is saved: never renamed. */
-enum class GaugePart(val key: String, val labelRes: Int = 0, val colour: Boolean = true) {
-    /** A theme ([ColourTheme]); an accent chosen on its own wins over it. */
+enum class GaugePart(val key: String, val colour: Boolean = true) {
+    /** A theme ([ColourTheme]), of all the gauges or of one. */
     THEME("set", colour = false),
 
-    // The three accents to choose, for all the gauges or for one
-    NEEDLE_COLOUR("ndl", R.string.sg_k_needle),
-    REDLINE("red", R.string.sg_k_redline),
-    REGEN("regen", R.string.sc_regen),
-
-    // The theme's alone: the lit power and its glow, a colour for each drive mode, then what goes with them
+    // What a theme gives: the needle, the red zone and the regeneration, the lit power and its glow, a colour for each drive mode, then what goes with them
+    NEEDLE_COLOUR("ndl"), REDLINE("red"), REGEN("regen"),
     ECO("m2"), NORMAL("m3"), SPORT("m4"), SNOW("m6"), CUSTOM("m7"),
     NUMBERS("num"), BACKGROUND("back"),
     /** The classic dials' own, light if wanted. */
@@ -32,7 +28,6 @@ enum class GaugePart(val key: String, val labelRes: Int = 0, val colour: Boolean
     NEEDLE("needle", colour = false), NUMERALS("numf", colour = false), MARKS("marks", colour = false), BEZEL("bezel", colour = false);
 
     companion object {
-        val ACCENTS = listOf(NEEDLE_COLOUR, REDLINE, REGEN)
         val MODES = listOf(ECO, NORMAL, SPORT, SNOW, CUSTOM)
         val COLOURS = entries.filter { it.colour }
 
@@ -54,7 +49,10 @@ private fun modes(eco: Long, normal: Long, sport: Long, snow: Long, custom: Long
 private fun classic(hand: NeedleStyle, numerals: Numerals, marks: Marks, bezel: Bezel, colours: Map<GaugePart, Int>) =
     colours + mapOf(GaugePart.NEEDLE to hand.id, GaugePart.NUMERALS to numerals.id, GaugePart.MARKS to marks.id, GaugePart.BEZEL to bezel.id)
 
-/** The gauges to choose from: the power dials, each with the look it was drawn for, then the simple ones. [id] is saved: never renamed. */
+/**
+ * The gauges to choose from: the power dials, each with the look it was drawn for, then the simple ones, then those added since, so that
+ * the others stay where they were. [id] is saved: never renamed.
+ */
 enum class Gauge(val id: String, val nameRes: Int, val layout: ModeLayout, val kind: GaugeKind, val design: Map<GaugePart, Int> = emptyMap()) {
     ARC("arc", R.string.sg_t_arc, ModeLayout.NORMAL_ARC, GaugeKind.DIAL),
     BALANCE("balance", R.string.sg_t_balance, ModeLayout.ECO_BALANCE, GaugeKind.DIAL),
@@ -81,17 +79,10 @@ enum class Gauge(val id: String, val nameRes: Int, val layout: ModeLayout, val k
     HISTORY("history", R.string.chg_history, ModeLayout.NORMAL_ARC, GaugeKind.HISTORY),
     ENERGY("energy", R.string.wc_energy, ModeLayout.NORMAL_ARC, GaugeKind.ENERGY),
     LIVE("live", R.string.sg_t_live, ModeLayout.NORMAL_ARC, GaugeKind.LIVE),
-    TRIP("trip", R.string.cluster_lbl_trip, ModeLayout.NORMAL_ARC, GaugeKind.TRIP);
+    TRIP("trip", R.string.cluster_lbl_trip, ModeLayout.NORMAL_ARC, GaugeKind.TRIP),
+    WAVES("waves", R.string.sg_t_waves, ModeLayout.WAVES, GaugeKind.DIAL);
 
     val dial: Boolean get() = kind == GaugeKind.DIAL
-
-    /** The accents it is drawn with: two dials have no needle, and a simple gauge few colours. */
-    val accents: List<GaugePart> get() = when (this) {
-        ARC, BARS, POWER, BATTERY, HISTORY, ENERGY -> listOf(GaugePart.REDLINE, GaugePart.REGEN)
-        CONSUMPTION, TYRES -> listOf(GaugePart.REDLINE)
-        TRIP -> listOf(GaugePart.REGEN)
-        else -> GaugePart.ACCENTS
-    }
 
     /** The same one, drawn for the 7" cluster. */
     val onCluster: ClusterGaugeKind get() = ClusterGaugeKind.entries.firstOrNull { it.simple == kind } ?: ClusterGaugeKind.DRIFT_POWER
@@ -117,19 +108,24 @@ enum class ColourTheme(val id: Int, val nameRes: Int, val parts: Map<GaugePart, 
     VIOLET(4, R.string.sg_c_violet, colours(0xFFFFF0FB, 0xFF5CF0FF, 0xFF1D0A38, 0xFFFF3D74, 0xFF3BEFD6, 0xFF2B124E, 0xFFB79AF0) +
         modes(0xFF3BEFD6, 0xFFB388FF, 0xFFFF3D74, 0xFFC9D6FF, 0xFFFF7BE5));
 
+    /** The power's of the two waves of [Gauge.WAVES], the same in every drive mode: Normal's, unless it is too near the regeneration's. */
+    val wave: GaugePart get() = if (this == EMERALD) GaugePart.SPORT else GaugePart.NORMAL
+
     companion object { fun of(id: Int?): ColourTheme = entries.firstOrNull { it.id == id } ?: ORIGINAL }
 }
 
 /**
- * What the driver chose of the gauges' look: a theme, accents for all of them, and accents for one gauge alone ([own]), which
- * win over the others. A part in neither is as the gauge was drawn.
+ * What the driver chose of the gauges' look: a theme for all of them, and one for a gauge alone ([own]), which
+ * wins over it. A part in neither is as the gauge was drawn.
  */
 data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<Gauge, Map<GaugePart, Int>> = emptyMap()) {
     operator fun get(part: GaugePart): Int? = values[part]
     /** [part] of all the gauges set to [value], or the theme's again when null. */
     fun with(part: GaugePart, value: Int?): GaugeLook = copy(values = if (value == null) values - part else values + (part to value))
-    /** Another theme: the accents chosen for all go with the old one, those of one gauge stay with it. */
-    fun with(theme: ColourTheme): GaugeLook = copy(values = values - GaugePart.COLOURS.toSet() + (GaugePart.THEME to theme.id))
+    /** Another theme for all; what one gauge has of its own stays with it. */
+    fun with(theme: ColourTheme): GaugeLook = with(GaugePart.THEME, theme.id)
+    /** Another theme for [gauge] alone; null: the same as the others again. */
+    fun with(gauge: Gauge, theme: ColourTheme?): GaugeLook = copy(own = if (theme == null) own - gauge else own + (gauge to mapOf(GaugePart.THEME to theme.id)))
 
     fun of(gauge: Gauge, part: GaugePart): Int? = own[gauge]?.get(part)
     /** [part] of [gauge] alone set to [value], or the same as the others' again when null. */
@@ -137,25 +133,24 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
         val its = own[gauge].orEmpty().let { if (value == null) it - part else it + (part to value) }
         return copy(own = if (its.isEmpty()) own - gauge else own + (gauge to its))
     }
-    /** What all the gauges share. */
-    val shared: GaugeLook get() = copy(own = emptyMap())
 
     val theme: ColourTheme get() = ColourTheme.of(values[GaugePart.THEME])
-    /** No colour of the theme was changed. */
-    val untouched: Boolean get() = values.keys.none { it.colour }
+    /** The theme of [gauge]: its own, or that of all. */
+    fun themeOf(gauge: Gauge): ColourTheme = of(gauge, GaugePart.THEME)?.let(ColourTheme::of) ?: theme
 
-    /** Saved as "set=7;red=-54716;round.ndl=-1". */
+    /** Saved as "set=7;round.set=4". */
     fun encode(): String {
         fun Map<GaugePart, Int>.said(of: String) = GaugePart.entries.mapNotNull { p -> this[p]?.let { "$of${p.key}=$it" } }
         return (values.said("") + Gauge.entries.flatMap { g -> own[g].orEmpty().said("${g.id}.") }).joinToString(";")
     }
 
     /**
-     * [gauge] in this look, in full. The drive mode [mode] gives one colour only: the lit power's and its glow's.
+     * [gauge] in this look, in full. The drive mode [mode] gives one colour only: the lit power's and its glow's; none to the waves,
+     * which are told apart by their colours.
      * Whatever was picked, what is written stays readable.
      */
     fun theme(gauge: Gauge, mode: Int?): ResolvedTheme {
-        val all = gauge.design + theme.parts + values + own[gauge].orEmpty()
+        val all = gauge.design + themeOf(gauge).parts + values + own[gauge].orEmpty()
         fun colour(p: GaugePart) = all[p]?.let { it or OPAQUE }
         var t = DriftGaugeThemes.design(gauge.layout)
         // The background first, always dark, like the drawn dials are made for: everything on it is then kept readable
@@ -173,7 +168,7 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
         t = t.copy(redline = colour(GaugePart.REDLINE) ?: t.redline, regen = colour(GaugePart.REGEN) ?: t.regen,
             needleStyle = all[GaugePart.NEEDLE]?.let(NeedleStyle::of) ?: t.needleStyle)
 
-        val lit = colour(GaugePart.ofMode(mode)) ?: Color.WHITE
+        val lit = colour(if (gauge == Gauge.WAVES) themeOf(gauge).wave else GaugePart.ofMode(mode)) ?: Color.WHITE
         t = t.copy(accent = lit, cruise = lit, boost = ColorUtils.blendARGB(lit, Color.WHITE, 0.30f), needleGlow = lit, wellAmbient = ColorUtils.setAlphaComponent(lit, 60))
 
         // A printed dial is read on its face, not on the background around it
@@ -189,7 +184,7 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
     }
 
     /** The colour of [p] as [gauge] shows it. */
-    fun colourOf(p: GaugePart, gauge: Gauge): Int = OPAQUE or (theme.parts + values + own[gauge].orEmpty()).getOrElse(p) {
+    fun colourOf(p: GaugePart, gauge: Gauge): Int = OPAQUE or (themeOf(gauge).parts + values + own[gauge].orEmpty()).getOrElse(p) {
         val t = theme(gauge, null)
         when (p) {
             GaugePart.NEEDLE_COLOUR -> if (t.layout.classic) t.dial.needle else t.needleCore
@@ -207,9 +202,9 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
             var look = GaugeLook()
             saved?.split(';')?.forEach { item ->
                 val name = item.substringBefore('='); val value = item.substringAfter('=', "").toIntOrNull() ?: return@forEach
-                val part = (GaugePart.ACCENTS + GaugePart.THEME).firstOrNull { it.key == name.substringAfter('.') } ?: return@forEach
-                if ('.' !in name) look = look.with(part, value)
-                else if (part != GaugePart.THEME) Gauge.of(name.substringBefore('.'))?.let { look = look.with(it, part, value) }
+                val theme = ColourTheme.entries.firstOrNull { it.id == value } ?: return@forEach
+                if (name.substringAfter('.') != GaugePart.THEME.key) return@forEach
+                if ('.' !in name) look = look.with(theme) else Gauge.of(name.substringBefore('.'))?.let { look = look.with(it, theme) }
             }
             return look
         }

@@ -42,11 +42,9 @@ internal class SimpleVehicle(
     private val b = SimpleBoard(a)
     private var car = VehicleState()
     private var started = false
-    /** The sides with gauges, a tab of its own on each, as chosen in the settings. */
-    private val gaugePlaces = gaugePlaces()
-    private val gauges: List<Pair<SimpleBoard.Pane, SimpleDrivingPage>> =
-        gaugePlaces.map { (if (it == GaugePlace.DRIVER) b.driver else b.other) to SimpleDrivingPage(a, it) }
-    private fun gaugePlaces() = listOf(GaugePlace.DRIVER, GaugePlace.OTHER).filter { it in GaugeSet(Prefs(a)).places }
+    /** The gauges after the tyres, on their tab, when chosen in the settings. */
+    private var gauges: SimpleDrivingPage? = null
+    private fun gaugesWanted() = GaugePlace.TYRES in GaugeSet(Prefs(a)).places
     private var locked: Boolean? = null
     private val wheels = listOf(R.string.vh_tire_fl, R.string.vh_tire_fr, R.string.vh_tire_rl, R.string.vh_tire_rr)
     private val speed = b.label(0, 31f)
@@ -68,13 +66,15 @@ internal class SimpleVehicle(
         b.driver.add(R.drawable.ic_speed, R.string.wc_driving, driving())
         b.driver.add(R.drawable.ic_sc_adas, R.string.simple_aids, aids())
         b.driver.add(R.drawable.ic_sc_doors, R.string.simple_access, access())
-        b.other.add(R.drawable.ic_car, R.string.flow_opt_tyres, tyres())
+        val tyres = tyres()
+        gauges = if (gaugesWanted()) SimpleDrivingPage(a, GaugePlace.TYRES, tyres).also { it.flicked = ::showState } else null
+        b.other.add(R.drawable.ic_car, R.string.flow_opt_tyres, gauges ?: tyres)
+        nameTyres()
         b.other.add(R.drawable.ic_road, R.string.tr_filter_trips, trips())
         b.other.add(R.drawable.ic_settings, R.string.st_tab_system, system())
-        gauges.forEach { (side, g) -> side.add(R.drawable.ic_cluster_gauge, R.string.sg_tab, g) }
         val prefs = Prefs(a)
-        b.driver.changed = { if (gauges.isNotEmpty()) prefs.simpleGaugeTabDriver = it; showGauges() }
-        b.other.changed = { if (gauges.isNotEmpty()) prefs.simpleGaugeTabOther = it; showState(); showGauges() }
+        b.driver.changed = { if (gauges != null) prefs.simpleGaugeTabDriver = it }
+        b.other.changed = { if (gauges != null) prefs.simpleGaugeTabOther = it; showState(); showGauges() }
         val head = k.row()
         gear.gravity = Gravity.CENTER
         gear.setBackgroundResource(R.drawable.bg_chip); gear.isSelected = true
@@ -98,31 +98,31 @@ internal class SimpleVehicle(
         b.middle.addView(state, k.lp(-1, k.dp(70)))
         b.mount(body)
         // With gauges, each side opens on the tab it was left on; a tab gone since stays on the first
-        if (gauges.isNotEmpty()) {
+        if (gauges != null) {
             b.driver.select(prefs.simpleGaugeTabDriver, animated = false)
             b.other.select(prefs.simpleGaugeTabOther, animated = false)
         }
     }
 
     /** A gauge reads the car only while its tab is the one open. */
-    private fun showGauges() = gauges.forEach { (side, g) -> g.shown(started && side.index == GAUGE_TAB) }
+    private fun showGauges() = gauges?.shown(started && b.other.index == TYRES_TAB)
 
     val middle: View get() = b.middle
 
     /** The gauges' settings are [on] over the page: the gauges in sight, in a made-up drive; [flicked] when a swipe changed one. */
-    fun preview(on: Boolean, flicked: () -> Unit = {}) = gauges.forEach { (side, g) ->
-        g.demo = on; g.flicked = flicked
-        if (!on) g.refreshOptions()
-        if (on) side.select(GAUGE_TAB, animated = false)
+    fun preview(on: Boolean, flicked: () -> Unit = {}) {
+        val g = gauges ?: return
+        g.demo = on; g.flicked = { showState(); flicked() }
+        if (on) b.other.select(TYRES_TAB, animated = false) else g.refreshOptions()
     }
 
     /** The gauges as chosen now. */
-    fun refreshGauges() = gauges.forEach { (_, g) -> g.refreshOptions() }
+    fun refreshGauges() { gauges?.refreshOptions(); showState() }
 
     /** The option changed in the settings meanwhile: the page built again. */
     fun shown(on: Boolean) {
         started = on
-        if (on && gaugePlaces() != gaugePlaces) { a.recreate(); return }
+        if (on && gaugesWanted() != (gauges != null)) { a.recreate(); return }
         showGauges()
     }
 
@@ -271,13 +271,20 @@ internal class SimpleVehicle(
 
     private fun tyreColor(t: TyreStatus) = TyreStatus.color(t, Themes.isLight(a), k.color(R.color.text_value), k.color(R.color.accent_danger))
 
+    /** Their tab says what is on it: the gauges when one is over the tyres. */
+    private fun nameTyres() {
+        if (gauges?.onTyres == false) b.other.name(TYRES_TAB, R.drawable.ic_cluster_gauge, R.string.sg_gauges)
+        else b.other.name(TYRES_TAB, R.drawable.ic_car, R.string.flow_opt_tyres)
+    }
+
     private fun showState() {
+        nameTyres()
         val alert = conditions.indices.maxByOrNull { if (conditions[it] == TyreStatus.LOW_PRESSURE) 4 else conditions[it].ordinal } ?: 0
-        val warning = conditions[alert].takeIf { b.other.index != 0 && it.label != null }
+        val warning = conditions[alert].takeIf { (b.other.index != TYRES_TAB || gauges?.onTyres == false) && it.label != null }
         state.text = if (warning == null) VehicleState.chargeStatusLabel(car.chargeStatus)
             else a.getString(wheels[alert]) + " · " + a.getString(requireNotNull(warning.label)) + "  " + pressures[alert].text
         state.setTextColor(if (warning == null) k.color(R.color.text_sub) else tyreColor(warning))
-        state.setOnClickListener(if (warning != null) View.OnClickListener { b.other.select(0) } else null)
+        state.setOnClickListener(if (warning != null) View.OnClickListener { b.other.select(TYRES_TAB); gauges?.showTyres() } else null)
     }
 
     private val day = b.Line(R.string.tr_today)
@@ -327,7 +334,7 @@ internal class SimpleVehicle(
     fun render(s: VehicleState) {
         car = s
         renderDriving(s)
-        gauges.forEach { it.second.render(s) }
+        gauges?.render(s)
         cruise.view.visibility = if (s.cruiseMode != null) View.VISIBLE else View.GONE
         cruise.value.text = CruiseMode.label(s.cruiseMode)
         lane.enabled(s.lasMode != null); lane.value.text = VehicleState.lasLabel(s.lasMode)
@@ -344,6 +351,6 @@ internal class SimpleVehicle(
 
     private companion object {
         /** After the three usual tabs of each side. */
-        const val GAUGE_TAB = 3
+        const val TYRES_TAB = 0
     }
 }

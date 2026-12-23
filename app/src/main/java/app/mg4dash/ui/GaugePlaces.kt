@@ -3,8 +3,8 @@ package app.mg4dash.ui
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.DriftGaugeThemes.ResolvedTheme
 
-/** Where gauges can be: a side of the Vehicle page, or the 7" cluster. [key] starts what is saved for it: never renamed. */
-enum class GaugePlace(val key: String) { DRIVER("gauge_driver_"), OTHER("gauge_other_"), CLUSTER("cluster_") }
+/** Where gauges can be: after the tyres, on their tab of the Vehicle page, or on the 7" cluster. [key] starts what is saved for it: never renamed. */
+enum class GaugePlace(val key: String) { TYRES("gauge_other_"), CLUSTER("cluster_") }
 
 /** The gauges chosen and their look, one choice for every place; a place is only on or off, and stays on the gauge it was left on. */
 class GaugeSet(internal val prefs: Prefs) {
@@ -25,7 +25,7 @@ class GaugeSet(internal val prefs: Prefs) {
 
     /** All of them on, where they were the last time (everywhere the first time), or off. */
     fun turn(on: Boolean) {
-        places = if (!on) emptySet() else places.ifEmpty { raw.getString(WERE, null)?.split(',')?.mapNotNull { n -> GaugePlace.entries.firstOrNull { it.name == n } }?.toSet() ?: GaugePlace.entries.toSet() }
+        places = if (!on) emptySet() else places.ifEmpty { raw.getString(WERE, null)?.split(',')?.mapNotNull { n -> GaugePlace.entries.firstOrNull { it.name == n } }?.toSet()?.ifEmpty { null } ?: GaugePlace.entries.toSet() }
     }
 
     var look: GaugeLook
@@ -47,8 +47,8 @@ class GaugeSet(internal val prefs: Prefs) {
     /** What an earlier version had in [p]: it stays there, the big dial as the first one. */
     internal fun before(p: GaugePlace): Gauge? {
         if (p == GaugePlace.CLUSTER) return if (!prefs.clusterNavTakeover) null else Gauge.of(raw.getString("cluster_nav_gauge", null))?.takeIf { !it.dial } ?: Gauge.ARC
-        val driver = p == GaugePlace.DRIVER
-        if (!raw.getBoolean("simple_gauge", false) || raw.getInt("simple_gauge_sides", 0) == (if (driver) 2 else 1)) return null
+        if (!raw.getBoolean("simple_gauge", false)) return null
+        val driver = raw.getInt("simple_gauge_sides", 0) == 1
         val kind = GaugeKind.of(raw.getInt(if (driver) "simple_gauge_driver" else "simple_gauge_other", if (driver) 0 else 2))
         return Gauge.entries.first { it.kind == kind }
     }
@@ -70,7 +70,7 @@ class GaugeSpot(val set: GaugeSet, val place: GaugePlace) {
     /** The cluster's is the shortcut menu's too. */
     var on: Boolean
         get() = if (cluster) prefs.clusterNavTakeover else prefs.raw.getBoolean(place.key + "on", set.before(place) != null)
-        set(v) { if (cluster) prefs.clusterNavTakeover = v else prefs.raw.edit().putBoolean(place.key + "on", v).apply() }
+        set(v) { if (cluster) prefs.clusterNavTakeover = v else { prefs.raw.edit().putBoolean(place.key + "on", v).apply(); if (v) onTyres = false } }
 
     val gauges: List<Gauge> get() = if (on) set.gauges else emptyList()
 
@@ -80,7 +80,12 @@ class GaugeSpot(val set: GaugeSet, val place: GaugePlace) {
     /** The gauge shown: the last one that was. */
     var now: Gauge?
         get() = if (on) left ?: set.gauges.first() else null
-        set(v) = prefs.raw.edit().putString(place.key + "now", v?.id).apply()
+        set(v) { prefs.raw.edit().putString(place.key + "now", v?.id).apply(); if (!cluster) onTyres = false }
+
+    /** The tyres' tab was left on the tyres themselves, not on a gauge. */
+    var onTyres: Boolean
+        get() = prefs.raw.getBoolean(ON_TYRES, false)
+        set(v) = prefs.raw.edit().putBoolean(ON_TYRES, v).apply()
 
     /** The next one of the set (+1) or the one before (−1), round and round; null when there is no other. */
     fun step(by: Int): Gauge? {
@@ -90,4 +95,6 @@ class GaugeSpot(val set: GaugeSet, val place: GaugePlace) {
 
     /** [gauge] as this place shows it in [driveMode] (null: not known yet). */
     fun theme(driveMode: Int?, gauge: Gauge = now ?: Gauge.ARC): ResolvedTheme = set.look.theme(gauge, driveMode)
+
+    private companion object { const val ON_TYRES = "gauge_on_tyres" }
 }

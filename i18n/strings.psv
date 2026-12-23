@@ -2078,10 +2078,9 @@ tu_quick_1|Below the media. Long press one to choose it: a contact, an app, a Ho
 tu_climate_3|Climate page: on cars with a heated steering wheel, the button at its centre turns the heat on or off.|Page Climatisation : si le volant est chauffant, le bouton en son centre allume ou éteint le chauffage.|Klimaseite: Bei beheiztem Lenkrad schaltet die Taste in seiner Mitte die Heizung ein oder aus.|Página Clima: si el volante es calefactado, el botón de su centro enciende o apaga el calor.|Pagina Clima: se il volante è riscaldato, il pulsante al centro accende o spegne il calore.|Klimaatpagina: bij een verwarmd stuur zet de knop in het midden de verwarming aan of uit.|Klima sayfası: direksiyon ısıtmalıysa ortasındaki düğme ısıtmayı açar veya kapatır.|Stránka Klimatizace: u vyhřívaného volantu zapíná a vypíná topení tlačítko uprostřed.|Σελίδα Κλιματισμός: αν το τιμόνι είναι θερμαινόμενο, το κουμπί στο κέντρο του ανάβει ή σβήνει τη θέρμανση.
 sg_title|Power gauge|Jauge de puissance|Leistungsanzeige|Indicador de potencia|Indicatore di potenza|Vermogensmeter|Güç göstergesi|Ukazatel výkonu|Μετρητής ισχύος
 sg_gauges|Gauges|Jauges|Anzeigen|Indicadores|Indicatori|Meters|Göstergeler|Ukazatele|Ενδείξεις
-sg_where_desc|On the left and right: in the Simple layout of the Vehicle page only.|À gauche et à droite : seulement avec la présentation Épuré de la page Véhicule.|Links und rechts: nur im Layout Schlicht der Fahrzeugseite.|A la izquierda y a la derecha: solo en la presentación Sencillo de la página Vehículo.|A sinistra e a destra: solo con la disposizione Semplice della pagina Veicolo.|Links en rechts: alleen in de indeling Eenvoudig van de voertuigpagina.|Sol ve sağ: yalnızca Araç sayfasının Basit düzeninde.|Vlevo a vpravo: jen v rozložení Jednoduché stránky Vozidlo.|Αριστερά και δεξιά: μόνο στην απλή διάταξη της σελίδας Όχημα.
-sg_left|Left|Gauche|Links|Izquierda|Sinistra|Links|Sol|Vlevo|Αριστερά
-sg_right|Right|Droite|Rechts|Derecha|Destra|Rechts|Sağ|Vpravo|Δεξιά
-sg_tab|Gauge|Jauge|Anzeige|Indicador|Indicatore|Meter|Gösterge|Ukazatel|Ένδειξη
+sg_where_desc|Tyres tab: with the Simple layout of the Vehicle page only.|Onglet Pneus : seulement avec la présentation Épuré de la page Véhicule.|Tab Reifen: nur im Layout Schlicht der Fahrzeugseite.|Pestaña Neumáticos: solo en la presentación Sencillo de la página Vehículo.|Scheda Pneumatici: solo con la disposizione Semplice della pagina Veicolo.|Tabblad Banden: alleen in de indeling Eenvoudig van de voertuigpagina.|Lastikler sekmesi: yalnızca Araç sayfasının Basit düzeninde.|Karta Pneumatiky: jen v rozložení Jednoduché stránky Vozidlo.|Καρτέλα Ελαστικά: μόνο στην απλή διάταξη της σελίδας Όχημα.
+sg_where_tyres|Tyres: on the Vehicle page, swipe up or down on the tyres.|Pneus : page Véhicule, glissez vers le haut ou le bas sur les pneus.|Reifen: auf der Fahrzeugseite über die Reifen nach oben oder unten wischen.|Neumáticos: en la página Vehículo, desliza arriba o abajo sobre los neumáticos.|Pneumatici: nella pagina Veicolo, scorri su o giù sugli pneumatici.|Banden: veeg op de voertuigpagina omhoog of omlaag over de banden.|Lastikler: Araç sayfasında, lastiklerin üzerinde yukarı veya aşağı kaydırın.|Pneumatiky: na stránce Vozidlo přejeďte po pneumatikách nahoru nebo dolů.|Ελαστικά: στη σελίδα Όχημα, σύρετε πάνω ή κάτω στα ελαστικά.
+sg_where_cluster|Cluster: open its Navigation page with the steering wheel; joystick up or down for the next gauge.|Combiné : ouvrez sa page Navigation depuis le volant ; joystick haut ou bas pour changer de jauge.|Display: per Lenkrad seine Seite Navigation öffnen; Joystick hoch oder runter wechselt die Anzeige.|Cuadro: abre su página Navegación desde el volante; joystick arriba o abajo para cambiar de indicador.|Quadro: apri la sua pagina Navigazione dal volante; joystick su o giù per cambiare indicatore.|Scherm: open de pagina Navigatie met het stuur; joystick omhoog of omlaag voor de volgende meter.|Gösterge: direksiyondan Navigasyon sayfasını açın; sonraki gösterge için joystick yukarı veya aşağı.|Displej: z volantu otevřete jeho stránku Navigace; joystick nahoru nebo dolů přepne ukazatel.|Πίνακας: ανοίξτε τη σελίδα Πλοήγηση από το τιμόνι· joystick πάνω ή κάτω για άλλη ένδειξη.
 sg_unit_kw|kW|kW|kW|kW|kW|kW|kW|kW|kW
 sg_cons_instant|Now|Actuelle|Jetzt|Ahora|Ora|Nu|Şimdi|Nyní|Τώρα
 sg_peak_short|PEAK|PIC|SPITZE|PICO|PICCO|PIEK|TEPE|ŠPIČKA|ΑΙΧΜΗ
@@ -2090,34 +2089,24 @@ sg_eco_sweet|Sweet spot|Zone idéale|Idealbereich|Zona óptima|Zona ideale|Ideal
 sg_eco_balance|Balance|Équilibre|Balance|Equilibrio|Equilibrio|Balans|Denge|Rovnováha|Ισορροπία
 sg_eco_heavy|Heavy|Forte|Stark|Alta|Forte|Zwaar|Yüksek|Vysoká|Έντονη
 sg_preset|Original|D'origine|Original|Original|Originale|Origineel|Orijinal|Původní|Αρχικά
-sg_accent|Accent %1$d|Accent %1$d|Akzent %1$d|Acento %1$d|Accento %1$d|Accent %1$d|Vurgu %1$d|Akcent %1$d|Τόνος %1$d
-sg_theme|Theme|Thème|Design|Tema|Tema|Thema|Tema|Motiv|Θέμα
+sg_same|Same as all|Comme toutes|Wie alle|Como todos|Come tutti|Zoals alle|Tümü gibi|Jako všechny|Όπως όλες
 sg_hold|Hold a gauge to give it its own colours|Appui long sur une jauge : ses propres couleurs|Anzeige lange drücken: eigene Farben|Pulsación larga en un indicador: colores propios|Pressione lunga su un indicatore: colori propri|Houd een meter ingedrukt voor eigen kleuren|Kendi renkleri için göstergeye uzun basın|Podržením ukazatele mu dáte vlastní barvy|Κρατήστε πατημένη μια ένδειξη για δικά της χρώματα
-sg_c_cyan|Cyan|Cyan|Cyan|Cian|Ciano|Cyaan|Camgöbeği|Azurová|Κυανό
 sg_c_amber|Amber|Ambre|Bernstein|Ámbar|Ambra|Amber|Kehribar|Jantarová|Κεχριμπαρί
 sg_c_crimson|Crimson|Cramoisi|Karminrot|Carmesí|Cremisi|Karmozijn|Kızıl|Karmínová|Βυσσινί
 sg_c_emerald|Emerald|Émeraude|Smaragd|Esmeralda|Smeraldo|Smaragd|Zümrüt|Smaragdová|Σμαραγδί
-sg_c_yellow|Yellow|Jaune|Gelb|Amarillo|Giallo|Geel|Sarı|Žlutá|Κίτρινο
-sg_c_magenta|Magenta|Magenta|Magenta|Magenta|Magenta|Magenta|Eflatun|Purpurová|Ματζέντα
 sg_c_violet|Violet|Violet|Violett|Violeta|Viola|Violet|Mor|Fialová|Βιολετί
-sg_c_ice|Ice|Glace|Eis|Hielo|Ghiaccio|IJs|Buz|Ledová|Πάγος
-sg_c_acid|Acid|Acide|Neon|Ácido|Acido|Zuur|Asit|Kyselá|Όξινο
-sg_c_white|White|Blanc|Weiß|Blanco|Bianco|Wit|Beyaz|Bílá|Λευκό
 sg_fx_off|Off|Désactivé|Aus|Desactivado|Disattivato|Uit|Kapalı|Vypnuto|Ανενεργό
 sg_amps_short|CURRENT|COURANT|STROM|CORRIENTE|CORRENTE|STROOM|AKIM|PROUD|ΡΕΥΜΑ
-sg_k_redline|Red zone|Zone rouge|Roter Bereich|Zona roja|Zona rossa|Rode zone|Kırmızı bölge|Červená zóna|Κόκκινη ζώνη
-sg_k_needle|Needle|Aiguille|Zeiger|Aguja|Lancetta|Naald|İbre|Ručička|Δείκτης
-sg_c_black|Black|Noir|Schwarz|Negro|Nero|Zwart|Siyah|Černá|Μαύρο
 sg_t_round|Round|Rond|Rund|Redonda|Rotondo|Rond|Yuvarlak|Kulatý|Στρογγυλό
 sg_t_half|Half-moon|Demi-lune|Halbrund|Media luna|Mezzaluna|Halfrond|Yarım ay|Půlkruh|Ημικύκλιο
 sg_t_twin|Twin dials|Deux cadrans|Zwei Uhren|Dos esferas|Due quadranti|Twee klokken|Çift kadran|Dva budíky|Δύο καντράν
 sg_t_chrono|Chronograph|Chronographe|Chronograph|Cronógrafo|Cronografo|Chronograaf|Kronograf|Chronograf|Χρονογράφος
+sg_t_waves|Waves|Ondes|Wellen|Ondas|Onde|Golven|Dalgalar|Vlny|Κύματα
 sg_t_live|Live|En direct|Live|En directo|In diretta|Live|Canlı|Živě|Ζωντανά
 sg_real_range|Real range|Autonomie réelle|Echte Reichweite|Autonomía real|Autonomia reale|Echt bereik|Gerçek menzil|Skutečný dojezd|Πραγματική αυτονομία
 sg_used|Used|Utilisée|Verbraucht|Usada|Usata|Verbruikt|Kullanılan|Spotřebováno|Κατανάλωση
 sg_recovered|Recovered|Récupérée|Rückgewonnen|Recuperada|Recuperata|Teruggewonnen|Geri kazanılan|Rekuperováno|Ανάκτηση
 sg_t_ribbon|Ribbon|Ruban|Bandtacho|De cinta|A nastro|Lintmeter|Şerit|Páskový|Ταινία
-sg_c_ivory|Ivory|Ivoire|Elfenbein|Marfil|Avorio|Ivoor|Fildişi|Slonovina|Ιβουάρ
 sg_undo|Undo|Annuler|Rückgängig|Deshacer|Annulla|Herstellen|Geri al|Vrátit|Αναίρεση
 sg_t_arc|Arc|Arc|Bogen|Arco|Arco|Boog|Yay|Oblouk|Τόξο
 sg_t_balance|Balance|Équilibre|Balance|Equilibrio|Equilibrio|Balans|Denge|Rovnováha|Ισορροπία

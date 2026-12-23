@@ -31,14 +31,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The Gauge tab of a side of the Vehicle page, when the driver chose gauges for it: one filling the whole pane, the big dial
- * ([DriftPowerGaugeView]) or a [SimpleGaugeView] in its place. A swipe up or down goes to the next one chosen, holding it opens its colours; everything else
- * is in Settings › Car › Gauges ([GaugePopup]), which opens over this page with a made-up drive ([demo]).
+ * The Tyres tab of the Vehicle page, when the driver chose gauges for it: the [tyres], then each gauge filling the whole pane, the big
+ * dial ([DriftPowerGaugeView]) or a [SimpleGaugeView] in its place. A swipe up or down goes to the next one, holding a gauge opens its colours; everything else
+ * is in Settings › Car › Gauges ([GaugePopup]), where one of these is the preview, in a made-up drive ([demo]).
  */
-class SimpleDrivingPage(private val a: Activity, place: GaugePlace) : FrameLayout(a) {
-    /** The settings are open over the page: a made-up drive. */
+class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val tyres: View? = null) : FrameLayout(a) {
+    /** Its settings are open: a made-up drive. */
     internal var demo = false
+    /** Shown in place of the one chosen, while its colours are. */
+    internal var only: Gauge? = null
+    private val showing get() = only ?: spot.now ?: spot.set.gauges.firstOrNull() ?: Gauge.ARC
     private val madeUp get() = demo || BuildConfig.MOCK && !isRobolectric
+    /** The tyres are what is seen. */
+    internal val onTyres get() = tyres != null && spot.onTyres
     private val prefs = Prefs(a)
     internal val spot = GaugeSpot(prefs, place)
 
@@ -55,34 +60,42 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace) : FrameLayou
 
     init {
         addView(SwipeBox(a, horizontal = false) { flick(it) }.apply {
+            // Holds the touch, for a swipe to be seen
+            tyres?.let { it.isClickable = true; addView(it, LayoutParams(-1, -1)) }
             addView(gauge, LayoutParams(-1, -1))
             addView(simple, LayoutParams(-1, -1))
         }, LayoutParams(-1, -1))
         addView(dots, LayoutParams(-2, -2, Gravity.CENTER_VERTICAL or Gravity.END))
-        for (v in listOf(gauge, simple)) v.setOnLongClickListener { spot.now?.let { g -> GaugePopup.colours(a, g) }; true }
+        for (v in listOf(gauge, simple)) v.setOnLongClickListener { GaugePopup.colours(a, showing); true }
         refreshOptions()
     }
 
-    /** The next gauge of this side (+1) or the one before (−1). */
+    /** The next gauge (+1) or the one before (−1), round and round, the tyres before the first one. */
     private fun flick(by: Int) {
-        if (spot.step(by) == null) return
+        val all = spot.gauges
+        if (tyres != null) {
+            val to = Math.floorMod((if (onTyres) 0 else all.indexOf(spot.now) + 1) + by, all.size + 1)
+            if (to == 0) spot.onTyres = true else spot.now = all[to - 1]
+        } else if (spot.step(by) == null) return
         refreshOptions()
         showDots()
         flicked()
     }
 
-    private fun showDots() = spot.gauges.let { dots.show(it.size, it.indexOf(spot.now)) }
+    fun showTyres() { if (!onTyres) { spot.onTyres = true; refreshOptions(); showDots(); flicked() } }
+
+    private fun showDots() = spot.gauges.let { if (tyres == null) dots.show(it.size, it.indexOf(spot.now)) else dots.show(it.size + 1, if (onTyres) 0 else it.indexOf(spot.now) + 1) }
 
     fun render(s: VehicleState = CarBridge.state.value, animate: Boolean = true) {
-        val theme = spot.theme(s.driveMode)
+        val theme = spot.theme(s.driveMode, showing)
         gauge.setTheme(theme, animate)
         simple.theme = theme
     }
 
     fun refreshOptions() {
-        kind = (spot.now ?: Gauge.ARC).kind
-        gauge.visibility = if (kind == GaugeKind.DIAL) View.VISIBLE else View.GONE
-        simple.visibility = if (kind == GaugeKind.DIAL) View.GONE else View.VISIBLE
+        kind = showing.kind
+        val seen = when { onTyres -> tyres; kind == GaugeKind.DIAL -> gauge; else -> simple }
+        for (v in listOfNotNull(tyres, gauge, simple)) v.visibility = if (v === seen) View.VISIBLE else View.GONE
         if (kind != GaugeKind.DIAL) simple.kind = kind
         gauge.powerScale = PowerScale.of(prefs)
         gauge.voltageRange = VoltageRange.forModel(prefs.batteryModel)
@@ -113,7 +126,7 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace) : FrameLayou
             }
             s.launch {
                 while (isActive) {
-                    if (kind == GaugeKind.DIAL) pollTelemetryOnce() else pollSimpleOnce()
+                    if (!onTyres) { if (kind == GaugeKind.DIAL) pollTelemetryOnce() else pollSimpleOnce() }
                     delay(if (kind == GaugeKind.DIAL) POLL_MS else SIMPLE_POLL_MS)
                 }
             }

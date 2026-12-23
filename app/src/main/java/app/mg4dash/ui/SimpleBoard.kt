@@ -59,8 +59,20 @@ internal class SimpleBoard(private val a: PageActivity) {
             paint(n)
         }
 
+        private fun tab(n: Int) = (tabs.getChildAt(n) as FrameLayout).getChildAt(0) as LinearLayout
+
+        /** Tab [n] under another name, for what it shows now. */
+        fun name(n: Int, icon: Int, title: Int) {
+            val tab = tab(n); val said = a.getString(title)
+            if (tab.contentDescription == said) return
+            tab.contentDescription = said
+            (tab.getChildAt(0) as ImageView).setImageResource(icon)
+            (tab.getChildAt(1) as TextView).text = said
+            paint(n)
+        }
+
         private fun paint(n: Int) {
-            val tab = (tabs.getChildAt(n) as FrameLayout).getChildAt(0) as LinearLayout
+            val tab = tab(n)
             simpleTab(tab, tab.getChildAt(0) as ImageView, tab.getChildAt(1) as TextView, n == index)
         }
 

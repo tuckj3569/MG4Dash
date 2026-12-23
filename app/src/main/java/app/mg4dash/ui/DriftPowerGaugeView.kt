@@ -32,14 +32,15 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * The Vehicle page's power dials, five of them drawn here by [ResolvedTheme.layout] and the classic ones by [ClassicDials]:
+ * The Vehicle page's power dials, six of them drawn here by [ResolvedTheme.layout] and the classic ones by [ClassicDials]:
  *  - [ModeLayout.NORMAL_ARC]: the power in large figures under a single band
  *  - [ModeLayout.ECO_BALANCE]: power and consumption side by side over a balance to keep in its sweet spot
  *  - [ModeLayout.SPORT_IMPACT]: very large figures under a 34-segment tachometer
  *  - [ModeLayout.SNOW_DIAL]: a precision dial over 250 degrees
  *  - [ModeLayout.CUSTOM_DRIFT]: an arcade cockpit, a boost arc between two slanted bars over a row of figures
+ *  - [ModeLayout.WAVES]: the power in large figures inside two waves ([WaveDial]), which turn by themselves
  *
- * Nothing moves in them but the values.
+ * Nothing moves in the others but the values.
  */
 class DriftPowerGaugeView @JvmOverloads constructor(
     context: Context,
@@ -72,6 +73,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
 
     internal var staticForTest = false
     private val physics = DriftGaugePhysics()
+    internal val motion = WaveMotion()
     private var telemetry = DriftGaugeTelemetry()
     private var lastFrameMs = 0L
     private var shadersDirty = true
@@ -278,6 +280,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             consPer100 = t.consPer100,
             peakDrawKw = peakDrawKw,
         )
+        motion.snap(signedKw(), powerScale)
         tickCacheDirty = true
         shadersDirty = true
         updateAccessibility()
@@ -384,6 +387,7 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             val dt = if (lastFrameMs == 0L) 0.016f else ((now - lastFrameMs) / 1000f).coerceIn(0f, 0.1f)
             lastFrameMs = now
             keepAnimating = physics.step(dt)
+            if (activeTheme.layout == ModeLayout.WAVES) motion.step(signedKw(), dt, powerScale)
 
             if (themeAnimating) {
                 val rawT = ((now - themeFadeStartMs).toFloat() / THEME_FADE_MS).coerceIn(0f, 1f)
@@ -413,6 +417,8 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             val side = min(width, height).toFloat()
             canvas.translate((width - side) / 2f, (height - side) / 2f)
             canvas.scale(side / CLUSTER_SPACE, side / CLUSTER_SPACE)
+        } else if (theme.layout == ModeLayout.WAVES) {
+            waves.background(canvas, w, h, motion, theme)
         } else {
             // The background, melting into the page: no frame, no name, nothing to touch. Everything is set in the settings
             edges.draw(canvas, w, h) { drawBackground(canvas, w, h, theme, powerFractionOf(displayKw), redlineAmountOf(displayKw)) }
@@ -424,16 +430,51 @@ class DriftPowerGaugeView @JvmOverloads constructor(
             ModeLayout.SPORT_IMPACT -> drawSportImpact(canvas, w, h, displayKw, displayCons, theme)
             ModeLayout.SNOW_DIAL -> drawSnowDial(canvas, w, h, displayKw, displayCons, theme)
             ModeLayout.CUSTOM_DRIFT -> drawCustomDrift(canvas, w, h, displayKw, displayCons, theme)
+            ModeLayout.WAVES -> drawWaves(canvas, w, h, displayKw, theme)
             else -> drawClassic(canvas, w, h, displayKw, physics.shownVolts, displayCons, theme)
         }
         canvas.restoreToCount(save)
 
         shadersDirty = false
 
-        // Drawn again only while a value or the look is still on its way
+        // Drawn again only while a value or the look is still on its way; the waves always, at half the pace while they
+        // are calm, those of both sides in the same frame
         if (!staticForTest) {
-            if (keepAnimating) postInvalidateOnAnimation() else lastFrameMs = 0L
+            if (theme.layout == ModeLayout.WAVES) { if (themeAnimating || motion.quick || abs(physics.targetKw - physics.shownKw) > 2f) postInvalidateOnAnimation() else postInvalidateDelayed(CALM_FRAME_MS - now % CALM_FRAME_MS) }
+            else if (keepAnimating) postInvalidateOnAnimation() else lastFrameMs = 0L
         }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // The waves
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private val waves = WaveDial(cluster)
+
+    /** The power shown, below zero for the regeneration and for what a charge brings in. */
+    private fun signedKw() = if (telemetry.charging) -physics.shownKw else physics.shownKw
+
+    /** The figures alone in the middle: what it is doing, the power, then its unit. */
+    private fun drawWaves(c: Canvas, w: Float, h: Float, kw: Float, theme: ResolvedTheme) {
+        val signed = signedKw()
+        waves.rings(c, w, h, signed, motion, theme, powerScale)
+
+        val cx = w / 2f; val cy = h / 2f; val r = waves.radius(w, h); val free = r * WaveDial.FREE
+        val colour = if (signed < -0.5f) theme.regen else if (signed > 0.5f) theme.cruise else theme.textSub
+        val word = if (telemetry.charging) sCharge else if (kw < -0.5f) sRegen else if (kw <= 0.5f) sReady else sPower
+        val size = r * 0.47f; val base = cy + size * 0.33f
+
+        textP.textAlign = Paint.Align.CENTER
+        textP.typeface = boldFont; textP.color = theme.textHero; textP.textSize = size
+        c.drawText(DriftGaugeMath.formatPower(if (telemetry.kw == null && !staticForTest) null else kw), cx, base, textP)
+
+        val wordY = base - size * 0.72f - r * 0.075f
+        textP.color = colour
+        c.drawText(fitting(chord(free, cy - wordY + 14f * d), word, titled(word)), cx, wordY, textP)
+
+        // Clear of the decimal comma, which goes under the line
+        textP.typeface = medFont; textP.textSize = MIN_TEXT_SP * sp; textP.color = theme.textSub
+        c.drawText(sUnitKw, cx, base + size * 0.21f + 18f * d, textP)
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -1796,5 +1837,6 @@ class DriftPowerGaugeView @JvmOverloads constructor(
         private const val ECO_ZERO_POS = 0.24f
         private const val ECO_SWEET_POS = 0.56f
         private const val THEME_FADE_MS = 320L
+        private const val CALM_FRAME_MS = 33L
     }
 }

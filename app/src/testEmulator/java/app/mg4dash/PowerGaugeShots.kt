@@ -27,10 +27,10 @@ import java.util.concurrent.TimeUnit
 class PowerGaugeShots {
     private val dir = File("build/screenshots/power-gauge").apply { mkdirs() }
 
-    private fun shot(name: String, light: Boolean, driver: Gauge?, other: Gauge? = Gauge.CONSUMPTION, mode: Int = DriftGaugeThemes.MODE_NORMAL, open: Boolean = true) {
+    private fun shot(name: String, light: Boolean, gauge: Gauge?, mode: Int = DriftGaugeThemes.MODE_NORMAL, tyres: Boolean = false) {
         val prefs = Prefs(RuntimeEnvironment.getApplication())
         prefs.raw.edit().clear().putBoolean("tutorial_shortcuts_seen", true).commit()
-        PowerGaugeTextTest.choose(prefs, driver, other.takeIf { driver != null })
+        PowerGaugeTextTest.choose(prefs, gauge); if (tyres) app.mg4dash.ui.GaugeSet(prefs).spot(app.mg4dash.ui.GaugePlace.TYRES).onTyres = true
         prefs.homeStyle = 1; prefs.themeMode = if (light) 2 else 1; prefs.themeStyle = 2; prefs.barSide = 1
         val previous = ClimatePageBench.flow.value
         val state = ClimatePageBench.warm.copy(batteryPercent = 76, rangeKm = 284, driveMode = mode, regenLevel = 1, onePedal = 0, enduranceMode = 0)
@@ -39,7 +39,7 @@ class PowerGaugeShots {
         val root = c.get().window.decorView
         try {
             repeat(12) { ClimatePageBench.flow.value = state; ClimatePageBench.layout(root); Thread.sleep(60) }
-            if (driver != null && open) PowerGaugeTextTest.openTabs(root).forEach { PowerGaugeTextTest.pose(it, driver, if (mode == DriftGaugeThemes.MODE_ECO) 13f else 88f, mode) }
+            if (gauge != null && !tyres) PowerGaugeTextTest.gauges(root)!!.let { PowerGaugeTextTest.pose(it, gauge, if (mode == DriftGaugeThemes.MODE_ECO) 13f else 88f, mode) }
             shadowOf(Looper.getMainLooper()).idleFor(350, TimeUnit.MILLISECONDS)
             repeat(3) { ClimatePageBench.layout(root) }
             save("$name-${if (light) "light" else "dark"}", root)
@@ -54,10 +54,10 @@ class PowerGaugeShots {
     }
 
     @Test fun usual() { for (light in listOf(false, true)) shot("0-usual", light, null) }
-    @Test fun tabs() { for (light in listOf(false, true)) shot("0-with-tabs", light, Gauge.ARC, open = false) }
+    @Test fun tyres() { for (light in listOf(false, true)) shot("0-on-the-tyres", light, Gauge.ARC, tyres = true) }
     @Test fun dials() { for ((i, g) in Gauge.DIALS.withIndex()) for (light in listOf(false, true)) shot("1-dial-$i-${g.id}", light, g) }
     @Test fun modes() { for ((i, m) in listOf(6, 2, 3, 4, 7).withIndex()) shot("2-mode-$i", false, if (i % 2 == 0) Gauge.DRIFT else Gauge.ROUND, mode = m) }
-    @Test fun simple() { for (light in listOf(false, true)) { shot("3-simple-power-battery", light, Gauge.POWER, Gauge.BATTERY); shot("3-simple-consumption-tyres", light, Gauge.CONSUMPTION, Gauge.TYRES, mode = DriftGaugeThemes.MODE_SPORT); shot("3-simple-energy-1", light, Gauge.HISTORY, Gauge.ENERGY); shot("3-simple-energy-2", light, Gauge.LIVE, Gauge.TRIP) } }
+    @Test fun simple() { for (light in listOf(false, true)) for (g in Gauge.entries - Gauge.DIALS.toSet()) shot("3-simple-${g.id}", light, g) }
 
     /** Every gauge as on a side, brought to the same size, and under it as the 7" cluster shows it, pixel for pixel; then the cluster's in other colours. */
     @Test fun cluster() {
@@ -82,14 +82,39 @@ class PowerGaugeShots {
         }
     }
 
-    /** The popup over the page: the gauges, a colour, a gauge's own, in every theme. */
+    /** The waves through a drive: on a side, in the other themes, then on the cluster. */
+    @Test fun waves() {
+        val ctx = RuntimeEnvironment.getApplication(); val prefs = Prefs(ctx); prefs.raw.edit().clear().putInt("home_style", 1).commit()
+        fun exact(w: Int) = android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY)
+        val scale = app.mg4dash.ui.DriftGaugeMath.PowerScale.forModel(64, false)
+        // Seconds, and the power reached at the end of them: ready, gentle, steady, full throttle, backing off, braking
+        val drive = listOf(0f to 0f, 4f to 32f, 5f to 32f, 0.9f to 148f, 0.7f to 46f, 1.3f to -44f)
+        for (look in listOf("original", "crimson", "amber", "emerald", "violet", "cluster")) {
+            val side = if (look == "cluster") 260 else 588; val v = app.mg4dash.ui.DriftPowerGaugeView(ctx, cluster = look == "cluster").apply { measure(exact(side), exact(side)); layout(0, 0, side, side) }
+            val theme = app.mg4dash.ui.GaugeLook().with(app.mg4dash.ui.ColourTheme.entries.firstOrNull { it.name.lowercase() == look } ?: app.mg4dash.ui.ColourTheme.ORIGINAL).theme(Gauge.WAVES, 3)
+            val sheet = Bitmap.createBitmap(side * 3, side * 2, Bitmap.Config.ARGB_8888); val c = Canvas(sheet); c.drawColor(0xFF000000.toInt())
+            v.motion.snap(0f, scale); var kw = 0f
+            drive.forEachIndexed { i, (seconds, to) ->
+                val from = kw; val steps = (seconds * 60).toInt(); val moved = List(steps) { from + (to - from) * (it + 1f) / steps }; kw = to
+                // The still picture forgets the way there: it is gone again from the start
+                v.setThemeForTest(theme); path += moved; v.setSnapshotForTest(app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry(kw = kw)); v.motion.snap(0f, scale); path.forEach { v.motion.step(it, 1 / 60f, scale) }
+                c.save(); c.translate(side * (i % 3f), side * (i / 3).toFloat()); c.clipRect(0, 0, side, side); v.draw(c); c.restore()
+            }
+            path.clear()
+            File(dir, "7-waves-$look.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+    private val path = mutableListOf<Float>()
+
+    /** The window over the settings: the gauges, a colour, a gauge's own, in every theme. */
     @Test fun popup() {
         for (light in listOf(false, true)) GaugePopupTest.window(light) { w ->
             fun shot(name: String) { w.pass(1_500); w.lay(); save("9-popup-$name-${if (light) "light" else "dark"}", w.page) }
-            shot("0-gauges"); w.press(w.s(R.string.sg_accent, 2)); shot("1-colour"); w.press(R.string.st_tab_home); shot("2-home"); w.press(R.string.st_tab_home)
-            for (g in listOf(app.mg4dash.ui.Gauge.ROUND, app.mg4dash.ui.Gauge.LIVE, app.mg4dash.ui.Gauge.TRIP)) { w.hold(g.nameRes); w.press(app.mg4dash.ui.GaugePart.REGEN.labelRes); w.press(R.string.sg_c_magenta); shot("3-one-${g.id}"); w.press(R.string.tu_done) }
+            shot("0-gauges"); w.press(R.string.st_tab_home); shot("2-home"); w.press(R.string.st_tab_home)
+            for (g in listOf(app.mg4dash.ui.Gauge.ROUND, app.mg4dash.ui.Gauge.LIVE, app.mg4dash.ui.Gauge.TRIP)) { w.hold(g.nameRes); w.press(R.string.sg_c_emerald); shot("3-one-${g.id}"); w.press(R.string.tu_done) }
             for (t in app.mg4dash.ui.ColourTheme.entries.drop(1)) { w.press(t.nameRes); w.lay(); shot("4-${t.name.lowercase()}") }
         }
         GaugePopupTest.window(classic = true) { w -> w.pass(1_500); w.lay(); save("9-popup-5-classic-dark", w.page) }
+        GaugePopupTest.window(held = app.mg4dash.ui.Gauge.ROUND) { w -> w.pass(1_500); w.lay(); save("9-popup-6-held-dark", w.page) }
     }
 }

@@ -131,11 +131,11 @@ class ClusterGaugesTest {
     @Test fun theStickGoesThroughTheChosenOnes() {
         assertEquals("nothing chosen, nothing to go through", null, ClusterOverlayController.cycleGauge(ctx, +1))
         spot.on = true; set.gauges = listOf(Gauge.TWIN); assertNull("only one", ClusterOverlayController.cycleGauge(ctx, +1))
-        set.gauges = listOf(Gauge.TYRES, Gauge.TWIN, Gauge.HAND); spot.now = Gauge.HAND; set.spot(GaugePlace.DRIVER).apply { on = true; now = Gauge.TWIN }
+        set.gauges = listOf(Gauge.TYRES, Gauge.TWIN, Gauge.HAND); spot.now = Gauge.HAND; set.spot(GaugePlace.TYRES).apply { on = true; now = Gauge.TWIN }
         assertEquals(listOf(Gauge.TWIN, Gauge.TYRES, Gauge.HAND), List(3) { ClusterOverlayController.cycleGauge(ctx, +1) })
         assertEquals(Gauge.TYRES, ClusterOverlayController.cycleGauge(ctx, -1))
         assertEquals("the last one is there again", Gauge.TYRES, spot.now)
-        assertEquals("the sides are not touched", Gauge.TWIN, set.spot(GaugePlace.DRIVER).now)
+        assertEquals("the Tyres tab is not touched", Gauge.TWIN, set.spot(GaugePlace.TYRES).now)
     }
 
     /** On the instruments' black and nothing else around, whatever the gauge, the colours and the drive mode. */
@@ -173,7 +173,7 @@ class ClusterGaugesTest {
         val a = Robolectric.buildActivity(Activity::class.java).setup().get()
         a.setTheme(R.style.Theme_MG4Launcher)
         app.mg4dash.ui.GaugePopup.open(a)
-        assertEquals("over the Vehicle page", app.mg4dash.pages.VehicleActivity::class.java.name, shadowOf(a).nextStartedActivity.component!!.className)
+        assertEquals("over the settings", app.mg4dash.settings.SettingsActivity::class.java.name, shadowOf(a).nextStartedActivity.component!!.className)
 
         spot.now = Gauge.BATTERY
         for (k in prefs.raw.all.keys.filter { it.startsWith("cluster_") } + "cluster_power_learned") {

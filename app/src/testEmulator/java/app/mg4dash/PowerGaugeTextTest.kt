@@ -57,17 +57,20 @@ class PowerGaugeTextTest {
         for (light in listOf(false, true)) {
             val prefs = Prefs(RuntimeEnvironment.getApplication())
             prefs.raw.edit().clear().putBoolean("tutorial_shortcuts_seen", true).commit()
-            choose(prefs, Gauge.ARC, Gauge.CONSUMPTION)
+            choose(prefs, Gauge.ARC, listOf(Gauge.ARC, Gauge.CONSUMPTION))
             prefs.homeStyle = 1; prefs.themeMode = if (light) 2 else 1; prefs.themeStyle = if (light) 1 else 2
             val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
             try {
                 val root = c.get().window.decorView
                 repeat(3) { ClimatePageBench.layout(root) }
-                val page = openTabs(root).first()
+                val page = gauges(root)!!
+                // Their tab's name, whole in every language
+                val tab = ClimatePageBench.all(root).filterIsInstance<android.widget.TextView>().single { it.isShown && it.text.toString() == root.context.getString(R.string.sg_gauges) }
+                if (tab.layout.getEllipsisCount(0) > 0 || tab.textSize < 19.9f) bad += "tab ${tab.text}: cut, or ${tab.textSize}"
                 val density = page.resources.displayMetrics.scaledDensity
                 dials(page, density, bad)
                 charging(page, density, bad)
-                simple(openTabs(root).last(), density, bad)
+                page.spot.now = Gauge.CONSUMPTION; page.refreshOptions(); simple(gauges(root)!!, density, bad)
             } finally { c.pause().stop().destroy() }
         }
         cluster(bad)
@@ -221,18 +224,15 @@ class PowerGaugeTextTest {
     @Config(qualifiers = "el-w1920dp-h720dp-land-mdpi") @Test fun el() = check()
 
     companion object {
-        /** [driver] and [other] on their sides, both in the set; null: no gauge there. */
-        fun choose(prefs: Prefs, driver: Gauge?, other: Gauge?) = GaugeSet(prefs).run {
-            gauges = listOfNotNull(driver, other); places = setOfNotNull(GaugePlace.DRIVER.takeIf { driver != null }, GaugePlace.OTHER.takeIf { other != null })
-            spot(GaugePlace.DRIVER).now = driver; spot(GaugePlace.OTHER).now = other
+        /** [gauge] on the Tyres tab, first of [all]; null: none there. */
+        fun choose(prefs: Prefs, gauge: Gauge?, all: List<Gauge> = listOfNotNull(gauge)) = GaugeSet(prefs).run {
+            gauges = all; places = setOfNotNull(GaugePlace.TYRES.takeIf { gauge != null }); if (gauge != null) spot(GaugePlace.TYRES).now = gauge
         }
 
-        /** The Gauge tab opened on each side: the driver's gauge first. */
-        fun openTabs(root: android.view.View): List<SimpleDrivingPage> {
-            val name = root.context.getString(R.string.sg_tab)
-            ClimatePageBench.all(root).filter { it.isClickable && it.contentDescription == name }.forEach { it.performClick() }
+        /** The gauges of the Tyres tab. */
+        fun gauges(root: android.view.View): SimpleDrivingPage? {
             repeat(3) { ClimatePageBench.layout(root) }
-            return ClimatePageBench.all(root).filterIsInstance<SimpleDrivingPage>()
+            return ClimatePageBench.all(root).filterIsInstance<SimpleDrivingPage>().singleOrNull()
         }
 
         fun sample(kw: Float?) = ClusterSnapshot(powerKw = kw, energy = app.mg4dash.energy.DriveEnergy.demo(9_800L, 76f, 61f, if ((kw ?: 0f) < 0f) 0.25f else 0f, app.mg4dash.ui.DriftGaugeMath::demoKw).let { e -> if (kw == null) e.copy(nowPer100 = null) else e.copy(nowPer100 = if (kw < 0f) -12.4f else 28.6f) }, battery12V = 13.4f, socPercent = 76f, rangeKm = 284, tripAvgPer100 = 15.6f,

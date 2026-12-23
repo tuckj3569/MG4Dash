@@ -11,11 +11,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /**
@@ -76,10 +79,13 @@ object ClimateHold {
     internal fun chosenOf(p: app.mg4dash.system.Prefs): Pair<Float, Int>? =
         p.climateHoldTemp.takeIf { it > 0f }?.let { it to p.climateHoldFan.coerceIn(VehicleState.FAN_MIN, VehicleState.FAN_MAX) }
 
-    /** Once the climate is on (its own start takes a moment): the chosen set point and fan sent. */
-    private fun applyChosen() {
+    /**
+     * Once the climate is on (its own start takes a moment): the chosen set point and fan sent. Part of [run], the
+     * mode's own job: the mode stopped, nothing more is sent (a late fan level would turn the climate back on).
+     */
+    private fun applyChosen(run: Job) {
         val c = chosen ?: return
-        scope.launch {
+        scope.launch(run) {
             delay(2500)
             Log.i(TAG, "set point ${c.first}, fan ${c.second}")
             CarBridge.setTempValue(c.first)
@@ -92,9 +98,9 @@ object ClimateHold {
     fun start(context: Context, maxMin: Int, lockSec: Int) {
         val now = SystemClock.elapsedRealtime()
         chosen = chosenOf(app.mg4dash.system.Prefs(context))
-        begin(context, Status(Phase.ARMED, now, if (maxMin > 0) now + maxMin * 60_000L else 0L, now + lockSec * 1000L))
+        val run = begin(context, Status(Phase.ARMED, now, if (maxMin > 0) now + maxMin * 60_000L else 0L, now + lockSec * 1000L))
         CarBridge.setHvac(true)
-        applyChosen()
+        applyChosen(run)
         Log.i(TAG, "now: ${if (maxMin > 0) "$maxMin min" else "no limit"}, locking in $lockSec s")
     }
 
@@ -115,14 +121,16 @@ object ClimateHold {
         Log.i(TAG, "scheduled: $runs × $durMin min (pause $gapMin min), locking in $lockSec s")
     }
 
-    private fun begin(context: Context, st: Status) {
+    private fun begin(context: Context, st: Status): Job {
         stop("new start")
         _status.value = st
         val app = context.applicationContext
         wake = (app.getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mg4dash:climhold").apply { setReferenceCounted(false); acquire(24 * 3600_000L) }
-        job = scope.launch { loop() }
+        val run = scope.launch { loop() }
+        job = run
         show(app)
+        return run
     }
 
     /** Stopped by the driver: the car and climate stay in their current state. */
@@ -137,6 +145,7 @@ object ClimateHold {
     private fun release() { try { wake?.release() } catch (_: Throwable) {}; wake = null }
 
     private suspend fun loop() {
+        val run = currentCoroutineContext().job
         var offReads = 0
         var unlockedReads = 0
         while (true) {
@@ -167,9 +176,9 @@ object ClimateHold {
                 Phase.WAITING -> if (now >= st.runs[st.run][0]) {
                     Log.i(TAG, "cycle ${st.run + 1}: climate on")
                     CarBridge.setHvac(true); offReads = 0
-                    applyChosen()
+                    applyChosen(run)
                     // Compressor too at each cycle (#26), once the climate is on
-                    scope.launch { delay(2500); if (CarBridge.state.value.acOn != true) CarBridge.toggleAc() }
+                    scope.launch(run) { delay(2500); if (CarBridge.state.value.acOn != true) CarBridge.toggleAc() }
                     _status.value = st.copy(phase = Phase.ON)
                 }
                 Phase.ON -> {
@@ -191,6 +200,8 @@ object ClimateHold {
 
     /** Normal end: climate off, car switched off, result shown for 5 minutes. */
     private suspend fun end(phase: Phase) {
+        // A set point, fan or compressor still to come would turn the climate back on
+        currentCoroutineContext().cancelChildren()
         CarBridge.setHvac(false)
         delay(3000)
         val powerOffSent = CarBridge.powerOffCar()

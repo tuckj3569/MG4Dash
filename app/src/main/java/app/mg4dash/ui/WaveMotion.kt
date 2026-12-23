@@ -62,9 +62,9 @@ class WaveMotion {
 
     companion object {
         /** Turning by itself, a constant load, and the most: still followed by eye. */
-        const val IDLE_HZ = 0.2f
-        const val CRUISE_HZ = 0.5f
-        const val MAX_HZ = 3f
+        const val IDLE_HZ = 0.3f
+        const val CRUISE_HZ = 0.7f
+        const val MAX_HZ = 3.6f
         /** A change this large is the fastest: full throttle is no faster. */
         const val CAP_KW = 100f
         /** A change this small is none. */

@@ -82,8 +82,8 @@ internal class WaveDial {
         if (glow > 0.02f) {
             line.strokeWidth = r * 0.050f; line.color = ColorUtils.setAlphaComponent(colour, (54 * glow).toInt()); c.drawPath(path, line)
         }
-        line.strokeWidth = r * (0.012f + 0.010f * wave.lit)
-        line.color = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(colour, Color.WHITE, 0.16f * glow), (80 + 175 * wave.lit).toInt())
+        line.strokeWidth = r * (0.014f + 0.008f * wave.lit)
+        line.color = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(colour, Color.WHITE, 0.16f * glow), (145 + 110 * wave.lit).toInt())
         c.drawPath(path, line)
     }
 

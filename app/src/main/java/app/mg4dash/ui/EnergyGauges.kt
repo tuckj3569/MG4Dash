@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 
 /**
  * The gauges of the drive's energy, drawn for [SimpleGaugeView] in its colours: the last km as bars under what is used now;
- * where the trip's energy went, around the range it gives; the power now and over the last two minutes ([LiveRing]); the trip
+ * where the trip's energy went, around the range it gives; the power now and over the last two minutes ([LiveRing], [LiveOrb]); the trip
  * in four figures. In a small square, the 7" cluster's, only what is read at a glance.
  */
 internal class EnergyGauges(private val v: SimpleGaugeView) {
@@ -25,17 +25,19 @@ internal class EnergyGauges(private val v: SimpleGaugeView) {
     private val dashes = DashPathEffect(floatArrayOf(10 * d, 8 * d), 0f)
     private val t get() = v.theme
     private val e get() = v.snapshot.energy
-    private val live = LiveRing(v)
+    private val ring = LiveRing(v)
+    private val orb = LiveOrb(v)
 
     /** Another gauge: its needle starts where it should be. */
-    fun reset() = live.reset()
+    fun reset() { ring.reset(); orb.reset() }
 
     fun draw(c: Canvas, w: Float, h: Float) {
         val small = h < 440 * d
         when (v.kind) {
             GaugeKind.HISTORY -> history(c, w, h, small)
             GaugeKind.ENERGY -> split(c, w, h, small)
-            GaugeKind.LIVE -> live.draw(c, w, h, small)
+            GaugeKind.LIVE -> ring.draw(c, w, h, small)
+            GaugeKind.ORB -> orb.draw(c, w, h, small)
             else -> trip(c, w, h)
         }
     }
@@ -44,7 +46,7 @@ internal class EnergyGauges(private val v: SimpleGaugeView) {
     fun said(): String = when (v.kind) {
         GaugeKind.ENERGY -> "${number(e.rangeKm)} ${Units.distUnit(v.context)}"
         GaugeKind.TRIP -> figures().joinToString { "${it.name} ${it.value} ${it.unit}" }
-        GaugeKind.LIVE -> v.power(v.snapshot.powerKw).let { "${it.first} ${it.second}" }
+        GaugeKind.LIVE, GaugeKind.ORB -> v.power(v.snapshot.powerKw).let { "${it.first} ${it.second}" }
         else -> "${v.cons(e.nowPer100 ?: e.tripPer100)} ${Units.consUnit(v.context)}"
     }
 

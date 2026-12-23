@@ -2100,7 +2100,8 @@
     <string name="sg_t_twin">Due quadranti</string>
     <string name="sg_t_chrono">Cronografo</string>
     <string name="sg_t_waves">Onde</string>
-    <string name="sg_t_live">In diretta</string>
+    <string name="sg_t_live">Anello elettrico</string>
+    <string name="sg_t_orb">Sfera liquida</string>
     <string name="sg_real_range">Autonomia reale</string>
     <string name="sg_used">Usata</string>
     <string name="sg_recovered">Recuperata</string>

@@ -2100,7 +2100,8 @@
     <string name="sg_t_twin">Zwei Uhren</string>
     <string name="sg_t_chrono">Chronograph</string>
     <string name="sg_t_waves">Wellen</string>
-    <string name="sg_t_live">Live</string>
+    <string name="sg_t_live">Blitzring</string>
+    <string name="sg_t_orb">Flüssigkugel</string>
     <string name="sg_real_range">Echte Reichweite</string>
     <string name="sg_used">Verbraucht</string>
     <string name="sg_recovered">Rückgewonnen</string>

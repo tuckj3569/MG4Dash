@@ -2100,7 +2100,8 @@
     <string name="sg_t_twin">Δύο καντράν</string>
     <string name="sg_t_chrono">Χρονογράφος</string>
     <string name="sg_t_waves">Κύματα</string>
-    <string name="sg_t_live">Ζωντανά</string>
+    <string name="sg_t_live">Ηλ. δακτύλιος</string>
+    <string name="sg_t_orb">Υγρή σφαίρα</string>
     <string name="sg_real_range">Πραγματική αυτονομία</string>
     <string name="sg_used">Κατανάλωση</string>
     <string name="sg_recovered">Ανάκτηση</string>

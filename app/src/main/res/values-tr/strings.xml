@@ -2100,7 +2100,8 @@
     <string name="sg_t_twin">Çift kadran</string>
     <string name="sg_t_chrono">Kronograf</string>
     <string name="sg_t_waves">Dalgalar</string>
-    <string name="sg_t_live">Canlı</string>
+    <string name="sg_t_live">Elektrik halkası</string>
+    <string name="sg_t_orb">Sıvı küre</string>
     <string name="sg_real_range">Gerçek menzil</string>
     <string name="sg_used">Kullanılan</string>
     <string name="sg_recovered">Geri kazanılan</string>

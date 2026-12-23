@@ -2100,7 +2100,8 @@
     <string name="sg_t_twin">Twee klokken</string>
     <string name="sg_t_chrono">Chronograaf</string>
     <string name="sg_t_waves">Golven</string>
-    <string name="sg_t_live">Live</string>
+    <string name="sg_t_live">Elektrische ring</string>
+    <string name="sg_t_orb">Vloeibare bol</string>
     <string name="sg_real_range">Echt bereik</string>
     <string name="sg_used">Verbruikt</string>
     <string name="sg_recovered">Teruggewonnen</string>

@@ -80,7 +80,8 @@ enum class Gauge(val id: String, val nameRes: Int, val layout: ModeLayout, val k
     ENERGY("energy", R.string.wc_energy, ModeLayout.NORMAL_ARC, GaugeKind.ENERGY),
     LIVE("live", R.string.sg_t_live, ModeLayout.NORMAL_ARC, GaugeKind.LIVE),
     TRIP("trip", R.string.cluster_lbl_trip, ModeLayout.NORMAL_ARC, GaugeKind.TRIP),
-    WAVES("waves", R.string.sg_t_waves, ModeLayout.WAVES, GaugeKind.DIAL);
+    WAVES("waves", R.string.sg_t_waves, ModeLayout.WAVES, GaugeKind.DIAL),
+    ORB("orb", R.string.sg_t_orb, ModeLayout.NORMAL_ARC, GaugeKind.ORB);
 
     val dial: Boolean get() = kind == GaugeKind.DIAL
 

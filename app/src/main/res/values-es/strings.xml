@@ -2100,7 +2100,8 @@
     <string name="sg_t_twin">Dos esferas</string>
     <string name="sg_t_chrono">Cronógrafo</string>
     <string name="sg_t_waves">Ondas</string>
-    <string name="sg_t_live">En directo</string>
+    <string name="sg_t_live">Anillo eléctrico</string>
+    <string name="sg_t_orb">Esfera líquida</string>
     <string name="sg_real_range">Autonomía real</string>
     <string name="sg_used">Usada</string>
     <string name="sg_recovered">Recuperada</string>

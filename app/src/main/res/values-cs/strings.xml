@@ -2100,7 +2100,8 @@
     <string name="sg_t_twin">Dva budíky</string>
     <string name="sg_t_chrono">Chronograf</string>
     <string name="sg_t_waves">Vlny</string>
-    <string name="sg_t_live">Živě</string>
+    <string name="sg_t_live">Elektrický kruh</string>
+    <string name="sg_t_orb">Tekutá koule</string>
     <string name="sg_real_range">Skutečný dojezd</string>
     <string name="sg_used">Spotřebováno</string>
     <string name="sg_recovered">Rekuperováno</string>

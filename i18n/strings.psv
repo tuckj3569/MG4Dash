@@ -2102,7 +2102,8 @@ sg_t_half|Half-moon|Demi-lune|Halbrund|Media luna|Mezzaluna|Halfrond|Yarım ay|P
 sg_t_twin|Twin dials|Deux cadrans|Zwei Uhren|Dos esferas|Due quadranti|Twee klokken|Çift kadran|Dva budíky|Δύο καντράν
 sg_t_chrono|Chronograph|Chronographe|Chronograph|Cronógrafo|Cronografo|Chronograaf|Kronograf|Chronograf|Χρονογράφος
 sg_t_waves|Waves|Ondes|Wellen|Ondas|Onde|Golven|Dalgalar|Vlny|Κύματα
-sg_t_live|Live|En direct|Live|En directo|In diretta|Live|Canlı|Živě|Ζωντανά
+sg_t_live|Electric ring|Anneau électrique|Blitzring|Anillo eléctrico|Anello elettrico|Elektrische ring|Elektrik halkası|Elektrický kruh|Ηλ. δακτύλιος
+sg_t_orb|Liquid orb|Sphère liquide|Flüssigkugel|Esfera líquida|Sfera liquida|Vloeibare bol|Sıvı küre|Tekutá koule|Υγρή σφαίρα
 sg_real_range|Real range|Autonomie réelle|Echte Reichweite|Autonomía real|Autonomia reale|Echt bereik|Gerçek menzil|Skutečný dojezd|Πραγματική αυτονομία
 sg_used|Used|Utilisée|Verbraucht|Usada|Usata|Verbruikt|Kullanılan|Spotřebováno|Κατανάλωση
 sg_recovered|Recovered|Récupérée|Rückgewonnen|Recuperada|Recuperata|Teruggewonnen|Geri kazanılan|Rekuperováno|Ανάκτηση

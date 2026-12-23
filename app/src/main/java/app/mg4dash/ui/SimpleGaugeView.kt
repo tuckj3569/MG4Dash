@@ -29,7 +29,8 @@ enum class GaugeKind(val id: Int, val titleRes: Int) {
     HISTORY(5, R.string.chg_history),
     ENERGY(6, R.string.wc_energy),
     LIVE(7, R.string.sg_t_live),
-    TRIP(8, R.string.cluster_lbl_trip);
+    TRIP(8, R.string.cluster_lbl_trip),
+    ORB(9, R.string.sg_t_orb);
 
     companion object { fun of(id: Int): GaugeKind = entries.firstOrNull { it.id == id } ?: DIAL }
 }

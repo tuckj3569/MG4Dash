@@ -2100,7 +2100,8 @@
     <string name="sg_t_twin">Deux cadrans</string>
     <string name="sg_t_chrono">Chronographe</string>
     <string name="sg_t_waves">Ondes</string>
-    <string name="sg_t_live">En direct</string>
+    <string name="sg_t_live">Anneau électrique</string>
+    <string name="sg_t_orb">Sphère liquide</string>
     <string name="sg_real_range">Autonomie réelle</string>
     <string name="sg_used">Utilisée</string>
     <string name="sg_recovered">Récupérée</string>

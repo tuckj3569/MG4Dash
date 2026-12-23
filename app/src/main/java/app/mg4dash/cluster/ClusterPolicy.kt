@@ -39,6 +39,7 @@ enum class ClusterGaugeKind(internal val simple: GaugeKind? = null) {
     ENERGY(GaugeKind.ENERGY),
     LIVE(GaugeKind.LIVE),
     TRIP(GaugeKind.TRIP),
+    ORB(GaugeKind.ORB),
     /** Shown by itself while the car charges. */
     CHARGING
 }

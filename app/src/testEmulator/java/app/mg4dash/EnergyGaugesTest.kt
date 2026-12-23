@@ -83,8 +83,10 @@ class EnergyGaugesTest {
     /** The two minutes under the dial: what was drawn above the line, what was recovered under it, in their own colours. */
     @Test fun drawnAboveRecoveredUnder() {
         fun near(p: Int, c: Int) = listOf(16, 8, 0).all { kotlin.math.abs((p shr it and 255) - (c shr it and 255)) < 12 }
-        fun half(kw: Float) = drawn(Gauge.LIVE, base.copy(power = List(120) { kw })).let { (g, p) -> listOf(g.theme.cruise, g.theme.regen).map { c -> (120 until 540).sumOf { x -> (430 until 588).count { y -> near(p.getPixel(x, y), c) } } } }
-        half(40f).let { assertTrue("$it", it[0] > 400 && it[1] == 0) }; half(-20f).let { assertTrue("$it", it[1] > 400 && it[0] < it[1] / 4) }
+        for (gauge in listOf(Gauge.LIVE, Gauge.ORB)) {
+            fun half(kw: Float) = drawn(gauge, base.copy(power = List(120) { kw })).let { (g, p) -> listOf(g.theme.cruise, g.theme.regen).map { c -> (120 until 540).sumOf { x -> (430 until 588).count { y -> near(p.getPixel(x, y), c) } } } }
+            half(40f).let { assertTrue("$it", it[0] > 400 && it[1] == 0) }; half(-20f).let { assertTrue("$it", it[1] > 400 && it[0] < it[1] / 4) }
+        }
     }
 
     /** The more a km took the higher its bar, in the red zone's colour over the average; the trips before have none of it. */
@@ -101,7 +103,8 @@ class EnergyGaugesTest {
         assertEquals("History: 24.4 kWh/100 km", drawn(Gauge.HISTORY, base).first.contentDescription); assertEquals("Energy: 301 km", drawn(Gauge.ENERGY, base).first.contentDescription)
         assertTrue(drawn(Gauge.TRIP, base).first.contentDescription.let { "Used 2.9 kWh" in it && "Recovered 1.2 kWh" in it && "Distance 18.6 km" in it && "Average 15.4" in it })
         assertTrue("with a price, the cost", drawn(Gauge.TRIP, base.copy(cost = 0.72f)).first.contentDescription.let { "Cost" in it && "0.72" in it && "Average" !in it })
-        assertEquals("Live: 20.0 kW", drawn(Gauge.LIVE, base).first.contentDescription)
+        assertEquals("Liquid orb: 20.0 kW", drawn(Gauge.ORB, base).first.contentDescription)
+        assertEquals("Electric ring: 20.0 kW", drawn(Gauge.LIVE, base).first.contentDescription)
         for (g in listOf(Gauge.HISTORY, Gauge.ENERGY)) assertTrue("$g", "—" in drawn(g, DriveEnergy()).first.contentDescription); drawn(Gauge.TRIP, DriveEnergy())
     }
 }

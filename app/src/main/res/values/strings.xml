@@ -2100,7 +2100,8 @@
     <string name="sg_t_twin">Twin dials</string>
     <string name="sg_t_chrono">Chronograph</string>
     <string name="sg_t_waves">Waves</string>
-    <string name="sg_t_live">Live</string>
+    <string name="sg_t_live">Electric ring</string>
+    <string name="sg_t_orb">Liquid orb</string>
     <string name="sg_real_range">Real range</string>
     <string name="sg_used">Used</string>
     <string name="sg_recovered">Recovered</string>

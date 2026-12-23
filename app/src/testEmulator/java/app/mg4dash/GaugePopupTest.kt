@@ -147,6 +147,15 @@ class GaugePopupTest {
         for (gone in listOf(R.string.dm_eco, R.string.dm_sport, R.string.sh_more)) assertFalse(w.has(gone))
     }
 
+    /** Opening a gauge's options leaves the cluster on its own, with gauges on the page or not. */
+    @Test fun heldLeavesTheCluster() {
+        for (places in listOf(setOf(GaugePlace.CLUSTER), GaugePlace.entries.toSet())) window(before = { it.gauges = listOf(Gauge.ARC, Gauge.DRIFT); it.places = places; for (p in places) it.spot(p).now = Gauge.DRIFT }) { w ->
+            w.hold(R.string.sg_t_arc); w.press(R.string.sg_peak_pin); w.press(R.string.sg_c_violet)
+            assertEquals("$places", Gauge.DRIFT, set.spot(GaugePlace.CLUSTER).now); assertEquals("the one held is seen", Gauge.ARC.kind, w.gauges().first().kind)
+            w.press(R.string.tu_done); assertEquals("$places", Gauge.DRIFT, set.spot(GaugePlace.CLUSTER).now)
+        }
+    }
+
     /** A gauge held has a theme of its own: the others keep theirs, and it keeps its own whatever is chosen for all. */
     @Test fun aGaugeHeld() = window { w ->
         val before = set.look; fun mode() = app.mg4dash.car.CarBridge.state.value.driveMode

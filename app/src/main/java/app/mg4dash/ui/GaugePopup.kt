@@ -166,8 +166,8 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
     /** The colours of [g] alone. */
     private fun one(g: Gauge) {
         kept.part = Part.ONE; kept.gauge = g
-        // Seen on the page as well while they change, when it is one of those chosen
-        if (g in set.gauges && set.places.none { set.spot(it).now == g }) first()?.let { set.spot(it).now = g; ClusterOverlayController.nudge() }
+        // Seen on the page as well while they change, when it is one of those chosen; what the cluster is on stays the driver's
+        if (g in set.gauges && GaugePlace.TYRES in set.places) set.spot(GaugePlace.TYRES).now = g
         refresh()
     }
 

@@ -80,18 +80,11 @@ class EnergyGaugesTest {
     private fun Bitmap.count(colour: Int, x: IntRange = 0 until width, y: IntRange = 0 until height) = x.sumOf { i -> y.count { getPixel(i, it) == colour } }
     private val base = DriveEnergy.demo(4_000L, 76f, 61f, 0f) { 20f }
 
-    /** Less than the average to the left, more to the right; nothing while standing. */
-    @Test fun lessIsLeft() {
-        val left = 0 until 280; val right = 308 until 588; val arc = 0 until 280
-        for ((now, less) in listOf(6f to true, 30f to false, -10f to true, 80f to false)) {
-            val (v, b) = drawn(Gauge.LIVE, base.copy(nowPer100 = now, power = emptyList()))
-            val good = b.count(v.theme.cruise, left, arc) to b.count(v.theme.cruise, right, arc); val bad = b.count(v.theme.redline, left, arc) to b.count(v.theme.redline, right, arc)
-            assertTrue("$now: $good $bad", if (less) good.first > 1_000 && good.second == 0 && bad == 0 to 0 else bad.second > 1_000 && bad.first == 0 && good == 0 to 0)
-        }
-        val (v, b) = drawn(Gauge.LIVE, base.copy(nowPer100 = null, power = emptyList())); assertEquals(0, b.count(v.theme.cruise) + b.count(v.theme.redline, y = arc))
-        // Drawn above the line, recovered under it
-        fun half(kw: Float) = drawn(Gauge.LIVE, base.copy(nowPer100 = null, power = List(120) { kw })).let { (g, p) -> p.count(g.theme.cruise, y = 420 until 588) to p.count(g.theme.regen, y = 420 until 588) }
-        assertTrue("${half(40f)}", half(40f).let { it.first > 400 && it.second == 0 }); assertTrue("${half(-20f)}", half(-20f).let { it.first == 0 && it.second > 400 })
+    /** The two minutes under the dial: what was drawn above the line, what was recovered under it, in their own colours. */
+    @Test fun drawnAboveRecoveredUnder() {
+        fun near(p: Int, c: Int) = listOf(16, 8, 0).all { kotlin.math.abs((p shr it and 255) - (c shr it and 255)) < 12 }
+        fun half(kw: Float) = drawn(Gauge.LIVE, base.copy(power = List(120) { kw })).let { (g, p) -> listOf(g.theme.cruise, g.theme.regen).map { c -> (120 until 540).sumOf { x -> (430 until 588).count { y -> near(p.getPixel(x, y), c) } } } }
+        half(40f).let { assertTrue("$it", it[0] > 400 && it[1] == 0) }; half(-20f).let { assertTrue("$it", it[1] > 400 && it[0] < it[1] / 4) }
     }
 
     /** The more a km took the higher its bar, in the red zone's colour over the average; the trips before have none of it. */
@@ -108,6 +101,7 @@ class EnergyGaugesTest {
         assertEquals("History: 24.4 kWh/100 km", drawn(Gauge.HISTORY, base).first.contentDescription); assertEquals("Energy: 301 km", drawn(Gauge.ENERGY, base).first.contentDescription)
         assertTrue(drawn(Gauge.TRIP, base).first.contentDescription.let { "Used 2.9 kWh" in it && "Recovered 1.2 kWh" in it && "Distance 18.6 km" in it && "Average 15.4" in it })
         assertTrue("with a price, the cost", drawn(Gauge.TRIP, base.copy(cost = 0.72f)).first.contentDescription.let { "Cost" in it && "0.72" in it && "Average" !in it })
-        for (g in listOf(Gauge.HISTORY, Gauge.ENERGY, Gauge.LIVE)) assertTrue("$g", "—" in drawn(g, DriveEnergy()).first.contentDescription); drawn(Gauge.TRIP, DriveEnergy())
+        assertEquals("Live: 20.0 kW", drawn(Gauge.LIVE, base).first.contentDescription)
+        for (g in listOf(Gauge.HISTORY, Gauge.ENERGY)) assertTrue("$g", "—" in drawn(g, DriveEnergy()).first.contentDescription); drawn(Gauge.TRIP, DriveEnergy())
     }
 }

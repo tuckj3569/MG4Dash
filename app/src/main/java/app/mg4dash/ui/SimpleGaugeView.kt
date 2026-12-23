@@ -52,7 +52,7 @@ class SimpleGaugeView(context: Context, private val cluster: Boolean = false) : 
     var maxKw = 150f; set(v) { field = v.coerceAtLeast(50f); invalidate() }
 
     internal val d = if (cluster) 1f else resources.displayMetrics.density
-    private val sp = if (cluster) 1f else resources.displayMetrics.scaledDensity
+    internal val sp = if (cluster) 1f else resources.displayMetrics.scaledDensity
     internal val locale: Locale get() = resources.configuration.locales[0]
     internal val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     internal val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }

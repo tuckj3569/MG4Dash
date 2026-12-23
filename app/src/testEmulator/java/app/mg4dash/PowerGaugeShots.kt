@@ -82,6 +82,29 @@ class PowerGaugeShots {
         }
     }
 
+    /** The Live gauge through a real-looking drive, at its real size: on a side, then in the cluster's square, in several themes. */
+    @Test fun live() {
+        val ctx = RuntimeEnvironment.getApplication(); val prefs = Prefs(ctx)
+        fun exact(w: Int) = android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY)
+        val stops = listOf(0 to 4f, 8 to 38f, 14 to 24f, 30 to 27f, 36 to 9f, 41 to -28f, 47 to -6f, 52 to 0f, 58 to 0f, 63 to 88f, 68 to 146f, 73 to 62f, 80 to 31f, 96 to 34f, 101 to 12f, 106 to -46f, 111 to -18f, 114 to 8f, 119 to 64f)
+        fun drive(s: Int): Float { val i = stops.indexOfLast { it.first <= s }.coerceAtMost(stops.size - 2); val (a, x) = stops[i]; val (b, y) = stops[i + 1]; val k = (s - a).toFloat() / (b - a); return x + (y - x) * k * k * (3 - 2 * k) + 1.6f * kotlin.math.sin(s * 1.9f) }
+        for (look in listOf("side", "cluster")) {
+            prefs.raw.edit().clear().putInt("home_style", 1).commit()
+            val side = if (look == "cluster") 260 else 588
+            val poses = listOf(119 to 0, 68 to 0, 106 to 0, 119 to 1, 68 to 2, 106 to 4)
+            val sheet = Bitmap.createBitmap(side * 3, side * 2, Bitmap.Config.ARGB_8888); val c = Canvas(sheet)
+            c.drawColor(app.mg4dash.ui.Themes.color(ctx, R.color.bg_bottom) or (0xFF shl 24))
+            poses.forEachIndexed { i, (at, theme) ->
+                val v = app.mg4dash.ui.SimpleGaugeView(ctx, cluster = look == "cluster").apply { measure(exact(side), exact(side)); layout(0, 0, side, side) }
+                val kw = drive(at); val power = List(120) { val s = at - 119 + it; drive(Math.floorMod(s, 120)) }
+                v.kind = app.mg4dash.ui.GaugeKind.LIVE; v.theme = app.mg4dash.ui.GaugeLook().with(app.mg4dash.ui.ColourTheme.entries[theme]).theme(Gauge.LIVE, 3)
+                v.snapshot = PowerGaugeTextTest.sample(kw).let { it.copy(energy = it.energy.copy(power = power, powerAgeMs = 0, nowPer100 = kw / 0.82f)) }
+                c.save(); c.translate(side * (i % 3f), side * (i / 3).toFloat()); c.clipRect(0, 0, side, side); v.draw(c); c.restore()
+            }
+            File(dir, "6-live-$look.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
     /** The waves through a drive: on a side, in the other themes, then on the cluster. */
     @Test fun waves() {
         val ctx = RuntimeEnvironment.getApplication(); val prefs = Prefs(ctx); prefs.raw.edit().clear().putInt("home_style", 1).commit()

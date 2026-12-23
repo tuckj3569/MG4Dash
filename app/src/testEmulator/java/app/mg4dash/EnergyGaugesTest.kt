@@ -118,6 +118,15 @@ class EnergyGaugesTest {
         }
     }
 
+    /** The ghost is behind: the line that moves is the clearer of the two. */
+    @Test fun theGhostIsFainter() {
+        val flat = base.copy(power = List(120) { 60f }, peak = DrivePeak(140f, List(17) { 140f })); val t = GaugeLook().theme(Gauge.ORB, 3)
+        val b = under(Gauge.ORB, Strip.POWER, flat, 60f, peak = true); fun far(p: Int) = listOf(16, 8, 0).sumOf { kotlin.math.abs((p shr it and 255) - (t.wellBottom shr it and 255)) }
+        // In one column the ghost is above, the line under it
+        val column = (0 until b.height).map { far(b.getPixel(480, it)) }; val ghost = column.take(18).max(); val live = column.drop(18).max()
+        assertTrue("$ghost $live", ghost > 10 && live > ghost * 2)
+    }
+
     /** The power used over the line, what was recovered under it, in their own colours, and fainter than the gauge. */
     @Test fun usedAboveRecoveredUnder() {
         for (g in listOf(Gauge.ARC, Gauge.WAVES, Gauge.ORB)) {

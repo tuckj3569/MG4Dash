@@ -61,11 +61,14 @@ internal class GaugeStrip(private val context: Context, private val d: Float, pr
     private var kind = Strip.OFF
 
     /** Where the past ends and the colour is whole, for each colour drawn. */
-    private data class Fade(val colour: Int, val alpha: Int, val left: Float, val right: Float)
+    private data class Fade(val colour: Int, val alpha: Int, val left: Float, val right: Float, val past: Float)
     private val fades = object : LinkedHashMap<Fade, Shader>(16, 0.75f, true) { override fun removeEldestEntry(eldest: Map.Entry<Fade, Shader>) = size > 12 }
-    private fun fade(colour: Int, alpha: Int, left: Float, right: Float) = fades.getOrPut(Fade(colour, alpha, left, right)) {
-        LinearGradient(left, 0f, left + (right - left) * 0.45f, 0f, ColorUtils.setAlphaComponent(colour, 0), ColorUtils.setAlphaComponent(colour, alpha), Shader.TileMode.CLAMP)
+    private fun fade(colour: Int, alpha: Int, left: Float, right: Float, past: Float = 0.45f) = fades.getOrPut(Fade(colour, alpha, left, right, past)) {
+        LinearGradient(left, 0f, left + (right - left) * past, 0f, ColorUtils.setAlphaComponent(colour, 0), ColorUtils.setAlphaComponent(colour, alpha), Shader.TileMode.CLAMP)
     }
+
+    /** A shade is drawn as faint as the paint's colour: the one before must not be left in it. */
+    private fun solid() { line.color = OPAQUE; fill.color = OPAQUE }
 
     /** [energy] under a gauge [w] wide, between [top] and [bottom]; [kw] is the power it shows now. A [still] one is a picture. */
     fun draw(c: Canvas, w: Float, top: Float, bottom: Float, energy: DriveEnergy, kw: Float?, t: ResolvedTheme, still: Boolean) {
@@ -74,6 +77,7 @@ internal class GaugeStrip(private val context: Context, private val d: Float, pr
         if (shown !== energy) { shown = energy; shownAt = ms }
         // The readings go on to the left until the next ones
         val late = (energy.powerAgeMs + (if (still) 0L else (ms - shownAt).coerceAtMost(STALE_MS))) / 1000f
+        solid()
         val right = w * (1 - SIDE); var left = w * SIDE
         words.color = t.textSub; val base = (top + bottom) / 2 + 7 * sp
         val peak = energy.peak?.takeIf { t.peak }
@@ -90,7 +94,7 @@ internal class GaugeStrip(private val context: Context, private val d: Float, pr
                 val zero = top + (bottom - top) * most / (most + least)
                 line.shader = fade(t.tickMinor, 70, left, right); line.strokeWidth = d; c.drawLine(left, zero, right, zero, line)
                 if (peak != null) ghost(c, peak, left, right, t) { zero - it / (most + least) * (bottom - top) }
-                curve(c, energy.power, kw, left, right, late, zero, listOf(t.cruise, t.regen)) { zero - it / (most + least) * (bottom - top) }
+                curve(c, energy.power, kw, left, right, late, zero, listOf(t.cruise, t.regen), clear = peak != null) { zero - it / (most + least) * (bottom - top) }
             }
             Strip.BATTERY -> {
                 val now = energy.volts.lastOrNull { it != null } ?: return
@@ -106,8 +110,8 @@ internal class GaugeStrip(private val context: Context, private val d: Float, pr
         line.shader = null; fill.shader = null
     }
 
-    /** A value a second, the last at [right], then [now]: in the first of [colours] above [zero], the second under it. */
-    private fun curve(c: Canvas, values: List<Float?>, now: Float?, left: Float, right: Float, late: Float, zero: Float, colours: List<Int>, y: (Float) -> Float) {
+    /** A value a second, the last at [right], then [now]: in the first of [colours] above [zero], the second under it; [clear] of a ghost behind it. */
+    private fun curve(c: Canvas, values: List<Float?>, now: Float?, left: Float, right: Float, late: Float, zero: Float, colours: List<Int>, clear: Boolean = false, y: (Float) -> Float) {
         val end = right - 4 * d; val step = (end - left) / (PowerTrace.SECONDS - 1)
         fun x(i: Int) = end - (values.size - 1 - i + late) * step
         curve.rewind(); area.rewind()
@@ -126,8 +130,8 @@ internal class GaugeStrip(private val context: Context, private val d: Float, pr
             c.save()
             // What has slid past the left end is not seen
             if (colours.size == 1) c.clipRect(left, -FAR, FAR, FAR) else if (under == 0) c.clipRect(left, -FAR, FAR, zero) else c.clipRect(left, zero, FAR, FAR)
-            fill.shader = fade(colour, 26, left, right); c.drawPath(area, fill)
-            line.shader = fade(colour, 150, left, right); line.strokeWidth = 2 * d; c.drawPath(curve, line)
+            fill.shader = if (clear) fade(colour, 34, left, right, 0.2f) else fade(colour, 26, left, right); c.drawPath(area, fill)
+            line.shader = if (clear) fade(colour, 200, left, right, 0.2f) else fade(colour, 150, left, right); line.strokeWidth = 2 * d; c.drawPath(curve, line)
             c.restore()
         }
         if (now != null) { fill.shader = null; fill.color = ColorUtils.setAlphaComponent(colours[if (colours.size > 1 && now < 0f) 1 else 0], 220); c.drawCircle(end, y(now), 3 * d, fill) }
@@ -144,8 +148,9 @@ internal class GaugeStrip(private val context: Context, private val d: Float, pr
             if (on) curve.cubicTo((px + x) / 2, py, (px + x) / 2, at, x, at) else curve.moveTo(x, at)
             px = x; py = at; on = true
         }
-        line.shader = null; line.color = ColorUtils.setAlphaComponent(t.textSub, 75); line.strokeWidth = 1.5f * d; c.drawPath(curve, line)
-        fill.shader = null; fill.color = ColorUtils.setAlphaComponent(t.textSub, 190); c.drawCircle(left + DrivePeak.AROUND * step, y(peak.kw), 2.5f * d, fill)
+        line.shader = null; line.color = ColorUtils.setAlphaComponent(t.textSub, 48); line.strokeWidth = 1.5f * d; c.drawPath(curve, line)
+        fill.shader = null; fill.color = ColorUtils.setAlphaComponent(t.textSub, 130); c.drawCircle(left + DrivePeak.AROUND * step, y(peak.kw), 2.5f * d, fill)
+        solid()
     }
 
     /** A thin bar for each km, and the trip's average across them. */
@@ -174,6 +179,7 @@ internal class GaugeStrip(private val context: Context, private val d: Float, pr
         private const val CONS_LEAST = 30f
         private const val STALE_MS = 1_500L
         private const val FAR = 10_000f
+        private const val OPAQUE = 0xFF shl 24
 
         /** The height taken from a gauge in the look [t]: a graph's, or one line of text's. */
         fun room(t: ResolvedTheme, cluster: Boolean, d: Float): Float = if (!t.under) 0f else

@@ -130,12 +130,12 @@ class ClusterGaugesTest {
     /** Up and down on the wheel's stick: the gauges ticked for the cluster, round and round, and no other. */
     @Test fun theStickGoesThroughTheChosenOnes() {
         assertEquals("nothing chosen, nothing to go through", null, ClusterOverlayController.cycleGauge(ctx, +1))
-        spot.on = true; set.gauges = listOf(Gauge.TWIN); assertNull("only one", ClusterOverlayController.cycleGauge(ctx, +1))
-        set.gauges = listOf(Gauge.TYRES, Gauge.TWIN, Gauge.HAND); spot.now = Gauge.HAND; set.spot(GaugePlace.TYRES).apply { on = true; now = Gauge.TWIN }
-        assertEquals(listOf(Gauge.TWIN, Gauge.TYRES, Gauge.HAND), List(3) { ClusterOverlayController.cycleGauge(ctx, +1) })
-        assertEquals(Gauge.TYRES, ClusterOverlayController.cycleGauge(ctx, -1))
-        assertEquals("the last one is there again", Gauge.TYRES, spot.now)
-        assertEquals("the Tyres tab is not touched", Gauge.TWIN, set.spot(GaugePlace.TYRES).now)
+        spot.on = true; set.gauges = listOf(Gauge.DRIFT); assertNull("only one", ClusterOverlayController.cycleGauge(ctx, +1))
+        set.gauges = listOf(Gauge.BATTERY, Gauge.DRIFT, Gauge.ARC); spot.now = Gauge.ARC; set.spot(GaugePlace.TYRES).apply { on = true; now = Gauge.DRIFT }
+        assertEquals(listOf(Gauge.DRIFT, Gauge.BATTERY, Gauge.ARC), List(3) { ClusterOverlayController.cycleGauge(ctx, +1) })
+        assertEquals(Gauge.BATTERY, ClusterOverlayController.cycleGauge(ctx, -1))
+        assertEquals("the last one is there again", Gauge.BATTERY, spot.now)
+        assertEquals("the Tyres tab is not touched", Gauge.DRIFT, set.spot(GaugePlace.TYRES).now)
     }
 
     /** On the instruments' black and nothing else around, whatever the gauge, the colours and the drive mode. */
@@ -160,14 +160,14 @@ class ClusterGaugesTest {
 
     @Test fun shortcutTileAndPopup() {
         assertFalse("off by default", prefs.clusterNavTakeover)
-        set.gauges = listOf(Gauge.CHRONO, Gauge.BATTERY); assertFalse("chosen is not on", prefs.clusterNavTakeover)
+        set.gauges = listOf(Gauge.DRIFT, Gauge.BATTERY); assertFalse("chosen is not on", prefs.clusterNavTakeover)
         val before = ShortcutTiles.read(ctx, ShortcutTiles.Tile.CLUSTER)
         assertTrue(before.available); assertFalse(before.inverted)
 
         ShortcutTiles.act(ctx, ShortcutTiles.Tile.CLUSTER, before)
         shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
         assertTrue(prefs.clusterNavTakeover)
-        assertEquals("the same gauges come back", listOf(Gauge.CHRONO, Gauge.BATTERY), spot.gauges)
+        assertEquals("the same gauges come back", listOf(Gauge.DRIFT, Gauge.BATTERY), spot.gauges)
         assertTrue(ShortcutTiles.read(ctx, ShortcutTiles.Tile.CLUSTER).inverted)
 
         val a = Robolectric.buildActivity(Activity::class.java).setup().get()

@@ -44,13 +44,13 @@ class GaugeSet(internal val prefs: Prefs) {
             if (prefs.themeAccent != v.home) prefs.themeAccent = v.home
         }
 
-    /** What an earlier version had in [p]: it stays there, the big dial as the first one. */
+    /** What an earlier version had in [p]: it stays there, the big dial and what is no longer there as the first one. */
     internal fun before(p: GaugePlace): Gauge? {
         if (p == GaugePlace.CLUSTER) return if (!prefs.clusterNavTakeover) null else Gauge.of(raw.getString("cluster_nav_gauge", null))?.takeIf { !it.dial } ?: Gauge.ARC
         if (!raw.getBoolean("simple_gauge", false)) return null
         val driver = raw.getInt("simple_gauge_sides", 0) == 1
         val kind = GaugeKind.of(raw.getInt(if (driver) "simple_gauge_driver" else "simple_gauge_other", if (driver) 0 else 2))
-        return Gauge.entries.first { it.kind == kind }
+        return Gauge.entries.firstOrNull { it.kind == kind } ?: Gauge.ARC
     }
 
     private companion object {

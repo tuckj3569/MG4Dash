@@ -9,14 +9,11 @@ import androidx.core.graphics.ColorUtils
 import app.mg4dash.R
 import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.system.Units
-import app.mg4dash.ui.DriftGaugeThemes.ResolvedTheme
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
  * The gauges of the drive's energy, drawn for [SimpleGaugeView] in its colours: the last km as bars under what is used now;
- * where the trip's energy went, around the range it gives; the power now and over the last two minutes ([LiveRing], [LiveOrb]); the trip
- * in four figures. In a small square, the 7" cluster's, only what is read at a glance.
+ * the power now and over the last two minutes ([LiveRing], [LiveOrb]). In a small square, the 7" cluster's, only what is read at a glance.
  */
 internal class EnergyGauges(private val v: SimpleGaugeView) {
     private val d = v.d
@@ -35,22 +32,16 @@ internal class EnergyGauges(private val v: SimpleGaugeView) {
         val small = h < 440 * d
         when (v.kind) {
             GaugeKind.HISTORY -> history(c, w, h, small)
-            GaugeKind.ENERGY -> split(c, w, h, small)
             GaugeKind.LIVE -> ring.draw(c, w, h, small)
-            GaugeKind.ORB -> orb.draw(c, w, h, small)
-            else -> trip(c, w, h)
+            else -> orb.draw(c, w, h, small)
         }
     }
 
     /** What it says, in words. */
     fun said(): String = when (v.kind) {
-        GaugeKind.ENERGY -> "${number(e.rangeKm)} ${Units.distUnit(v.context)}"
-        GaugeKind.TRIP -> figures().joinToString { "${it.name} ${it.value} ${it.unit}" }
         GaugeKind.LIVE, GaugeKind.ORB -> v.power(v.snapshot.powerKw).let { "${it.first} ${it.second}" }
         else -> "${v.cons(e.nowPer100 ?: e.tripPer100)} ${Units.consUnit(v.context)}"
     }
-
-    private fun number(km: Float?) = km?.let { "${Units.dist(v.context, it).roundToInt()}" } ?: "—"
 
     /** What is used now, or the trip's average while the car stands: which one is said under it. */
     private fun now(c: Canvas, x: Float, base: Float, size: Float, small: Boolean, room: Float) {
@@ -90,77 +81,8 @@ internal class EnergyGauges(private val v: SimpleGaugeView) {
         v.write(c, "${v.text(R.string.cluster_lbl_trip)} ${v.cons(average)}", right, h - 14 * d, 20f, t.textHero, w * 0.5f, Paint.Align.RIGHT)
     }
 
-    // ── Where it goes ──
-
-    private fun split(c: Canvas, w: Float, h: Float, small: Boolean) {
-        val thick = (if (small) 26 else 36) * d; val top = 14 * d; val under = if (small) top else 86 * d
-        val radius = minOf(h - top - under, w - 2 * top) / 2 - thick / 2
-        val cx = w / 2; val cy = top + thick / 2 + radius
-        val names = listOf(R.string.en_drive, R.string.dock_climate, R.string.en_accessories, R.string.en_battery_heat)
-        val shades = shades(t, v.page); val sum = e.parts.sum()
-        r.set(cx - radius, cy - radius, cx + radius, cy + radius)
-        v.line.strokeWidth = thick; v.line.color = t.trackOff; v.line.strokeCap = Paint.Cap.BUTT
-        val parts = if (sum > 0.005f) e.parts.mapIndexedNotNull { i, kwh -> if (kwh > 0f) Triple(v.text(names[i]), kwh / sum, shades[i]) else null } else emptyList()
-        if (parts.isEmpty()) c.drawArc(r, 0f, 360f, false, v.line)
-        // From the top, a little space between them; the smallest can still be seen
-        val gap = if (parts.size > 1) 2.5f else 0f; val room = 360f - parts.size * (gap + LEAST_DEG)
-        var from = -90f + gap / 2
-        for ((_, share, colour) in parts) { v.line.color = colour; val deg = LEAST_DEG + room * share; c.drawArc(r, from, deg, false, v.line); from += deg + gap }
-        v.line.strokeCap = Paint.Cap.ROUND
-
-        val inside = (radius - thick / 2) * 2
-        v.write(c, v.text(R.string.sg_real_range), cx, cy - (if (small) 58 else 84) * d, if (small) 20f else 24f, t.textSub, inside * 0.84f)
-        v.write(c, number(e.rangeKm), cx, cy + (if (small) 10 else 34) * d, if (small) 78f else 124f, t.textHero, inside * 0.86f, face = v.medium)
-        v.write(c, Units.distUnit(v.context), cx, cy + (if (small) 36 else 70) * d, if (small) 20f else 24f, t.textSub, inside * 0.5f)
-        if (small) {
-            parts.sortedByDescending { it.second }.take(2).forEachIndexed { i, p -> share(c, p, cx, cy + (66 + 28 * i) * d) }
-            return
-        }
-        v.snapshot.rangeKm?.let { v.write(c, "${v.text(R.string.wc_car)} ${number(it.toFloat())} ${Units.distUnit(v.context)}", cx, cy + 108 * d, 22f, t.textSub, inside * 0.7f) }
-        parts.chunked(2).forEachIndexed { y, row -> row.forEachIndexed { x, p -> share(c, p, w * (if (row.size == 1) 0.5f else if (x == 0) 0.26f else 0.74f), h - (50 - 34 * y) * d) } }
-    }
-
-    /** A dot in its colour, its name and its share, around [x]. */
-    private fun share(c: Canvas, part: Triple<String, Float, Int>, x: Float, y: Float) {
-        val said = "${part.first} ${(part.second * 100).roundToInt()} %"
-        val wide = v.wide(said, 20f, v.narrow); val dot = 7 * d; val from = x - (wide + 3 * dot) / 2
-        v.fill.color = part.third; c.drawCircle(from + dot, y - 7 * d, dot, v.fill)
-        v.write(c, said, from + 3 * dot, y, 20f, t.textHero, wide + d, Paint.Align.LEFT, v.narrow)
-    }
-
-    // ── The trip ──
-
-    private class Figure(val name: String, val value: String, val unit: String, val colour: Int)
-
-    private fun figures(): List<Figure> {
-        val c = v.context; fun kwh(k: Float) = String.format(v.locale, "%.1f", k)
-        return listOf(
-            Figure(v.text(R.string.sg_used), kwh(e.usedKwh), "kWh", t.cruise),
-            Figure(v.text(R.string.sg_recovered), kwh(e.recoveredKwh), "kWh", t.regen),
-            Figure(v.text(R.string.tr_col_dist), String.format(v.locale, "%.1f", Units.dist(c, e.km)), Units.distUnit(c), t.textHero),
-            // No price per kWh, no cost: the average is there instead
-            e.cost?.let { Figure(v.text(R.string.tr_col_cost), TripText.money(it), "", t.textHero) } ?: Figure(v.text(R.string.chg_t_avg), v.cons(e.tripPer100), Units.consUnit(c), t.textHero))
-    }
-
-    private fun trip(c: Canvas, w: Float, h: Float) = figures().forEachIndexed { i, f -> v.quarter(c, i, w, h, f.name, f.value, f.unit, f.colour, most = 96f) }
-
     companion object {
         /** The least the bars' height stands for (kWh/100 km): small values stay small. */
         private const val CONS_LEAST = 30f
-        private const val LEAST_DEG = 3f
-        private const val APART = 90
-
-        internal fun apart(a: Int, b: Int) = listOf(16, 8, 0).sumOf { abs((a shr it and 255) - (b shr it and 255)) }
-
-        /** Driving in the drive mode's colour, then climate, accessories and heating: the look's own, those that can be told from the others. */
-        internal fun shades(t: ResolvedTheme, page: Int): List<Int> {
-            val paper = page or (0xFF shl 24)
-            val out = mutableListOf(t.cruise)
-            fun mixed(c: Int, k: Float) = ColorUtils.blendARGB(c, paper, k)
-            for (c in listOf(t.regen, t.textSub, t.redline, t.needleCore, t.textHero, t.boost, mixed(t.cruise, 0.5f), mixed(t.redline, 0.5f), mixed(t.textHero, 0.6f)))
-                if (out.size < 4 && out.all { apart(it, c) >= APART }) out += c
-            while (out.size < 4) out += mixed(t.textHero, 0.25f * out.size)
-            return out
-        }
     }
 }

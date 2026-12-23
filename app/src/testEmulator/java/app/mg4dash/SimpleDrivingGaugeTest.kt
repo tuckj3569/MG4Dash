@@ -11,7 +11,6 @@ import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
 import app.mg4dash.ui.DriftGaugeThemes
 import app.mg4dash.ui.Gauge
-import app.mg4dash.ui.GaugeKind
 import app.mg4dash.ui.GaugeLook
 import app.mg4dash.ui.GaugePlace
 import app.mg4dash.ui.GaugePopup
@@ -89,7 +88,7 @@ class SimpleDrivingGaugeTest {
             bench.reset()
             val (a, page) = openDriving(themeStyle, light)
             page.gauge.setSnapshotForTest(
-                DriftGaugeTelemetry(kw = 128f, volts = 341.2f, amps = 375f, consPer100 = 21.4f, tripAvgPer100 = 16.2f),
+                DriftGaugeTelemetry(kw = 128f, amps = 375f, consPer100 = 21.4f, tripAvgPer100 = 16.2f),
                 peakDrawKw = 142f,
             )
             for (g in Gauge.DIALS) {
@@ -102,11 +101,11 @@ class SimpleDrivingGaugeTest {
 
     /** The drive mode colours the lit power, the dial stays the one chosen; a touch changes nothing and opens nothing. */
     @Test fun theDriveModeColoursTheDialOnly() {
-        val (a, page) = openDriving(chosen = listOf(Gauge.HAND))
-        page.gauge.setSnapshotForTest(DriftGaugeTelemetry(kw = 42f, volts = 392f, amps = 107f, consPer100 = 16.4f))
+        val (a, page) = openDriving(chosen = listOf(Gauge.ARC))
+        page.gauge.setSnapshotForTest(DriftGaugeTelemetry(kw = 42f, amps = 107f, consPer100 = 16.4f))
         for (mode in listOf(6, 2, 3, 4, 7)) {
             bench.car.value = bench.car.value.copy(driveMode = mode); bench.idle()
-            assertEquals(Gauge.HAND.layout, page.activeTheme().layout); assertEquals(GaugeLook().theme(Gauge.HAND, mode).cruise, page.activeTheme().cruise)
+            assertEquals(Gauge.ARC.layout, page.activeTheme().layout); assertEquals(GaugeLook().theme(Gauge.ARC, mode).cruise, page.activeTheme().cruise)
             layoutActivity(a); draw(page.gauge)
         }
         val before = prefs.raw.all
@@ -135,7 +134,7 @@ class SimpleDrivingGaugeTest {
 
     /** Up and down on the Tyres tab: the tyres, then the gauges chosen, round and round; the last one is there the next time. */
     @Test fun swipeUpAndDown() {
-        val chosen = listOf(Gauge.HAND, Gauge.CHRONO, Gauge.BATTERY)
+        val chosen = listOf(Gauge.ARC, Gauge.DRIFT, Gauge.BATTERY)
         var (a, page) = openDriving(chosen = chosen)
         fun check(g: Gauge?) {
             layoutActivity(a); assertEquals("$g", g == null, page.onTyres); assertEquals("$g", g == null, tyresSeen(a.window.decorView))
@@ -143,9 +142,9 @@ class SimpleDrivingGaugeTest {
             assertEquals("$g: the tab says it", if (g == null) R.string.flow_opt_tyres else R.string.sg_gauges, tabName(a.window.decorView))
             assertEquals("$g: one at a time", if (g == null) 0 else 1, listOf(page.gauge, page.simple).count { it.isShown })
         }
-        check(Gauge.HAND)
-        for (g in listOf(Gauge.CHRONO, Gauge.BATTERY, null, Gauge.HAND, Gauge.CHRONO)) { swipe(page, 0f, -250f); check(g) }
-        for (g in listOf(Gauge.HAND, null, Gauge.BATTERY)) { swipe(page, 0f, 250f); check(g) }
+        check(Gauge.ARC)
+        for (g in listOf(Gauge.DRIFT, Gauge.BATTERY, null, Gauge.ARC, Gauge.DRIFT)) { swipe(page, 0f, -250f); check(g) }
+        for (g in listOf(Gauge.ARC, null, Gauge.BATTERY)) { swipe(page, 0f, 250f); check(g) }
         swipe(page, -250f, 10f); assertEquals("sideways is not for the gauges", Gauge.BATTERY, page.spot.now)
         for (left in listOf(Gauge.BATTERY, null)) {
             if (left == null) { swipe(page, 0f, -250f); check(null) }
@@ -157,7 +156,7 @@ class SimpleDrivingGaugeTest {
     /** One dot for the tyres and one per gauge, there when one comes up and gone soon after. */
     @Test fun theDotsFadeAway() {
         fun wait(ms: Long) = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
-        val (_, page) = openDriving(chosen = listOf(Gauge.HAND, Gauge.CHRONO, Gauge.BATTERY))
+        val (_, page) = openDriving(chosen = listOf(Gauge.ARC, Gauge.DRIFT, Gauge.BATTERY))
         assertEquals(4, page.dots.count); assertEquals(1, page.dots.at); assertTrue("there on opening: ${page.dots.alpha}", page.dots.alpha > 0.9f)
         wait(2_500); assertEquals(0f, page.dots.alpha, 0.01f)
         swipe(page, 0f, 250f); assertEquals("the tyres", 0, page.dots.at); assertTrue(page.dots.alpha > 0.9f)
@@ -199,8 +198,8 @@ class SimpleDrivingGaugeTest {
             switch.performClick(); bench.idle(); assertEquals(emptySet<GaugePlace>(), set.places); assertFalse("off opens nothing", opened())
             line.performClick(); bench.idle(); assertTrue(opened()); assertEquals("looking turns nothing on", emptySet<GaugePlace>(), set.places)
             // Changed elsewhere meanwhile
-            set.gauges = listOf(Gauge.CHRONO); set.places = setOf(GaugePlace.CLUSTER); sc.pause().resume(); bench.idle()
-            assertTrue("${said()}", a.getString(R.string.cluster_tile) + " · " + a.getString(R.string.sg_t_chrono) in said())
+            set.gauges = listOf(Gauge.DRIFT); set.places = setOf(GaugePlace.CLUSTER); sc.pause().resume(); bench.idle()
+            assertTrue("${said()}", a.getString(R.string.cluster_tile) + " · " + a.getString(R.string.sg_t_drift) in said())
         } finally { app.mg4dash.cluster.ClusterOverlayController.setNavTakeover(sc.get(), false); sc.pause().stop().destroy() }
     }
 
@@ -208,14 +207,14 @@ class SimpleDrivingGaugeTest {
         for (bar in listOf(1, 2)) for (chosen in listOf(emptySet(), setOf(GaugePlace.TYRES), setOf(GaugePlace.CLUSTER), GaugePlace.entries.toSet())) {
             prefs.raw.edit().clear().putInt("home_style", 1).putBoolean("tutorial_shortcuts_seen", true).commit()
             prefs.barSide = bar
-            set.gauges = listOf(Gauge.HALF, Gauge.POWER); set.places = chosen
+            set.gauges = listOf(Gauge.DRIFT, Gauge.CONSUMPTION); set.places = chosen
             val c = Robolectric.buildActivity(VehicleActivity::class.java).setup().visible()
             try {
                 val a = c.get(); bench.idle(1); layoutActivity(a)
                 val said = GaugePopup.summary(a); val on = GaugePlace.TYRES in chosen
                 assertEquals("bar $bar $chosen", if (on) 1 else 0, gauges(a.window.decorView).size); assertEquals(!on, tyresSeen(a.window.decorView))
                 assertEquals(said, on, a.getString(R.string.flow_opt_tyres) in said); assertEquals(said, GaugePlace.CLUSTER in chosen, a.getString(R.string.cluster_tile) in said)
-                assertEquals("which ones: $said", chosen.isNotEmpty(), a.getString(R.string.sg_t_half) + ", " + a.getString(R.string.wc_power) in said)
+                assertEquals("which ones: $said", chosen.isNotEmpty(), a.getString(R.string.sg_t_drift) + ", " + a.getString(R.string.wc_consumption) in said)
             } finally { c.pause().stop().destroy(); set.places = emptySet() }
         }
     }
@@ -257,7 +256,7 @@ class SimpleDrivingGaugeTest {
         assertEquals(-30f, math.shownKw(-30f, plugged = false, charging = false), 0f)
         assertEquals(0f, math.shownKw(null, plugged = true, charging = true), 0f)
         val (_, page) = openDriving()
-        page.gauge.setSnapshotForTest(DriftGaugeTelemetry(kw = -87f, volts = 390f, amps = -223f, plugged = true, charging = true))
+        page.gauge.setSnapshotForTest(DriftGaugeTelemetry(kw = -87f, amps = -223f, plugged = true, charging = true))
         assertEquals(87f, page.gauge.currentShownKw, 0f)
     }
 

@@ -66,11 +66,10 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
     private fun bindDial(s: ClusterSnapshot, still: Boolean) {
         if (trip != EnergyMonitor.tripSeq) { if (trip >= 0) dial.resetSessionPeaks(); trip = EnergyMonitor.tripSeq }
         val theme = s.driftTheme ?: DriftGaugeThemes.design(DriftGaugeThemes.ModeLayout.NORMAL_ARC)
-        val asked = s.scale to DriftGaugeMath.VoltageRange.forModel(s.batteryModel)
-        if (still || asked != scales) { scales = asked; dial.powerScale = asked.first; dial.voltageRange = asked.second }
+        val asked = s.scale
+        if (still || asked != scales) { scales = asked; dial.powerScale = asked }
         val telemetry = DriftGaugeMath.DriftGaugeTelemetry(
             kw = s.powerKw,
-            volts = s.packVolts,
             amps = s.packAmps,
             consPer100 = s.consPer100 ?: s.tripAvgPer100,
             tripAvgPer100 = s.tripAvgPer100,
@@ -92,7 +91,6 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
         val from = simple.snapshot
         simple.kind = kind
         to.driftTheme?.let { simple.theme = it }
-        simple.maxKw = to.scale.peakKw
         if (ms <= 0L) { simple.snapshot = to; return }
         fun mix(a: Float?, b: Float?, k: Float) = if (a == null || b == null) b else a + (b - a) * k
         glide = ValueAnimator.ofFloat(0f, 1f).apply {

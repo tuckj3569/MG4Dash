@@ -80,7 +80,7 @@ class GaugePopupTest {
 
     companion object {
         /** The window over the settings, or with [held] that gauge's small one over the Vehicle page; [before] sets what was chosen. */
-        fun window(light: Boolean = false, classic: Boolean = false, held: Gauge? = null, before: (GaugeSet) -> Unit = { it.gauges = listOf(Gauge.HAND, Gauge.ROUND, Gauge.BATTERY); it.places = GaugePlace.entries.toSet() }, test: (Open) -> Unit) {
+        fun window(light: Boolean = false, classic: Boolean = false, held: Gauge? = null, before: (GaugeSet) -> Unit = { it.gauges = listOf(Gauge.DRIFT, Gauge.WAVES, Gauge.BATTERY); it.places = GaugePlace.entries.toSet() }, test: (Open) -> Unit) {
             val prefs = Prefs(RuntimeEnvironment.getApplication())
             prefs.raw.edit().clear().putBoolean("tutorial_shortcuts_seen", true).putInt("home_style", 1).putInt("bar_side", 1).putInt("vehicle_layout", if (classic) 2 else 1)
                 .putInt("theme_style", if (light) 1 else 2).putInt("theme_mode", if (light) 2 else 1).commit()
@@ -101,10 +101,10 @@ class GaugePopupTest {
     /** One set of gauges for all, each place on the one it was left on. */
     @Test fun oneChoiceForAll() = window { w ->
         assertEquals("one beside the choices", 1, w.gauges().size)
-        w.press(R.string.sg_t_twin); assertEquals(listOf(Gauge.HAND, Gauge.ROUND, Gauge.TWIN, Gauge.BATTERY), set.gauges)
-        assertEquals("the one just ticked, on the page", listOf(Gauge.TWIN, Gauge.HAND), GaugePlace.entries.map { set.spot(it).now })
-        w.press(R.string.sg_t_twin); assertEquals("ticked off", listOf(Gauge.HAND, Gauge.ROUND, Gauge.BATTERY), set.gauges); assertEquals(Gauge.HAND, set.spot(GaugePlace.TYRES).now)
-        for (g in listOf(R.string.sg_t_hand, R.string.sg_t_round, R.string.vh_battery)) w.press(g)
+        w.press(R.string.sg_t_orb); assertEquals(listOf(Gauge.DRIFT, Gauge.BATTERY, Gauge.WAVES, Gauge.ORB), set.gauges)
+        assertEquals("the one just ticked, on the page", listOf(Gauge.ORB, Gauge.DRIFT), GaugePlace.entries.map { set.spot(it).now })
+        w.press(R.string.sg_t_orb); assertEquals("ticked off", listOf(Gauge.DRIFT, Gauge.BATTERY, Gauge.WAVES), set.gauges); assertEquals(Gauge.DRIFT, set.spot(GaugePlace.TYRES).now)
+        for (g in listOf(R.string.sg_t_drift, R.string.sg_t_waves, R.string.vh_battery)) w.press(g)
         assertEquals("the last one stays", listOf(Gauge.BATTERY), set.gauges)
         assertEquals("no page built again for a gauge", 0, w.rebuilt)
         for (p in w.gauges()) assertEquals(Gauge.BATTERY.kind, p.kind)
@@ -120,7 +120,7 @@ class GaugePopupTest {
         w.press(R.string.cluster_tile); assertEquals(GaugePlace.entries.toSet(), set.places)
         w.press(R.string.sg_undo); assertFalse(prefs.clusterNavTakeover); assertEquals(page, set.places)
         w.press(R.string.sg_undo); assertEquals(emptySet<GaugePlace>(), set.places)
-        w.press(R.string.sg_t_racing); assertEquals("a gauge chosen while off: on again, where they were", page, set.places); assertTrue(Gauge.RACING in set.gauges)
+        w.press(R.string.chg_history); assertEquals("a gauge chosen while off: on again, where they were", page, set.places); assertTrue(Gauge.HISTORY in set.gauges)
         assertEquals("nothing built again", 0, w.rebuilt); assertNull("no other screen", shadowOf(w.a).nextStartedActivity); assertEquals(1, w.gauges().size)
     }
 
@@ -140,9 +140,9 @@ class GaugePopupTest {
 
     /** All the gauges have a theme and nothing more; the app's own colour is apart. */
     @Test fun themesOnlyForAll() = window { w ->
-        assertEquals("the lit power follows the drive mode by itself", 5, listOf(2, 3, 4, 6, 7).map { set.look.theme(Gauge.HAND, it).cruise }.toSet().size)
+        assertEquals("the lit power follows the drive mode by itself", 5, listOf(2, 3, 4, 6, 7).map { set.look.theme(Gauge.DRIFT, it).cruise }.toSet().size)
         w.press(R.string.st_tab_home); assertTrue("said what it is", w.has(R.string.st_theme_accent)); val gauges = set.look; w.press("5"); w.lay()
-        assertEquals(4, prefs.themeAccent); assertEquals("the gauges keep theirs", gauges, set.look); assertTrue("the colours are still there to choose", w.has(R.string.st_theme_accent)); w.press(R.string.st_tab_home); assertTrue(w.has(R.string.sg_t_twin))
+        assertEquals(4, prefs.themeAccent); assertEquals("the gauges keep theirs", gauges, set.look); assertTrue("the colours are still there to choose", w.has(R.string.st_theme_accent)); w.press(R.string.st_tab_home); assertTrue(w.has(R.string.sg_t_orb))
         w.press(R.string.sg_c_emerald); assertEquals(ColourTheme.EMERALD, set.look.theme); assertEquals(4, prefs.themeAccent)
         for (gone in listOf(R.string.dm_eco, R.string.dm_sport, R.string.sh_more)) assertFalse(w.has(gone))
     }
@@ -150,32 +150,32 @@ class GaugePopupTest {
     /** A gauge held has a theme of its own: the others keep theirs, and it keeps its own whatever is chosen for all. */
     @Test fun aGaugeHeld() = window { w ->
         val before = set.look; fun mode() = app.mg4dash.car.CarBridge.state.value.driveMode
-        w.hold(R.string.sg_t_round)
-        assertTrue(w.has(R.string.sg_t_round) && w.has(R.string.tu_done)); assertFalse("nothing for all the gauges meanwhile", w.has(R.string.sr_random) || w.has(R.string.st_tab_home) || w.has(R.string.sg_t_twin) || w.has(R.string.cluster_tile))
-        assertEquals("neither ticked nor unticked", listOf(Gauge.HAND, Gauge.ROUND, Gauge.BATTERY), set.gauges); assertEquals("seen on the page too", Gauge.ROUND, w.gauges().first().spot.now)
+        w.hold(R.string.sg_t_waves)
+        assertTrue(w.has(R.string.sg_t_waves) && w.has(R.string.tu_done)); assertFalse("nothing for all the gauges meanwhile", w.has(R.string.sr_random) || w.has(R.string.st_tab_home) || w.has(R.string.sg_t_orb) || w.has(R.string.cluster_tile))
+        assertEquals("neither ticked nor unticked", listOf(Gauge.DRIFT, Gauge.BATTERY, Gauge.WAVES), set.gauges); assertEquals("seen on the page too", Gauge.WAVES, w.gauges().first().spot.now)
         assertTrue(w.key(w.s(R.string.sg_same)).isSelected)
         for (t in ColourTheme.entries.drop(1)) {
-            w.press(t.nameRes); assertEquals(t, set.look.themeOf(Gauge.ROUND)); assertEquals(ColourTheme.ORIGINAL, set.look.theme); assertTrue(w.key(w.s(t.nameRes)).isSelected); assertFalse(w.key(w.s(R.string.sg_same)).isSelected)
-            assertEquals("seen at once", set.look.theme(Gauge.ROUND, mode()), w.gauges().first().activeTheme())
-            assertEquals("the same on the page and on the cluster", 1, GaugePlace.entries.map { set.spot(it).theme(3, Gauge.ROUND) }.toSet().size)
+            w.press(t.nameRes); assertEquals(t, set.look.themeOf(Gauge.WAVES)); assertEquals(ColourTheme.ORIGINAL, set.look.theme); assertTrue(w.key(w.s(t.nameRes)).isSelected); assertFalse(w.key(w.s(R.string.sg_same)).isSelected)
+            assertEquals("seen at once", set.look.theme(Gauge.WAVES, mode()), w.gauges().first().activeTheme())
+            assertEquals("the same on the page and on the cluster", 1, GaugePlace.entries.map { set.spot(it).theme(3, Gauge.WAVES) }.toSet().size)
         }
-        for (g in Gauge.entries - Gauge.ROUND) assertEquals("$g", before.theme(g, 3), set.look.theme(g, 3))
-        w.press(R.string.tu_done); assertTrue("back to the gauges", w.has(R.string.sg_t_twin) && w.has(R.string.sg_hold))
-        w.press(R.string.sg_c_emerald); assertEquals("its own stays", ColourTheme.VIOLET, set.look.themeOf(Gauge.ROUND)); assertEquals(ColourTheme.EMERALD, set.look.themeOf(Gauge.HAND))
+        for (g in Gauge.entries - Gauge.WAVES) assertEquals("$g", before.theme(g, 3), set.look.theme(g, 3))
+        w.press(R.string.tu_done); assertTrue("back to the gauges", w.has(R.string.sg_t_orb) && w.has(R.string.sg_hold))
+        w.press(R.string.sg_c_emerald); assertEquals("its own stays", ColourTheme.VIOLET, set.look.themeOf(Gauge.WAVES)); assertEquals(ColourTheme.EMERALD, set.look.themeOf(Gauge.DRIFT))
         // The same as all the others again, undone, and Back to the gauges
-        w.hold(R.string.sg_t_round); w.press(R.string.sg_same); assertEquals(ColourTheme.EMERALD, set.look.themeOf(Gauge.ROUND)); assertTrue(set.look.own.isEmpty()); w.press(R.string.sg_undo); assertEquals(ColourTheme.VIOLET, set.look.themeOf(Gauge.ROUND))
-        (w.a as androidx.activity.ComponentActivity).onBackPressedDispatcher.onBackPressed(); w.lay(); assertNotNull(w.popup); assertTrue(w.has(R.string.sg_t_twin))
+        w.hold(R.string.sg_t_waves); w.press(R.string.sg_same); assertEquals(ColourTheme.EMERALD, set.look.themeOf(Gauge.WAVES)); assertTrue(set.look.own.isEmpty()); w.press(R.string.sg_undo); assertEquals(ColourTheme.VIOLET, set.look.themeOf(Gauge.WAVES))
+        (w.a as androidx.activity.ComponentActivity).onBackPressedDispatcher.onBackPressed(); w.lay(); assertNotNull(w.popup); assertTrue(w.has(R.string.sg_t_orb))
         // One that is not ticked: seen while its theme is chosen
-        w.hold(R.string.sg_t_ribbon); w.press(R.string.sg_c_amber); assertEquals("seen all the same", set.look.theme(Gauge.RIBBON, mode()), w.gauges().single().activeTheme()); assertFalse(Gauge.RIBBON in set.gauges)
+        w.hold(R.string.sg_t_arc); w.press(R.string.sg_c_amber); assertEquals("seen all the same", set.look.theme(Gauge.ARC, mode()), w.gauges().single().activeTheme()); assertFalse(Gauge.ARC in set.gauges)
     }
 
     /** Held on the page itself: its themes at once, and nothing else once done. A touch or a swipe is not that. */
     @Test fun heldOnThePage() = window(held = Gauge.ARC) { w ->
-        w.popup!!.close(); w.lay(); val there = w.gauges().single(); there.spot.now = Gauge.ROUND; there.refreshOptions()
+        w.popup!!.close(); w.lay(); val there = w.gauges().single(); there.spot.now = Gauge.WAVES; there.refreshOptions()
         val at = SimpleHomeBench.at(there)
         w.touch(at.exactCenterX(), at.exactCenterY(), 80); assertNull("a touch does nothing", w.popup)
-        w.touch(at.exactCenterX(), at.exactCenterY(), 900); assertNotNull(w.popup); assertTrue(w.has(R.string.sg_t_round) && w.has(R.string.sg_same)); assertTrue(w.gauges().all { it.demo })
-        w.press(R.string.sg_c_emerald); assertEquals(ColourTheme.EMERALD, set.look.themeOf(Gauge.ROUND)); assertEquals("seen on the page", set.look.theme(Gauge.ROUND, app.mg4dash.car.CarBridge.state.value.driveMode), there.activeTheme())
+        w.touch(at.exactCenterX(), at.exactCenterY(), 900); assertNotNull(w.popup); assertTrue(w.has(R.string.sg_t_waves) && w.has(R.string.sg_same)); assertTrue(w.gauges().all { it.demo })
+        w.press(R.string.sg_c_emerald); assertEquals(ColourTheme.EMERALD, set.look.themeOf(Gauge.WAVES)); assertEquals("seen on the page", set.look.theme(Gauge.WAVES, app.mg4dash.car.CarBridge.state.value.driveMode), there.activeTheme())
         w.press(R.string.tu_done); assertNull("back to the page", w.popup); assertFalse(w.a.isFinishing); assertTrue(w.gauges().none { it.demo })
     }
 
@@ -190,20 +190,25 @@ class GaugePopupTest {
         val blue = 0xFF339DFF.toInt(); assertEquals("as chosen when it can be read", blue, GaugePopup.inked(listOf(blue)).first[0])
     }
 
-    /** Random: two dials and a theme; Undo goes back one touch at a time, the page built again or not in between. */
-    @Test fun randomAndUndo() = window(before = { it.gauges = listOf(Gauge.HAND, Gauge.TYRES); it.places = page }) { w ->
+    /** Random: two gauges and a theme; Undo goes back one touch at a time, the page built again or not in between. */
+    @Test fun randomAndUndo() = window(before = { it.gauges = listOf(Gauge.DRIFT, Gauge.BATTERY); it.places = page }) { w ->
         assertFalse(w.key(w.s(R.string.sg_undo)).isEnabled)
         val states = mutableListOf(set.all)
         repeat(8) {
             w.press(R.string.sr_random); w.lay()
-            assertEquals(2, set.gauges.size); assertTrue(set.gauges.all { it.dial }); assertTrue("others than before", set.gauges.none { it in states.last().gauges })
+            assertEquals(2, set.gauges.size); assertTrue("others than before", set.gauges.none { it in states.last().gauges })
             assertTrue(w.gauges().single().spot.now in set.gauges)
             assertNotEquals(states.last().look.theme, set.look.theme); assertEquals("not the app's own colour", states.first().home, prefs.themeAccent)
             states += set.all
         }
-        w.press(R.string.sg_t_half); if (set.all != states.last()) states += set.all
+        w.press(R.string.sg_t_orb); if (set.all != states.last()) states += set.all
         for (state in states.dropLast(1).reversed()) { w.press(R.string.sg_undo); w.lay(); assertEquals(state, set.all) }
         assertFalse("nothing left to undo", w.key(w.s(R.string.sg_undo)).isEnabled)
+    }
+
+    /** All of them ticked: Random still finds two. */
+    @Test fun randomFromAll() = window(before = { it.gauges = Gauge.entries; it.places = page }) { w ->
+        w.press(R.string.sr_random); assertEquals(2, set.gauges.size); assertTrue(set.spot(GaugePlace.TYRES).now in set.gauges)
     }
 
     /** The gauge beside the choices: as large as on the page, moving by itself, and a swipe goes to the next one as in the car. */
@@ -235,19 +240,19 @@ class GaugePopupTest {
 
     /** With the other layout of the Vehicle page there are no sides: the cluster only, and it is said. */
     @Test fun theOtherLayout() = window(classic = true, before = { it.gauges = listOf(Gauge.ARC); it.places = GaugePlace.entries.toSet() }) { w ->
-        assertEquals("the gauge of that name only", 1, w.texts().count { it.text.toString() == w.s(R.string.flow_opt_tyres) }); assertTrue(w.has(R.string.cluster_tile) && w.has(R.string.sg_where_desc) && w.has(R.string.sg_where_cluster)); assertFalse(w.has(R.string.sg_where_tyres))
-        w.press(R.string.sg_t_twin); assertEquals("seen where it can be, the page left as it was", listOf(Gauge.ARC, Gauge.TWIN), GaugePlace.entries.map { set.spot(it).now }); assertEquals(0, w.rebuilt)
+        assertTrue(w.has(R.string.cluster_tile) && w.has(R.string.sg_where_desc) && w.has(R.string.sg_where_cluster)); assertFalse(w.has(R.string.sg_where_tyres) || w.has(R.string.flow_opt_tyres))
+        w.press(R.string.sg_t_orb); assertEquals("seen where it can be, the page left as it was", listOf(Gauge.ARC, Gauge.ORB), GaugePlace.entries.map { set.spot(it).now }); assertEquals(0, w.rebuilt)
     }
 
     private fun fits() {
         val bad = linkedSetOf<String>()
-        for (g in listOf(Gauge.LIVE, Gauge.CHRONO)) window(held = g) { w -> read(w, "held $g", 700, bad) }
+        for (g in listOf(Gauge.LIVE, Gauge.CONSUMPTION)) window(held = g) { w -> read(w, "held $g", 700, bad) }
         for (light in listOf(false, true)) window(light, classic = light, before = { it.gauges = Gauge.entries; it.places = GaugePlace.entries.toSet() }) { w ->
-            for (at in listOf("gauges", "home", "live", "tyres", "chrono")) {
+            for (at in listOf("gauges", "home", "live", "consumption")) {
                 when (at) {
                     "home" -> w.press(R.string.st_tab_home);
                     "live" -> { w.press(R.string.tu_done); w.hold(R.string.sg_t_live) }
-                    "tyres", "chrono" -> { w.press(R.string.tu_done); w.hold(if (at == "tyres") R.string.flow_opt_tyres else R.string.sg_t_chrono) }
+                    "consumption" -> { w.press(R.string.tu_done); w.hold(R.string.wc_consumption) }
                 }
                 read(w, at, 1840, bad)
             }

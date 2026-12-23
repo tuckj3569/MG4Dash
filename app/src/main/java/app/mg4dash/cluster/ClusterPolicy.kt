@@ -31,15 +31,13 @@ enum class ClusterTab(val value: Int) {
 enum class ClusterGaugeKind(internal val simple: GaugeKind? = null) {
     /** One of the power dials. */
     DRIFT_POWER,
-    POWER(GaugeKind.POWER),
     CONSUMPTION(GaugeKind.CONSUMPTION),
     BATTERY(GaugeKind.BATTERY),
-    TYRES(GaugeKind.TYRES),
     HISTORY(GaugeKind.HISTORY),
-    ENERGY(GaugeKind.ENERGY),
     LIVE(GaugeKind.LIVE),
-    TRIP(GaugeKind.TRIP),
     ORB(GaugeKind.ORB),
+    /** Not one to choose: the pressures, to be shown by themselves. */
+    TYRES(GaugeKind.TYRES),
     /** Shown by itself while the car charges. */
     CHARGING
 }

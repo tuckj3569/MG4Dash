@@ -254,7 +254,7 @@ internal object ClusterHardware {
             scale = DriftGaugeMath.PowerScale.of(prefs),
             consPer100 = per100,
             batteryModel = prefs.batteryModel,
-            energy = DriveEnergy.read(context, shownSoc),
+            energy = DriveEnergy.read(),
             driftTheme = spot.theme(s.driveMode),
         )
     }
@@ -289,7 +289,7 @@ internal object ClusterHardware {
             scale = DriftGaugeMath.PowerScale.of(prefs),
             consPer100 = (kw / 82f * 100f).coerceIn(-14f, 38f),
             batteryModel = prefs.batteryModel,
-            energy = DriveEnergy.demo(nowMs, s.batteryPercent?.toFloat() ?: 76f, prefs.batteryKwh, prefs.kwhPrice, DriftGaugeMath::demoKw),
+            energy = DriveEnergy.demo(nowMs, DriftGaugeMath::demoKw),
             driftTheme = spot.theme(mode),
         )
     }

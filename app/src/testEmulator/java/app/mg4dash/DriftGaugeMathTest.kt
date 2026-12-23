@@ -3,7 +3,6 @@ package app.mg4dash
 import app.mg4dash.ui.DriftGaugeMath
 import app.mg4dash.ui.DriftGaugeMath.PowerScale
 import app.mg4dash.ui.DriftGaugeMath.PowerZone
-import app.mg4dash.ui.DriftGaugeMath.VoltageRange
 import app.mg4dash.ui.DriftGaugePhysics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,40 +55,22 @@ class DriftGaugeMathTest {
         assertEquals(1f, s.signedFraction(250f), 0.001f)
     }
 
-    @Test fun voltageRangeByChemistry() {
-        val lfp51 = VoltageRange.forModel(51)
-        assertEquals(300f, lfp51.minV, 0.01f)
-        assertEquals(380f, lfp51.maxV, 0.01f)
-
-        val nmc64 = VoltageRange.forModel(64)
-        assertEquals(310f, nmc64.minV, 0.01f)
-        assertEquals(450f, nmc64.maxV, 0.01f)
-
-        val nmc77 = VoltageRange.forModel(77)
-        assertEquals(330f, nmc77.minV, 0.01f)
-        assertEquals(470f, nmc77.maxV, 0.01f)
-
-        // Widening in 10 V steps
-        assertEquals(300f, nmc64.widenFor(304f).minV, 0.01f)
-        assertEquals(460f, nmc64.widenFor(453f).maxV, 0.01f)
-    }
-
     @Test fun dampingAndTheHighestPower() {
         val p = DriftGaugePhysics()
-        p.update(kw = 120f, volts = 400f, consPer100 = 18f)
-        assertEquals(120f, p.sessionPeakKw, 0.01f); assertEquals("at once the first time", 400f, p.shownVolts ?: 0f, 0.01f)
+        p.update(kw = 120f, consPer100 = 18f)
+        assertEquals(120f, p.sessionPeakKw, 0.01f)
         repeat(40) { p.step(0.016f) }
         assertTrue("converges near 120 kW (got ${p.shownKw})", p.shownKw > 118f)
 
-        p.update(kw = 10f, volts = 378f, consPer100 = 14f)
-        assertTrue(p.step(0.1f)); assertTrue("on its way", p.shownKw in 10.1f..119f && p.shownVolts!! in 378.1f..399.9f)
+        p.update(kw = 10f, consPer100 = 14f)
+        assertTrue(p.step(0.1f)); assertTrue("on its way", p.shownKw in 10.1f..119f)
         assertEquals("the highest of the drive stays", 120f, p.sessionPeakKw, 0.01f)
         p.resetSessionPeaks(); assertEquals(10f, p.sessionPeakKw, 0.01f)
         repeat(40) { p.step(0.05f) }
-        assertFalse("nothing more to draw once there", p.step(0.05f)); assertEquals(10f, p.shownKw, 0f); assertEquals(378f, p.shownVolts ?: 0f, 0f); assertEquals(14f, p.shownCons ?: 0f, 0f)
+        assertFalse("nothing more to draw once there", p.step(0.05f)); assertEquals(10f, p.shownKw, 0f); assertEquals(14f, p.shownCons ?: 0f, 0f)
 
         // Charging or plugged in is not a power of the drive; what is no longer known goes away
-        p.update(kw = -50f, volts = null, consPer100 = null, plugged = true, charging = true); assertEquals(50f, p.targetKw, 0f); assertEquals(10f, p.sessionPeakKw, 0.01f); assertEquals(null, p.shownCons)
+        p.update(kw = -50f, consPer100 = null, plugged = true, charging = true); assertEquals(50f, p.targetKw, 0f); assertEquals(10f, p.sessionPeakKw, 0.01f); assertEquals(null, p.shownCons)
     }
 
     /** The previews' drive goes through everything a gauge can show, without a jump, and starts again where it ended. */
@@ -104,7 +85,6 @@ class DriftGaugeMathTest {
     @Test fun formatting() {
         assertEquals("125", DriftGaugeMath.formatPower(125.4f, Locale.US))
         assertEquals("12.4", DriftGaugeMath.formatPower(12.4f, Locale.US))
-        assertEquals("352.4", DriftGaugeMath.formatVolts(352.4f, 1, Locale.US))
         assertEquals("—", DriftGaugeMath.formatConsNumber(-4f, miles = true, Locale.US))
         assertEquals("−4.0", DriftGaugeMath.formatConsNumber(-4f, miles = false, Locale.US))
     }

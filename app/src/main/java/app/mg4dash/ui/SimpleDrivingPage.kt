@@ -20,7 +20,6 @@ import app.mg4dash.energy.InstantCons
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
 import app.mg4dash.ui.DriftGaugeMath.PowerScale
-import app.mg4dash.ui.DriftGaugeMath.VoltageRange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -98,8 +97,6 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
         for (v in listOfNotNull(tyres, gauge, simple)) v.visibility = if (v === seen) View.VISIBLE else View.GONE
         if (kind != GaugeKind.DIAL) simple.kind = kind
         gauge.powerScale = PowerScale.of(prefs)
-        gauge.voltageRange = VoltageRange.forModel(prefs.batteryModel)
-        simple.maxKw = gauge.powerScale.peakKw
         render(animate = false)
         pushCurrentTelemetry()
     }
@@ -139,7 +136,6 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
     }
 
     private var lastKw: Float? = null
-    private var lastVolts: Float? = null
     private var lastAmps: Float? = null
 
     /** A simple gauge reads what the 7" cluster's does. */
@@ -185,7 +181,6 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
         }
 
         lastKw = kw
-        lastVolts = volts
         lastAmps = amps
         pushCurrentTelemetry(plugged = plugged, charging = charging, speedKmh = InstantCons.speedNow())
     }
@@ -208,7 +203,6 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
         gauge.updateTelemetry(
             DriftGaugeTelemetry(
                 kw = lastKw,
-                volts = lastVolts,
                 amps = lastAmps,
                 consPer100 = instantVal ?: tripAvg,
                 tripAvgPer100 = tripAvg,

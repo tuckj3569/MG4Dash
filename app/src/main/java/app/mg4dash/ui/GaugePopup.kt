@@ -153,10 +153,10 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         if (g !in gauges) { gauges += g; first()?.let { spot(it).now = g } } else if (gauges.size > 1) gauges -= g
     }
 
-    /** Two dials and a theme. */
+    /** Two gauges, others while there are, and a theme. */
     private fun random() = change {
         turn(true)
-        val two = (Gauge.DIALS - gauges.toSet()).shuffled().take(2)
+        val two = ((Gauge.entries - gauges.toSet()).shuffled() + gauges.shuffled()).take(2)
         gauges = two
         for (p in GaugePlace.entries) spot(p).now = two[0]
         val t = (ColourTheme.entries - look.theme).random()
@@ -213,7 +213,7 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
 
     private fun gauges(into: LinearLayout) {
         val ticked = set.gauges
-        Gauge.entries.chunked(COLUMNS).forEachIndexed { i, five -> into.addView(row(6, five.map { g -> card(g, g in ticked) }, COLUMNS), k.lp(-1, 0, 1f, t = if (i > 0) 6 else 0)) }
+        Gauge.entries.chunked(COLUMNS).forEachIndexed { i, some -> into.addView(row(6, some.map { g -> card(g, g in ticked) }, COLUMNS), k.lp(-1, 0, 1f, t = if (i > 0) 6 else 0)) }
         into.addView(name(s(R.string.sg_hold)).apply { setTextColor(col(R.color.text_sub)) }, k.lp(-1, k.dp(26), t = 6))
     }
 
@@ -323,7 +323,7 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
     companion object {
         private const val WIDTH = 700
         private const val ROOMY_WIDTH = 1760
-        private const val COLUMNS = 7
+        private const val COLUMNS = 4
         private const val SCRIM = 0x99000000.toInt()
         private const val EXTRA = "gauges"
 
@@ -416,9 +416,9 @@ internal class GaugePictures(private val a: Activity) {
             key.gauge.dial -> {
                 dial.powerScale = snap.scale
                 dial.setThemeForTest(key.theme)
-                dial.setSnapshotForTest(DriftGaugeTelemetry(kw = snap.powerKw, volts = snap.packVolts, amps = snap.packAmps, consPer100 = snap.consPer100, tripAvgPer100 = 15.4f, speedKmh = 80f))
+                dial.setSnapshotForTest(DriftGaugeTelemetry(kw = snap.powerKw, amps = snap.packAmps, consPer100 = snap.consPer100, tripAvgPer100 = 15.4f, speedKmh = 80f))
             }
-            else -> { simple.kind = key.gauge.kind; simple.theme = key.theme; simple.maxKw = snap.scale.peakKw; simple.snapshot = snap }
+            else -> { simple.kind = key.gauge.kind; simple.theme = key.theme; simple.snapshot = snap }
         }
         val scale = (if (key.large) LARGE_PX else PX) * a.resources.displayMetrics.density / maxOf(w, h)
         return Bitmap.createBitmap((w * scale).toInt(), (h * scale).toInt(), Bitmap.Config.ARGB_8888).also { b -> v.draw(Canvas(b).apply { scale(scale, scale) }) }

@@ -56,7 +56,7 @@ class PowerGaugeShots {
     @Test fun usual() { for (light in listOf(false, true)) shot("0-usual", light, null) }
     @Test fun tyres() { for (light in listOf(false, true)) shot("0-on-the-tyres", light, Gauge.ARC, tyres = true) }
     @Test fun dials() { for ((i, g) in Gauge.DIALS.withIndex()) for (light in listOf(false, true)) shot("1-dial-$i-${g.id}", light, g) }
-    @Test fun modes() { for ((i, m) in listOf(6, 2, 3, 4, 7).withIndex()) shot("2-mode-$i", false, if (i % 2 == 0) Gauge.DRIFT else Gauge.ROUND, mode = m) }
+    @Test fun modes() { for ((i, m) in listOf(6, 2, 3, 4, 7).withIndex()) shot("2-mode-$i", false, if (i % 2 == 0) Gauge.DRIFT else Gauge.WAVES, mode = m) }
     @Test fun simple() { for (light in listOf(false, true)) for (g in Gauge.entries - Gauge.DIALS.toSet()) shot("3-simple-${g.id}", light, g) }
 
     /** Every gauge as on a side, brought to the same size, and under it as the 7" cluster shows it, pixel for pixel; then the cluster's in other colours. */
@@ -73,8 +73,8 @@ class PowerGaugeShots {
                 c.save(); c.translate(270f * x + 5, 270f * y + 5); c.clipRect(0, 0, 260, 260)
                 if (y > 0) { tile.bind(g.onCluster, snap, animateMs = 0L); tile.draw(c) } else {
                     c.drawColor(app.mg4dash.cluster.ClusterGaugeView.CLUSTER_BG); c.scale(260f / 585, 260f / 585)
-                    if (g.dial) dial.apply { setThemeForTest(theme); setSnapshotForTest(app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry(kw = kw, volts = 374f, amps = kw * 2.67f, consPer100 = snap.consPer100, tripAvgPer100 = 15.6f, speedKmh = 75f), peakDrawKw = kw.coerceAtLeast(0f)) }.draw(c)
-                    else simple.apply { kind = g.kind; this.theme = theme; maxKw = snap.scale.peakKw; snapshot = snap }.draw(c)
+                    if (g.dial) dial.apply { setThemeForTest(theme); setSnapshotForTest(app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry(kw = kw, amps = kw * 2.67f, consPer100 = snap.consPer100, tripAvgPer100 = 15.6f, speedKmh = 75f), peakDrawKw = kw.coerceAtLeast(0f)) }.draw(c)
+                    else simple.apply { kind = g.kind; this.theme = theme; snapshot = snap }.draw(c)
                 }
                 c.restore()
             } }
@@ -134,10 +134,10 @@ class PowerGaugeShots {
         for (light in listOf(false, true)) GaugePopupTest.window(light) { w ->
             fun shot(name: String) { w.pass(1_500); w.lay(); save("9-popup-$name-${if (light) "light" else "dark"}", w.page) }
             shot("0-gauges"); w.press(R.string.st_tab_home); shot("2-home"); w.press(R.string.st_tab_home)
-            for (g in listOf(app.mg4dash.ui.Gauge.ROUND, app.mg4dash.ui.Gauge.LIVE, app.mg4dash.ui.Gauge.TRIP)) { w.hold(g.nameRes); w.press(R.string.sg_c_emerald); shot("3-one-${g.id}"); w.press(R.string.tu_done) }
+            for (g in listOf(app.mg4dash.ui.Gauge.WAVES, app.mg4dash.ui.Gauge.LIVE, app.mg4dash.ui.Gauge.HISTORY)) { w.hold(g.nameRes); w.press(R.string.sg_c_emerald); shot("3-one-${g.id}"); w.press(R.string.tu_done) }
             for (t in app.mg4dash.ui.ColourTheme.entries.drop(1)) { w.press(t.nameRes); w.lay(); shot("4-${t.name.lowercase()}") }
         }
         GaugePopupTest.window(classic = true) { w -> w.pass(1_500); w.lay(); save("9-popup-5-classic-dark", w.page) }
-        GaugePopupTest.window(held = app.mg4dash.ui.Gauge.ROUND) { w -> w.pass(1_500); w.lay(); save("9-popup-6-held-dark", w.page) }
+        GaugePopupTest.window(held = app.mg4dash.ui.Gauge.WAVES) { w -> w.pass(1_500); w.lay(); save("9-popup-6-held-dark", w.page) }
     }
 }

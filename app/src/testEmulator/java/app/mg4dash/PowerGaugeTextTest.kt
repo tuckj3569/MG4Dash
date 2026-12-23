@@ -13,7 +13,6 @@ import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
 import app.mg4dash.ui.Gauge
-import app.mg4dash.ui.GaugeKind
 import app.mg4dash.ui.GaugeLook
 import app.mg4dash.ui.GaugePlace
 import app.mg4dash.ui.ColourTheme
@@ -30,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The rules of the Vehicle page on the power gauge, texts drawn on the dial included: nothing under 20 sp, no text over
- * another or out of the gauge, and readable colours; every dial in every language and theme, with and without the voltage.
+ * another or out of the gauge, and readable colours; every dial in every language and theme.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -82,12 +81,14 @@ class PowerGaugeTextTest {
         val tile = app.mg4dash.cluster.ClusterGaugeView(RuntimeEnvironment.getApplication()).at(260, 260)
         for (g in Gauge.entries) for (kw in listOf(null, -48.4f, 0f, 13f, 148.6f)) {
             tile.bind(g.onCluster, sample(kw).copy(packVolts = 374f, packAmps = (kw ?: 0f) * 2.67f, speedKmh = 80f, driveMode = 3, driftTheme = GaugeLook().theme(g, 3)), animateMs = 0L)
-            if (g.dial) tile.dial.setSnapshotForTest(DriftGaugeTelemetry(kw = kw, volts = 374.2f, amps = (kw ?: 0f) * 2.67f, consPer100 = if ((kw ?: 0f) < 0) -12.4f else 16.4f, tripAvgPer100 = 15.6f, speedKmh = 80f), peakDrawKw = 148f)
+            if (g.dial) tile.dial.setSnapshotForTest(DriftGaugeTelemetry(kw = kw, amps = (kw ?: 0f) * 2.67f, consPer100 = if ((kw ?: 0f) < 0) -12.4f else 16.4f, tripAvgPer100 = 15.6f, speedKmh = 80f), peakDrawKw = 148f)
             val at = "cluster $g $kw"; val texts = solid(draw(tile, 1f, at, bad))
             assertTrue("$at: ${texts.map { it.text }}", texts.size >= 3)
-            if (g == Gauge.CHRONO && texts.none { "374" in it.text }) bad += "$at: no voltage in ${texts.map { it.text }}"
             rules(texts, tile, at, bad, sp = 13.9f)
         }
+        // Not one to choose, still one to show
+        tile.bind(app.mg4dash.cluster.ClusterGaugeKind.TYRES, sample(13f).copy(driftTheme = GaugeLook().theme(Gauge.ARC, 3)), animateMs = 0L)
+        solid(draw(tile, 1f, "cluster tyres", bad)).let { assertTrue("${it.map { t -> t.text }}", it.size >= 8); rules(it, tile, "cluster tyres", bad, sp = 13.9f) }
     }
 
     private fun exact(w: Int) = android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY)
@@ -114,8 +115,8 @@ class PowerGaugeTextTest {
             for (g in Gauge.entries) {
                 val theme = GaugeLook().with(c).theme(g, 3); val snap = sample(64f).copy(packVolts = 374f, packAmps = 171f, speedKmh = 80f, driftTheme = theme)
                 tile.bind(g.onCluster, snap, animateMs = 0L)
-                val side = if (g.dial) dial.apply { setThemeForTest(theme); setSnapshotForTest(DriftGaugeTelemetry(kw = 64f, volts = 374f, amps = 171f, consPer100 = snap.consPer100, tripAvgPer100 = snap.tripAvgPer100, speedKmh = 80f), peakDrawKw = 64f) }
-                    else simple.apply { kind = g.kind; this.theme = theme; maxKw = snap.scale.peakKw; snapshot = snap }
+                val side = if (g.dial) dial.apply { setThemeForTest(theme); setSnapshotForTest(DriftGaugeTelemetry(kw = 64f, amps = 171f, consPer100 = snap.consPer100, tripAvgPer100 = snap.tripAvgPer100, speedKmh = 80f), peakDrawKw = 64f) }
+                    else simple.apply { kind = g.kind; this.theme = theme; snapshot = snap }
                 sides[g] = squares(side); tiles[g] = squares(tile)
             }
             fun off(a: List<Int>, b: List<Int>) = a.zip(b) { x, y -> listOf(16, 8, 0).sumOf { kotlin.math.abs((x shr it and 255) - (y shr it and 255)) } / 3 }.average()
@@ -147,7 +148,7 @@ class PowerGaugeTextTest {
             pose(page, dial, kw)
             val at = "$dial $kw"
             val texts = solid(draw(g, density, at, bad))
-            assertTrue("$at: ${texts.map { it.text }}", texts.size >= if (dial.layout.classic) 7 else 3)
+            assertTrue("$at: ${texts.map { it.text }}", texts.size >= 3)
             rules(texts, g, at, bad)
         }
     }
@@ -157,7 +158,7 @@ class PowerGaugeTextTest {
         val g = page.gauge; val word = g.context.getString(R.string.charge_btn)
         for (dial in Gauge.DIALS) for (kw in listOf(-7.2f, -138.4f)) {
             g.setThemeForTest(GaugeLook().theme(dial, 3))
-            g.setSnapshotForTest(DriftGaugeTelemetry(kw = kw, volts = 389f, amps = kw * 2.57f, consPer100 = 16.4f, tripAvgPer100 = 15.6f, plugged = true, charging = true))
+            g.setSnapshotForTest(DriftGaugeTelemetry(kw = kw, amps = kw * 2.57f, consPer100 = 16.4f, tripAvgPer100 = 15.6f, plugged = true, charging = true))
             val at = "charging $dial $kw"
             val texts = solid(draw(g, density, at, bad))
             if (texts.none { word in it.text }) bad += "$at: not said in ${texts.map { it.text }}"
@@ -172,7 +173,7 @@ class PowerGaugeTextTest {
         for (gauge in Gauge.entries.filter { !it.dial }) for (kw in listOf(null, -48.4f, 148.6f)) {
             g.kind = gauge.kind; g.theme = GaugeLook().theme(gauge, 3); g.snapshot = sample(kw)
             val texts = draw(g, density, "$gauge $kw", bad)
-            assertTrue("$gauge $kw", texts.size >= if (gauge.kind == GaugeKind.TYRES) 5 else 4)
+            assertTrue("$gauge $kw", texts.size >= 4)
             rules(texts, g, "$gauge $kw", bad)
         }
     }
@@ -186,7 +187,7 @@ class PowerGaugeTextTest {
             val theme = GaugeLook().with(c).theme(g, mode); val at = "$g $c mode $mode"
             if (g.dial) {
                 dial.setThemeForTest(theme)
-                dial.setSnapshotForTest(DriftGaugeTelemetry(kw = kw, volts = 374.2f, amps = kw * 2.67f, consPer100 = 16.4f, tripAvgPer100 = 15.6f, speedKmh = 80f))
+                dial.setSnapshotForTest(DriftGaugeTelemetry(kw = kw, amps = kw * 2.67f, consPer100 = 16.4f, tripAvgPer100 = 15.6f, speedKmh = 80f))
                 draw(dial, 1f, at, bad)
             } else { simple.kind = g.kind; simple.theme = theme; simple.snapshot = sample(kw); draw(simple, 1f, at, bad) }
             tile.bind(g.onCluster, sample(kw).copy(packVolts = 374f, packAmps = kw * 2.67f, speedKmh = 80f, driveMode = mode, driftTheme = theme), animateMs = 0L)
@@ -235,7 +236,7 @@ class PowerGaugeTextTest {
             return ClimatePageBench.all(root).filterIsInstance<SimpleDrivingPage>().singleOrNull()
         }
 
-        fun sample(kw: Float?) = ClusterSnapshot(powerKw = kw, energy = app.mg4dash.energy.DriveEnergy.demo(9_800L, 76f, 61f, if ((kw ?: 0f) < 0f) 0.25f else 0f, app.mg4dash.ui.DriftGaugeMath::demoKw).let { e -> if (kw == null) e.copy(nowPer100 = null) else e.copy(nowPer100 = if (kw < 0f) -12.4f else 28.6f) }, battery12V = 13.4f, socPercent = 76f, rangeKm = 284, tripAvgPer100 = 15.6f,
+        fun sample(kw: Float?) = ClusterSnapshot(powerKw = kw, energy = app.mg4dash.energy.DriveEnergy.demo(9_800L, app.mg4dash.ui.DriftGaugeMath::demoKw).let { e -> if (kw == null) e.copy(nowPer100 = null) else e.copy(nowPer100 = if (kw < 0f) -12.4f else 28.6f) }, battery12V = 13.4f, socPercent = 76f, rangeKm = 284, tripAvgPer100 = 15.6f,
             consPer100 = kw?.let { if (it < 0) -12.4f else 16.4f },
             tyres = List(4) { ClusterTyre(250, "2.5", 22, if (it == 3) ClusterTyreAlert.LOW else ClusterTyreAlert.NORMAL) })
 
@@ -244,7 +245,7 @@ class PowerGaugeTextTest {
             page.gauge.setThemeForTest(look.theme(gauge, mode))
             page.simple.snapshot = sample(kw)
             page.gauge.setSnapshotForTest(
-                DriftGaugeTelemetry(kw = kw, volts = 374.2f, amps = kw * 2.67f, consPer100 = if (kw < 0) -12.4f else 16.4f, tripAvgPer100 = 15.6f, speedKmh = 80f),
+                DriftGaugeTelemetry(kw = kw, amps = kw * 2.67f, consPer100 = if (kw < 0) -12.4f else 16.4f, tripAvgPer100 = 15.6f, speedKmh = 80f),
                 peakDrawKw = 148f,
             )
         }

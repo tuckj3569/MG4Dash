@@ -1,8 +1,6 @@
 package app.mg4dash.energy
 
-import android.content.Context
 import android.os.SystemClock
-import app.mg4dash.system.Prefs
 
 /** The battery's power over the last two minutes, a value a second from [EnergyMonitor]; in memory only, for the gauges. */
 object PowerTrace {
@@ -52,53 +50,30 @@ data class DriveEnergy(
     val power: List<Float?> = emptyList(),
     /** How long ago the last of [power] was (ms): they are taken on whole seconds, so that a curve of them slides without a jump. */
     val powerAgeMs: Long = 0L,
-    /** kWh of the trip: driving (what was recovered deducted), climate, accessories, battery heating. */
-    val parts: List<Float> = listOf(0f, 0f, 0f, 0f),
-    /** kWh of the trip, what was recovered deducted, as on the Trips page. */
-    val usedKwh: Float = 0f,
-    val recoveredKwh: Float = 0f,
-    val km: Float = 0f,
-    /** What it cost; null without a price per kWh. */
-    val cost: Float? = null,
-    /** How far the battery goes at this trip's consumption. */
-    val rangeKm: Float? = null,
 ) {
     companion object {
         const val KMS = 20
-        /** The trip's own consumption counts for the range from here; before, the one since the last charge. */
-        private const val RANGE_MIN_KM = 2f
 
-        /** Now, [soc] being the battery % shown. */
-        fun read(context: Context, soc: Float?): DriveEnergy {
-            val prefs = Prefs(context); val at = SystemClock.elapsedRealtime()
-            return of(EnergyMonitor.sinceStart.value, EnergyMonitor.sinceCharge.value, ConsumptionCurve.curves.value, soc, prefs.batteryKwh, prefs.kwhPrice)
+        fun read(): DriveEnergy {
+            val at = SystemClock.elapsedRealtime()
+            return of(EnergyMonitor.sinceStart.value, ConsumptionCurve.curves.value)
                 .copy(nowPer100 = PowerTrace.per100(at), power = PowerTrace.kw(at - at % 1000L), powerAgeMs = at % 1000L)
         }
 
-        internal fun of(trip: EnergyMonitor.Totals, charge: EnergyMonitor.Totals, curves: ConsumptionCurve.Curves, soc: Float?, batteryKwh: Float, price: Float): DriveEnergy {
+        internal fun of(trip: EnergyMonitor.Totals, curves: ConsumptionCurve.Curves): DriveEnergy {
             // Since the charge it goes through the trips before; just after one, this trip has more
             val kms = (if (curves.charge.size >= curves.trip.size) curves.charge else curves.trip).takeLast(KMS)
             return DriveEnergy(
                 lastKms = kms, thisTrip = minOf(curves.trip.size, kms.size), tripPer100 = trip.per100,
-                parts = listOf((trip.driveKwh - trip.regenKwh).coerceAtLeast(0f), trip.climKwh, trip.accKwh, trip.heatKwh.takeIf { it >= EnergyMonitor.HEAT_SHOWN_KWH } ?: 0f),
-                usedKwh = trip.netKwh, recoveredKwh = trip.regenKwh, km = trip.distKm,
-                cost = TripLog.cost(trip.netKwh, price.takeIf { it > 0f }),
-                rangeKm = range(soc, batteryKwh, trip.per100.takeIf { trip.distKm >= RANGE_MIN_KM } ?: charge.per100),
             )
         }
 
-        internal fun range(soc: Float?, batteryKwh: Float, per100: Float?): Float? =
-            if (soc == null || per100 == null || batteryKwh <= 0f) null else (soc / 100f * batteryKwh / per100 * 100f).coerceIn(0f, 999f)
-
         /** Made up, at [nowMs] of the drive whose power is [kw]: the previews and the simulated car only. */
-        fun demo(nowMs: Long, soc: Float, batteryKwh: Float, price: Float, kw: (Long) -> Float): DriveEnergy {
-            val used = 2.86f
+        fun demo(nowMs: Long, kw: (Long) -> Float): DriveEnergy {
             return DriveEnergy(
                 lastKms = listOf(13.1f, 14.8f, 19.6f, 22.4f, 17.2f, 12.6f, 11.8f, 16.9f, 18.2f, 14.1f, 9.4f, 7.2f, 12.9f, 17.5f, 24.8f, 21.3f, 15.6f, 13.4f, 11.2f, 16.1f),
                 thisTrip = 18, tripPer100 = 15.4f, nowPer100 = (kw(nowMs) / 82f * 100f).coerceIn(-14f, 38f),
-                power = List(PowerTrace.SECONDS) { kw(nowMs - nowMs % 1000L - (PowerTrace.SECONDS - 1 - it) * 1000L) }, powerAgeMs = nowMs % 1000L,
-                parts = listOf(2.03f, 0.51f, 0.14f, 0.18f), usedKwh = used, recoveredKwh = 1.2f, km = 18.6f,
-                cost = TripLog.cost(used, price.takeIf { it > 0f }), rangeKm = range(soc, batteryKwh, 15.4f))
+                power = List(PowerTrace.SECONDS) { kw(nowMs - nowMs % 1000L - (PowerTrace.SECONDS - 1 - it) * 1000L) }, powerAgeMs = nowMs % 1000L)
         }
     }
 }

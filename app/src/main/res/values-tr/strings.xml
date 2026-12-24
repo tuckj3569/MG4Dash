@@ -480,8 +480,8 @@
     <string name="st_update_checking">Kontrol ediliyor…</string>
     <string name="st_update_error">GitHub\'a ulaşılamadı veya güncelleme indirilemedi.</string>
     <string name="st_update_no_internet">İnternet erişimi yok: multimedya sistemi hiçbir sunucuya ulaşamıyor (Wi-Fi veya mobil veri).</string>
-    <string name="st_update_rate_limited">GitHub bu bağlantıdan yapılan güncelleme kontrollerini sınırlıyor. %1$s sonrasında tekrar deneyin.</string>
-    <string name="st_update_rate_limited_later">GitHub bu bağlantıdan yapılan güncelleme kontrollerini sınırlıyor. Daha sonra veya başka bir bağlantıyla tekrar deneyin.</string>
+    <string name="st_update_rate_limited">GitHub bu bağlantıdan yapılan güncelleme kontrollerini sınırlıyor. Birkaç dakika bekleyip %1$s sonrasında tekrar deneyin.</string>
+    <string name="st_update_rate_limited_later">GitHub bu bağlantıdan yapılan güncelleme kontrollerini sınırlıyor. Birkaç dakika bekleyip tekrar deneyin veya başka bir bağlantı kullanın.</string>
     <string name="st_update_clock">GitHub\'a güvenli bağlantı reddedildi: aracın tarih ve saatini kontrol edin.</string>
     <string name="st_update_busy">Bir güncelleme zaten sürüyor…</string>
     <string name="upd_data_warning">Bu güncelleme %1$s MB veri indirir: tercihen bir erişim noktasından Wi-Fi ile veya mümkünse USB ile.</string>
@@ -1755,6 +1755,8 @@
     <string name="wc_wake_label">Dokunmadan sonra sayfa açık</string>
     <string name="wc_conn">Bağlantı çubuğu</string>
     <string name="wc_double_tap_short">Çift dokunma</string>
+    <string name="wc_direct_touch">Doğrudan dokunma</string>
+    <string name="wc_direct_touch_alone">Doğrudan dokunma için bu alanda yalnızca bu kartı bırakın</string>
     <string name="st_lang_formats">Dil ve biçimler</string>
     <string name="st_lang_formats_desc">Dil, birimler, lastik basıncı ve saat</string>
     <string name="st_language">Dil</string>
@@ -2109,4 +2111,11 @@
     <string name="cluster_charge_done">Tamamlandı</string>
     <string name="cluster_dur_hm">%1$ds %2$dd</string>
     <string name="cluster_dur_m">%1$d dk</string>
+    <string name="st_upd_all_count">Tümünü güncelle (%1$d)</string>
+    <string name="st_upd_all_title">%1$d uygulamayı güncelle</string>
+    <string name="st_upd_all_dash_note">(ekranı yeniden başlatır)</string>
+    <string name="st_upd_all_size">Toplam indirme: %1$s MB. Tercihen bir erişim noktasından Wi-Fi ile.</string>
+    <string name="st_upd_all_progress">%1$d/%2$d · %3$s · %4$s</string>
+    <string name="st_upd_all_done">Tüm uygulamalar güncellendi.</string>
+    <string name="st_upd_all_failed">%1$s başarısız: %2$s (işlem durduruldu)</string>
 </resources>

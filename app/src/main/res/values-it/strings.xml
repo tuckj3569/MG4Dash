@@ -480,8 +480,8 @@
     <string name="st_update_checking">Controllo…</string>
     <string name="st_update_error">Impossibile raggiungere GitHub o scaricare l\'aggiornamento.</string>
     <string name="st_update_no_internet">Nessun accesso a internet: l\'autoradio non raggiunge nessun server (Wi-Fi o dati mobili).</string>
-    <string name="st_update_rate_limited">GitHub limita i controlli da questa connessione. Riprovare dopo le %1$s.</string>
-    <string name="st_update_rate_limited_later">GitHub limita i controlli da questa connessione. Riprovare più tardi o con un\'altra connessione.</string>
+    <string name="st_update_rate_limited">GitHub limita i controlli da questa connessione. Attendere qualche minuto e riprovare dopo le %1$s.</string>
+    <string name="st_update_rate_limited_later">GitHub limita i controlli da questa connessione. Attendere qualche minuto e riprovare, oppure usare un\'altra connessione.</string>
     <string name="st_update_clock">Connessione sicura a GitHub rifiutata: controllare data e ora dell\'auto.</string>
     <string name="st_update_busy">Un aggiornamento è già in corso…</string>
     <string name="upd_data_warning">Questo aggiornamento scarica %1$s MB di dati: meglio in Wi-Fi da un hotspot o via USB se possibile.</string>
@@ -1755,6 +1755,8 @@
     <string name="wc_wake_label">Pagina attiva dopo un tocco</string>
     <string name="wc_conn">Barra di connessione</string>
     <string name="wc_double_tap_short">Doppio tocco</string>
+    <string name="wc_direct_touch">Tocco diretto</string>
+    <string name="wc_direct_touch_alone">Lascia solo questa scheda in questo posto per il tocco diretto</string>
     <string name="st_lang_formats">Lingua e formati</string>
     <string name="st_lang_formats_desc">Lingua, unità, pressione pneumatici e orologio</string>
     <string name="st_language">Lingua</string>
@@ -2109,4 +2111,11 @@
     <string name="cluster_charge_done">Completa</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="st_upd_all_count">Aggiorna tutto (%1$d)</string>
+    <string name="st_upd_all_title">Aggiorna %1$d app</string>
+    <string name="st_upd_all_dash_note">(riavvia lo schermo)</string>
+    <string name="st_upd_all_size">Download totale: %1$s MB. Meglio in Wi-Fi da un hotspot.</string>
+    <string name="st_upd_all_progress">%1$d/%2$d · %3$s · %4$s</string>
+    <string name="st_upd_all_done">Tutte le app aggiornate.</string>
+    <string name="st_upd_all_failed">%1$s non riuscito: %2$s (sequenza interrotta)</string>
 </resources>

@@ -2,6 +2,34 @@
 
 Every published version of MG4Dash, newest first. English notes; each release page (https://github.com/Skittle6938/MG4Dash/releases) also has them in the other languages.
 
+## 1.9.3-beta6 (2026-12-24)
+
+## What's new
+
+- **Speed camera alerter on phone hotspots**: Overpass requests now resolve DNS directly on the selected Wi-Fi network, prefer IPv4 before IPv6, and try every returned address in turn instead of failing on a single unreachable IPv6 address.
+
+## 1.9.3-beta5 (2026-12-24)
+
+## What's new
+
+- **Bottom bar aligned with the vertical bar and MG4Radio**: the horizontal bottom bar now uses the same order (**Home, Vehicle, Energy, Climate, Phone, Android Auto / CarPlay, Settings**) and the same neutral projection icon for both Android Auto and CarPlay (another third-party app keeps its icon in greyscale).
+
+## 1.9.3-beta4 (2026-12-23)
+
+## What's new
+
+- **Update all apps in one tap**: in *Settings › System › Updates*, a new *Update all* button appears when 2 or more installed apps have an update available. It updates them sequentially in strict order (**MG4Radio → MG4Link → MG4Dash** last) and stops before MG4Dash if an earlier app fails.
+- **Fewer GitHub checks & clearer limit message**: recent update checks are cached (10 min automatically, 2 min on manual check), MG4Link's latest known version is remembered, and GitHub rate-limit messages now advise waiting a few minutes before trying again.
+- **Steering wheel controls after MG4Radio updates (A9 firmwares)**: on SWI69/131/132/173, MG4Dash now restarts the stock launcher service in the background after updating MG4Radio so steering wheel keys reconnect without restarting the head unit.
+
+## 1.9.3-beta3 (2026-12-23)
+
+## What's new
+
+- **Stop charging button on older A9 firmwares** (#260): the *Stop charging* button now shows whenever the car reports an active charge (AC or DC fast charging), even on firmwares that do not expose the charge switch state (such as SWI69 R21 and SWI131 R05).
+- **Direct touches for App and Web app cards** (#259): new *Direct touches* option (off by default) in edit mode (pinch the home screen with two fingers) when the card is alone in its place. Touches go straight to the app or map without needing a wake tap first; long press still opens the card menu.
+- **Steering wheel climate pop-up** (#255): MG4Dash now takes over straight away on known firmwares without waiting for a first move of the right joystick.
+
 ## 1.9.3-beta2 (2026-12-22)
 
 ## What's new

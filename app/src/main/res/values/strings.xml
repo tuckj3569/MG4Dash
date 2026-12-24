@@ -480,8 +480,8 @@
     <string name="st_update_checking">Checking…</string>
     <string name="st_update_error">Could not reach GitHub or download the update.</string>
     <string name="st_update_no_internet">No internet access: the head unit cannot reach any server (Wi-Fi or mobile data).</string>
-    <string name="st_update_rate_limited">GitHub limits update checks from this connection. Try again after %1$s.</string>
-    <string name="st_update_rate_limited_later">GitHub limits update checks from this connection. Try again later or over another connection.</string>
+    <string name="st_update_rate_limited">GitHub limits update checks from this connection. Wait a few minutes and try again after %1$s.</string>
+    <string name="st_update_rate_limited_later">GitHub limits update checks from this connection. Wait a few minutes and try again, or use another connection.</string>
     <string name="st_update_clock">Secure connection to GitHub refused: check the car\'s date and time.</string>
     <string name="st_update_busy">An update is already in progress…</string>
     <string name="upd_data_warning">This update downloads %1$s MB of data: better on Wi-Fi from a phone hotspot, or over USB if possible.</string>
@@ -1755,6 +1755,8 @@
     <string name="wc_wake_label">Page awake after a touch</string>
     <string name="wc_conn">Connection bar</string>
     <string name="wc_double_tap_short">Double tap</string>
+    <string name="wc_direct_touch">Direct touches</string>
+    <string name="wc_direct_touch_alone">Keep only this card in this place for direct touches</string>
     <string name="st_lang_formats">Language and formats</string>
     <string name="st_lang_formats_desc">Language, units, tyre pressure and clock</string>
     <string name="st_language">Language</string>
@@ -2109,4 +2111,11 @@
     <string name="cluster_charge_done">Complete</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="st_upd_all_count">Update all (%1$d)</string>
+    <string name="st_upd_all_title">Update %1$d apps</string>
+    <string name="st_upd_all_dash_note">(restarts the screen)</string>
+    <string name="st_upd_all_size">Total download: %1$s MB. Better on Wi-Fi from a phone hotspot.</string>
+    <string name="st_upd_all_progress">%1$d/%2$d · %3$s · %4$s</string>
+    <string name="st_upd_all_done">All apps updated.</string>
+    <string name="st_upd_all_failed">%1$s failed: %2$s (sequence stopped)</string>
 </resources>

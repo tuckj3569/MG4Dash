@@ -480,8 +480,8 @@
     <string name="st_update_checking">Kontrola…</string>
     <string name="st_update_error">Nelze se připojit ke GitHubu nebo stáhnout aktualizaci.</string>
     <string name="st_update_no_internet">Žádný přístup k internetu: rádio se nedostane k žádnému serveru (Wi-Fi ani mobilní data).</string>
-    <string name="st_update_rate_limited">GitHub omezuje kontroly aktualizací z tohoto připojení. Zkuste to znovu po %1$s.</string>
-    <string name="st_update_rate_limited_later">GitHub omezuje kontroly aktualizací z tohoto připojení. Zkuste to později nebo přes jiné připojení.</string>
+    <string name="st_update_rate_limited">GitHub omezuje kontroly aktualizací z tohoto připojení. Počkejte několik minut a zkuste to znovu po %1$s.</string>
+    <string name="st_update_rate_limited_later">GitHub omezuje kontroly aktualizací z tohoto připojení. Počkejte několik minut a zkuste to znovu, nebo použijte jiné připojení.</string>
     <string name="st_update_clock">Zabezpečené připojení ke GitHubu odmítnuto: zkontrolujte datum a čas vozu.</string>
     <string name="st_update_busy">Aktualizace již probíhá…</string>
     <string name="upd_data_warning">Tato aktualizace stáhne %1$s MB dat: lépe přes Wi-Fi z hotspotu telefonu, nebo pokud možno přes USB.</string>
@@ -1755,6 +1755,8 @@
     <string name="wc_wake_label">Stránka aktivní po dotyku</string>
     <string name="wc_conn">Lišta připojení</string>
     <string name="wc_double_tap_short">Dvojí klepnutí</string>
+    <string name="wc_direct_touch">Přímý dotyk</string>
+    <string name="wc_direct_touch_alone">Pro přímý dotyk nechte na tomto místě jen tuto kartu</string>
     <string name="st_lang_formats">Jazyk a formáty</string>
     <string name="st_lang_formats_desc">Jazyk, jednotky, tlak v pneumatikách a hodiny</string>
     <string name="st_language">Jazyk</string>
@@ -2109,4 +2111,11 @@
     <string name="cluster_charge_done">Dokončeno</string>
     <string name="cluster_dur_hm">%1$dh %2$dm</string>
     <string name="cluster_dur_m">%1$d min</string>
+    <string name="st_upd_all_count">Aktualizovat vše (%1$d)</string>
+    <string name="st_upd_all_title">Aktualizovat %1$d aplikací</string>
+    <string name="st_upd_all_dash_note">(restartuje obrazovku)</string>
+    <string name="st_upd_all_size">Celkové stažení: %1$s MB. Lépe přes Wi-Fi z hotspotu telefonu.</string>
+    <string name="st_upd_all_progress">%1$d/%2$d · %3$s · %4$s</string>
+    <string name="st_upd_all_done">Všechny aplikace aktualizovány.</string>
+    <string name="st_upd_all_failed">%1$s selhalo: %2$s (postup zastaven)</string>
 </resources>

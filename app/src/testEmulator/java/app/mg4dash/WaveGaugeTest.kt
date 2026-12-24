@@ -98,16 +98,21 @@ class WaveGaugeTest {
     private fun green(p: Int) = (p shr 8 and 255) - (p shr 16 and 255) > 90 && (p shr 8 and 255) > (p and 255) + 30
     /** How much of the circle at [out] of the radius is of the colour [on], over the angles [from] to [to], clockwise from the top. */
     private fun Bitmap.around(out: Float, from: Int, to: Int, on: (Int) -> Boolean): Int {
-        val r = width * 0.462f * out
+        val r = width * WaveDial.RADIUS * out
         return (from until to).count { a -> val x = Math.toRadians(a - 90.0); (-2..2).any { k -> on(getPixel((width / 2 + (r + k) * Math.cos(x)).toInt().coerceIn(0, width - 1), (height / 2 + (r + k) * Math.sin(x)).toInt().coerceIn(0, height - 1))) } }
     }
 
-    /** The arc goes clockwise from the top for the power and the other way for the regeneration, as far as the power says. */
-    @Test fun theArcGoesBothWays() {
-        val v = view()
-        for (kw in listOf(20f, 85f, 160f)) { val b = v.at(kw); val end = (kw * WaveDial.degrees(scale)).toInt(); assertTrue("$kw", b.around(WaveDial.ARC, 3, end - 2, ::blue) > (end - 5) * 0.95); assertEquals("$kw", 0, b.around(WaveDial.ARC, end + 6, 354, ::blue)) }
-        for (kw in listOf(-15f, -48f)) { val b = v.at(kw); val end = (-kw * WaveDial.degrees(scale)).toInt(); assertTrue("$kw", b.around(WaveDial.ARC, 360 - end + 2, 357, ::green) > (end - 5) * 0.95); assertEquals("$kw", 0, b.around(WaveDial.ARC, 6, 360 - end - 6, ::green)) }
-        assertEquals("nothing at rest", 0, v.at(0f).let { it.around(WaveDial.ARC, 0, 360, ::blue) + it.around(WaveDial.ARC, 0, 360, ::green) })
+    /** The waves are the loop: inside the gauge at their highest, with no bar and no marks on the edge, nor between them and the figures. */
+    @Test fun nothingAroundTheWaves() {
+        assertTrue(WaveDial.BASE + WaveDial.WAVE_HEIGHT < 1f)
+        val v = view(); val calm = WaveDial.WAVE_HEIGHT * WaveMotion.IDLE_HEIGHT
+        for (kw in listOf(0f, 20f, 160f, -15f, -48f)) {
+            val b = v.at(kw); val most = maxOf(WaveDial.WAVE_HEIGHT * WaveMotion.heightAt(kw, scale), calm) + 0.04f
+            for (out in listOf(WaveDial.BASE + most, 1.02f, WaveDial.BASE - most)) assertEquals("$kw at $out", 0, b.around(out, 0, 360) { p -> blue(p) || green(p) })
+            // All around, whatever the power
+            val on: (Int) -> Boolean = if (kw < 0f) ::green else if (kw > scale.peakKw) { p -> (p shr 16 and 255) - (p shr 8 and 255) > 90 } else ::blue; val band = (-20..20).map { WaveDial.BASE + it * WaveDial.WAVE_HEIGHT / 20f }
+            if (kw != 0f) assertTrue("$kw", (0 until 360).count { a -> band.any { b.around(it, a, a + 1, on) > 0 } } > 350)
+        }
     }
 
     /** Two waves, both always there, crossing on the same circle; the blue one turns clockwise and the green one the other way. */
@@ -119,7 +124,7 @@ class WaveGaugeTest {
             val step = 360f / crests; val outer = (0 until 360).filter { a -> b.around(WaveDial.BASE + WaveDial.WAVE_HEIGHT * 0.8f, a, a + 1, on) > 0 }
             val x = outer.map { Math.toRadians((it / step * 360.0)) }; return ((Math.toDegrees(Math.atan2(x.sumOf(Math::sin), x.sumOf(Math::cos))) + 360) % 360 / 360).toFloat()
         }
-        for ((kw, on, way) in listOf(Triple(168f, ::blue, 1), Triple(-49f, ::green, -1))) {
+        for ((kw, on, way) in listOf(Triple(95f, ::blue, 1), Triple(-49f, ::green, -1))) {
             fun turned(t: Float) = crest(v.at(kw) { m -> repeat((t * 50).toInt()) { m.step(kw, 0.02f, scale) } }, if (way > 0) WaveDial.CRESTS else WaveDial.REGEN_CRESTS, on)
             val from = turned(0f); val to = turned(0.4f); val by = ((to - from) * way + 1f) % 1f
             assertEquals("$kw: $from to $to", 0.4f * WaveMotion.CRUISE_HZ, by, 0.06f)
@@ -131,13 +136,26 @@ class WaveGaugeTest {
         }
     }
 
-    /** Blue and green in every drive mode, and two colours far enough apart in each theme. */
-    @Test fun twoColoursToTellApart() {
-        for (c in ColourTheme.entries) {
-            val look = GaugeLook().with(c); val t = look.theme(Gauge.WAVES, 3)
-            for (m in listOf(2, 4, 6, 7, null)) assertEquals("$c $m", t, look.theme(Gauge.WAVES, m))
-            assertTrue("$c", listOf(16, 8, 0).sumOf { abs((t.cruise shr it and 255) - (t.regen shr it and 255)) } > 100)
+    /** The colours of the other gauges, in every theme and drive mode; only where the power's would be the regeneration's, another of the theme. */
+    @Test fun theOthersColours() {
+        fun apart(a: Int, b: Int) = listOf(16, 8, 0).sumOf { abs((a shr it and 255) - (b shr it and 255)) }
+        var same = 0
+        for (c in ColourTheme.entries) for (m in listOf(2, 3, 4, 6, 7, null)) {
+            val look = GaugeLook().with(c); val t = look.theme(Gauge.WAVES, m); val orb = look.theme(Gauge.ORB, m)
+            assertEquals("$c $m", orb.regen, t.regen); assertEquals("$c $m", orb.redline, t.redline); assertTrue("$c $m", apart(t.cruise, t.regen) > 90)
+            if (apart(orb.cruise, orb.regen) > 90) { assertEquals("$c $m", orb.cruise, t.cruise); same++ }
         }
-        val b = GaugeLook().theme(Gauge.WAVES, 2); assertTrue(blue(b.cruise)); assertTrue(green(b.regen))
+        assertEquals("all but Eco in four themes, and Normal in Emerald", 24, same)
+    }
+
+    /** Red near the peak as the others, the power's wave only, and no longer once the power is gone. */
+    @Test fun redNearThePeak() {
+        fun red(p: Int) = (p shr 16 and 255) - (p shr 8 and 255) > 90 && (p shr 16 and 255) > (p and 255) + 60
+        for (cluster in listOf(false, true)) {
+            val v = view(cluster); val band = (-20..20).map { WaveDial.BASE + it * WaveDial.WAVE_HEIGHT / 20f }
+            fun seen(kw: Float, on: (Int) -> Boolean) = v.at(kw).let { b -> (0 until 360).count { a -> band.any { b.around(it, a, a + 1, on) > 0 } } }
+            assertTrue(seen(scale.peakKw, ::red) > 340); assertEquals(0, seen(scale.peakKw, ::blue))
+            for (kw in listOf(0f, 60f, -48f)) assertEquals("$kw", 0, seen(kw, ::red))
+        }
     }
 }

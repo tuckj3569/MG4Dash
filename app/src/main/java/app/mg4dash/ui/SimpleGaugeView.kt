@@ -15,21 +15,19 @@ import app.mg4dash.cluster.ClusterTyre
 import app.mg4dash.cluster.ClusterTyreAlert
 import app.mg4dash.system.Units
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** What a gauge shows: the power on a dial, or one value on a simple gauge. [id] was saved by earlier versions: never changed. */
 enum class GaugeKind(val id: Int, val titleRes: Int) {
     DIAL(0, R.string.sg_title),
-    POWER(1, R.string.wc_power),
     CONSUMPTION(2, R.string.wc_consumption),
     BATTERY(3, R.string.vh_battery),
+    /** Not one to choose: for the cluster to show by itself. */
     TYRES(4, R.string.cluster_gauge_tyres),
     // The drive's energy ([EnergyGauges])
     HISTORY(5, R.string.chg_history),
-    ENERGY(6, R.string.wc_energy),
     LIVE(7, R.string.sg_t_live),
-    TRIP(8, R.string.cluster_lbl_trip);
+    ORB(9, R.string.sg_t_orb);
 
     companion object { fun of(id: Int): GaugeKind = entries.firstOrNull { it.id == id } ?: DIAL }
 }
@@ -45,59 +43,50 @@ class SimpleGaugeView(context: Context, private val cluster: Boolean = false) : 
     internal val page = if (cluster) ClusterGaugeView.CLUSTER_BG else Themes.color(context, R.color.bg_bottom)
     private var asked: DriftGaugeThemes.ResolvedTheme? = null
     private val edges = EdgeFade()
-    var kind = GaugeKind.POWER; set(v) { if (field != v) { field = v; energy.reset(); describe(); invalidate() } }
-    var theme = DriftGaugeThemes.onPage(GaugeLook().theme(Gauge.POWER, null), page); set(v) { if (asked != v) { asked = v; field = DriftGaugeThemes.onPage(v, page); back = null; invalidate() } }
+    var kind = GaugeKind.CONSUMPTION; set(v) { if (field != v) { field = v; energy.reset(); describe(); invalidate() } }
+    var theme = DriftGaugeThemes.onPage(GaugeLook().theme(Gauge.CONSUMPTION, null), page); set(v) { if (asked != v) { asked = v; field = DriftGaugeThemes.onPage(v, page); back = null; invalidate() } }
     var snapshot = ClusterSnapshot(); set(v) { if (field != v) { field = v; describe(); invalidate() } }
-    /** The most power of this car, for the arc. */
-    var maxKw = 150f; set(v) { field = v.coerceAtLeast(50f); invalidate() }
 
     internal val d = if (cluster) 1f else resources.displayMetrics.density
-    private val sp = if (cluster) 1f else resources.displayMetrics.scaledDensity
+    internal val sp = if (cluster) 1f else resources.displayMetrics.scaledDensity
     internal val locale: Locale get() = resources.configuration.locales[0]
     internal val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     internal val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { fontFeatureSettings = "tnum" }
     internal val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    internal val narrow = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
     private val regular = Typeface.create("sans-serif", Typeface.NORMAL)
     private val r = RectF()
     private var back: LinearGradient? = null
     private val energy = EnergyGauges(this)
+    private val strip = GaugeStrip(context, d, sp)
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES; describe() }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { back = null }
 
-    /** The value, its unit, where the arc goes from and to (0 to 1), its colour, the two facts under it. */
-    private class Shown(val value: String, val unit: String, val from: Float, val to: Float, val colour: Int, val facts: List<Pair<String, String>>)
+    /** The value, its unit, where the arc goes to (0 to 1), its colour, the two facts under it. */
+    private class Shown(val value: String, val unit: String, val to: Float, val colour: Int, val facts: List<Pair<String, String>>)
 
     internal fun text(res: Int) = context.getString(res)
     internal fun power(kw: Float?): Pair<String, String> = (if (kw == null) "—" else minus(kw) + DriftGaugeMath.formatKw(kw, locale)) to text(R.string.sg_unit_kw)
     /** The regeneration, as a negative power. */
     private fun minus(kw: Float) = if (kw < -0.05f) "−" else ""
     internal fun cons(per100: Float?) = DriftGaugeMath.formatConsNumber(per100, snapshot.miles, locale)
-    private fun percent() = snapshot.socPercent?.let { "${it.roundToInt()} %" } ?: "—"
 
     private fun shown(): Shown {
-        val s = snapshot; val kw = s.powerKw
+        val s = snapshot
         return when (kind) {
             GaugeKind.CONSUMPTION -> {
                 val c = s.consPer100
                 val to = c?.let { (it / CONS_FULL).coerceIn(0f, 1f) } ?: 0f
-                Shown(cons(c), Units.consUnit(context), 0f, to, when { c == null || c < 20f -> theme.cruise; c < 28f -> theme.boost; else -> theme.redline },
-                    listOf(text(R.string.cluster_lbl_trip) to cons(s.tripAvgPer100), text(R.string.wc_power) to power(kw).let { "${it.first} ${it.second}" }))
-            }
-            GaugeKind.BATTERY -> {
-                val soc = s.socPercent
-                Shown(soc?.roundToInt()?.toString() ?: "—", "%", 0f, ((soc ?: 0f) / 100f).coerceIn(0f, 1f), when { soc == null || soc > 20f -> theme.regen; soc > 10f -> theme.boost; else -> theme.redline },
-                    listOf(text(R.string.cluster_lbl_range) to (s.rangeKm?.let { "${Units.dist(context, it.toFloat()).roundToInt()} ${Units.distUnit(context)}" } ?: "—"),
-                        "12 V" to (s.battery12V?.let { String.format(locale, "%.1f V", it) } ?: "—")))
+                Shown(cons(c), Units.consUnit(context), to, when { c == null || c < 20f -> theme.cruise; c < 28f -> theme.boost; else -> theme.redline },
+                    listOf(text(R.string.cluster_lbl_trip) to cons(s.tripAvgPer100), text(R.string.wc_power) to power(s.powerKw).let { "${it.first} ${it.second}" }))
             }
             else -> {
-                val (v, u) = power(kw)
-                val to = when { kw == null -> ZERO; kw < 0f -> ZERO * (1f - (abs(kw) / REGEN_FULL).coerceAtMost(1f)); else -> ZERO + (1f - ZERO) * (kw / maxKw).coerceAtMost(1f) }
-                Shown(v, u, ZERO, to, when { kw == null || kw < 0f -> theme.regen; kw > maxKw * 0.8f -> theme.redline; kw > maxKw * 0.45f -> theme.boost; else -> theme.cruise },
-                    listOf(text(R.string.wc_consumption) to cons(s.consPer100), text(R.string.vh_battery) to percent()))
+                val soc = s.socPercent
+                Shown(soc?.roundToInt()?.toString() ?: "—", "%", ((soc ?: 0f) / 100f).coerceIn(0f, 1f), when { soc == null || soc > 20f -> theme.regen; soc > 10f -> theme.boost; else -> theme.redline },
+                    listOf(text(R.string.cluster_lbl_range) to (s.rangeKm?.let { "${Units.dist(context, it.toFloat()).roundToInt()} ${Units.distUnit(context)}" } ?: "—"),
+                        "12 V" to (s.battery12V?.let { String.format(locale, "%.1f V", it) } ?: "—")))
             }
         }
     }
@@ -110,9 +99,6 @@ class SimpleGaugeView(context: Context, private val cluster: Boolean = false) : 
         while (shownText.length > 2 && words.measureText(shownText) > room) shownText = shownText.dropLast(2).trimEnd() + "…"
         c.drawText(shownText, x, y, words)
     }
-
-    /** How wide [t] is at [size] sp. */
-    internal fun wide(t: String, size: Float, face: Typeface): Float { words.typeface = face; words.textSize = size * sp; return words.measureText(t) }
 
     override fun onDraw(c: Canvas) {
         if (cluster) {
@@ -130,10 +116,11 @@ class SimpleGaugeView(context: Context, private val cluster: Boolean = false) : 
         gauge(c, w, h)
     }
 
-    private fun gauge(c: Canvas, w: Float, h: Float) = when {
-        kind == GaugeKind.TYRES -> tyres(c, w, h)
-        kind.id >= GaugeKind.HISTORY.id -> energy.draw(c, w, h)
-        else -> arc(c, w, h, shown())
+    private fun gauge(c: Canvas, w: Float, h: Float) {
+        if (kind == GaugeKind.TYRES) return tyres(c, w, h)
+        val free = h - GaugeStrip.room(theme, cluster, d)
+        if (kind.id >= GaugeKind.HISTORY.id) energy.draw(c, w, free) else arc(c, w, free, shown())
+        if (free < h) strip.draw(c, w, free + GaugeStrip.above(d), h - GaugeStrip.under(cluster, d), snapshot.energy, energy.kw ?: snapshot.powerKw, theme, still = !isAttachedToWindow)
     }
 
     private fun arc(c: Canvas, w: Float, h: Float, s: Shown) {
@@ -145,13 +132,7 @@ class SimpleGaugeView(context: Context, private val cluster: Boolean = false) : 
         r.set(cx - radius, cy - radius, cx + radius, cy + radius)
         line.strokeWidth = thick; line.color = theme.trackOff
         c.drawArc(r, START, SWEEP, false, line)
-        val a = minOf(s.from, s.to); val b = maxOf(s.from, s.to)
-        if (b - a > 0.004f) { line.color = s.colour; c.drawArc(r, START + SWEEP * a, SWEEP * (b - a), false, line) }
-        if (s.from > 0f) {   // where the power turns into regeneration
-            c.save(); c.rotate(START + SWEEP * s.from, cx, cy)
-            line.strokeWidth = 4 * d; line.color = theme.tickMajor
-            c.drawLine(cx + radius - thick * 0.75f, cy, cx + radius + thick * 0.75f, cy, line); c.restore()
-        }
+        if (s.to > 0.004f) { line.color = s.colour; c.drawArc(r, START, SWEEP * s.to, false, line) }
         val size = (radius * 0.72f / sp).coerceIn(34f, 110f)
         val room = (radius - thick) * 1.75f
         write(c, s.value, cx, cy + size * sp * 0.22f, size, theme.textHero, room, face = medium)
@@ -172,14 +153,14 @@ class SimpleGaugeView(context: Context, private val cluster: Boolean = false) : 
     }
 
     /** One of four values, in its quarter [i]: its name, the value as large as it can be, and [under] it its unit; framed for an [alert]. */
-    internal fun quarter(c: Canvas, i: Int, w: Float, h: Float, name: String, value: String, under: String, colour: Int, alert: Boolean = false, most: Float = 72f) {
+    private fun quarter(c: Canvas, i: Int, w: Float, h: Float, name: String, value: String, under: String, colour: Int, alert: Boolean) {
         val top = 14 * d; val gap = 10 * d; val side = 14 * d
         val cw = (w - 2 * side - gap) / 2; val ch = (h - top - side - gap) / 2
         val left = side + (i % 2) * (cw + gap); val y = top + (i / 2) * (ch + gap)
         r.set(left, y, left + cw, y + ch)
         if (alert) { line.strokeWidth = 3 * d; line.color = theme.redline; c.drawRoundRect(r, 14 * d, 14 * d, line) }
         val cx = r.centerX(); val room = cw - (if (cluster) 4 else 20) * d
-        val size = ((ch - 74 * d) / sp).coerceIn(26f, most)
+        val size = ((ch - 74 * d) / sp).coerceIn(26f, 72f)
         // The three lines in the middle of their quarter
         val first = y + ((ch - (74 * d + size * sp * 0.82f)) / 2).coerceAtLeast(0f)
         write(c, name, cx, first + 28 * d, 20f, theme.textSub, room)

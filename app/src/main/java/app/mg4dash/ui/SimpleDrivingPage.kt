@@ -15,12 +15,13 @@ import app.mg4dash.car.CarBridge
 import app.mg4dash.car.CarProps
 import app.mg4dash.car.VehicleState
 import app.mg4dash.cluster.ClusterHardware
+import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.energy.EnergyMonitor
 import app.mg4dash.energy.InstantCons
+import app.mg4dash.energy.PowerTrace
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
 import app.mg4dash.ui.DriftGaugeMath.PowerScale
-import app.mg4dash.ui.DriftGaugeMath.VoltageRange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -98,8 +99,6 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
         for (v in listOfNotNull(tyres, gauge, simple)) v.visibility = if (v === seen) View.VISIBLE else View.GONE
         if (kind != GaugeKind.DIAL) simple.kind = kind
         gauge.powerScale = PowerScale.of(prefs)
-        gauge.voltageRange = VoltageRange.forModel(prefs.batteryModel)
-        simple.maxKw = gauge.powerScale.peakKw
         render(animate = false)
         pushCurrentTelemetry()
     }
@@ -139,8 +138,8 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
     }
 
     private var lastKw: Float? = null
-    private var lastVolts: Float? = null
     private var lastAmps: Float? = null
+    private var energyAt = -SIMPLE_POLL_MS
 
     /** A simple gauge reads what the 7" cluster's does. */
     private suspend fun pollSimpleOnce() {
@@ -185,8 +184,14 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
         }
 
         lastKw = kw
-        lastVolts = volts
         lastAmps = amps
+        // As often as the simple gauges
+        val now = SystemClock.elapsedRealtime()
+        if (kw != null && !plugged && !madeUp) PowerTrace.seen(now, kw)
+        if (gauge.targetTheme.under && now - energyAt >= SIMPLE_POLL_MS) {
+            energyAt = now
+            gauge.energy = if (madeUp) DriveEnergy.demo(now, DriftGaugeMath::demoKw) else DriveEnergy.read()
+        }
         pushCurrentTelemetry(plugged = plugged, charging = charging, speedKmh = InstantCons.speedNow())
     }
 
@@ -208,7 +213,6 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
         gauge.updateTelemetry(
             DriftGaugeTelemetry(
                 kw = lastKw,
-                volts = lastVolts,
                 amps = lastAmps,
                 consPer100 = instantVal ?: tripAvg,
                 tripAvgPer100 = tripAvg,

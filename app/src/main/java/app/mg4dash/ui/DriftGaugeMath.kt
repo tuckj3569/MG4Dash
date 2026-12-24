@@ -5,7 +5,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
-import kotlin.math.floor
 
 /**
  * Pure calibration, physics, zone, and formatting math for the Vehicle page's
@@ -70,30 +69,9 @@ object DriftGaugeMath {
         }
     }
 
-    /** The battery's voltage scale, by its chemistry (51 LFP, 64 and 77 NMC). */
-    data class VoltageRange(val minV: Float, val maxV: Float) {
-        fun widenFor(volts: Float): VoltageRange {
-            if (!volts.isFinite() || volts !in 100f..900f) return this
-            var lo = minV
-            var hi = maxV
-            if (volts < lo) lo = floor(volts / 10.0).toFloat() * 10f
-            if (volts > hi) hi = ceil(volts / 10.0).toFloat() * 10f
-            return if (lo == minV && hi == maxV) this else copy(minV = lo, maxV = hi)
-        }
-
-        companion object {
-            fun forModel(batteryModel: Int): VoltageRange = when (batteryModel) {
-                51 -> VoltageRange(minV = 300f, maxV = 380f)
-                77 -> VoltageRange(minV = 330f, maxV = 470f)
-                else -> VoltageRange(minV = 310f, maxV = 450f)
-            }
-        }
-    }
-
     /** Latest live electrical telemetry snapshot fed into the gauge view. */
     data class DriftGaugeTelemetry(
         val kw: Float? = null,
-        val volts: Float? = null,
         val amps: Float? = null,
         val consPer100: Float? = null,
         val tripAvgPer100: Float? = null,
@@ -113,20 +91,9 @@ object DriftGaugeMath {
     const val TAU_ATTACK = 0.085f
     const val TAU_RELEASE = 0.15f
     const val MIN_SETTLE_KW = 0.08f
-    const val MIN_SETTLE_V = 0.08f
     const val MIN_SETTLE_CONS = 0.08f
     private const val KM_PER_MI = 1.609344f
 
-
-    /** Maps consumption (kWh/100 km) into a 0..1 dial fraction (-15..40 kWh/100 km). */
-    fun consToFraction(per100: Float, miles: Boolean): Float {
-        return if (!miles) {
-            ((per100 + 15f) / 55f).coerceIn(0f, 1f)
-        } else {
-            val miPerKwh = if (per100 <= 0.5f) 8f else (100f / KM_PER_MI) / per100
-            (miPerKwh / 8f).coerceIn(0f, 1f)
-        }
-    }
 
     fun formatKw(kw: Float, locale: Locale = Locale.getDefault()): String {
         val a = abs(kw)
@@ -147,11 +114,6 @@ object DriftGaugeMath {
     /** The size of a power, without its sign. */
     fun formatPower(kw: Float?, locale: Locale = Locale.getDefault()): String = if (kw == null || !kw.isFinite()) "—" else formatKw(kw, locale)
 
-    fun formatVolts(volts: Float?, decimals: Int = 1, locale: Locale = Locale.getDefault()): String {
-        if (volts == null || !volts.isFinite()) return "—"
-        return String.format(locale, "%.${decimals}f", volts)
-    }
-
     fun formatConsNumber(per100: Float?, miles: Boolean, locale: Locale = Locale.getDefault()): String {
         if (per100 == null || !per100.isFinite()) return "—"
         return if (!miles) {
@@ -170,19 +132,15 @@ object DriftGaugeMath {
 class DriftGaugePhysics {
     var targetKw = 0f; private set
     var shownKw = 0f; private set
-    var targetVolts: Float? = null; private set
-    var shownVolts: Float? = null; private set
     var targetCons: Float? = null; private set
     var shownCons: Float? = null; private set
 
     var sessionPeakKw = 0f; private set
 
-    fun update(kw: Float?, volts: Float?, consPer100: Float?, plugged: Boolean = false, charging: Boolean = false) {
+    fun update(kw: Float?, consPer100: Float?, plugged: Boolean = false, charging: Boolean = false) {
         targetKw = DriftGaugeMath.shownKw(kw, plugged, charging)
         if (!plugged && !charging && targetKw > 0.5f && targetKw > sessionPeakKw) sessionPeakKw = targetKw
 
-        targetVolts = volts?.takeIf { it.isFinite() && it in 100f..900f }
-        if (shownVolts == null) shownVolts = targetVolts
 
         targetCons = consPer100?.takeIf { it.isFinite() }
         if (targetCons == null || shownCons == null) shownCons = targetCons
@@ -202,19 +160,6 @@ class DriftGaugePhysics {
             shownKw = targetKw
         }
 
-        val tv = targetVolts
-        val sv = shownVolts
-        if (tv != null && sv != null) {
-            val vd = tv - sv
-            if (abs(vd) > DriftGaugeMath.MIN_SETTLE_V) {
-                val tau = if (tv < sv) DriftGaugeMath.TAU_ATTACK else DriftGaugeMath.TAU_RELEASE
-                shownVolts = sv + vd * (1f - exp((-dt / tau).toDouble()).toFloat())
-                if (abs(tv - (shownVolts ?: tv)) <= DriftGaugeMath.MIN_SETTLE_V) shownVolts = tv else moving = true
-            } else {
-                shownVolts = tv
-            }
-        }
-
         val tc = targetCons
         val sc = shownCons
         if (tc != null && sc != null) {
@@ -231,11 +176,9 @@ class DriftGaugePhysics {
     }
 
     /** At once at these values (still pictures and tests). */
-    fun snap(kw: Float?, volts: Float?, consPer100: Float?, peakDrawKw: Float = 0f) {
+    fun snap(kw: Float?, consPer100: Float?, peakDrawKw: Float = 0f) {
         targetKw = kw?.takeIf { it.isFinite() } ?: 0f
         shownKw = targetKw
-        targetVolts = volts?.takeIf { it.isFinite() && it in 100f..900f }
-        shownVolts = targetVolts
         targetCons = consPer100?.takeIf { it.isFinite() }
         shownCons = targetCons
         sessionPeakKw = maxOf(peakDrawKw, targetKw)

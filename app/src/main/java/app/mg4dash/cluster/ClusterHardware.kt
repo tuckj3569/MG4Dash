@@ -6,6 +6,7 @@
  */
 package app.mg4dash.cluster
 
+import android.os.SystemClock
 import android.content.Context
 import android.content.Intent
 import android.hardware.display.DisplayManager
@@ -19,6 +20,7 @@ import app.mg4dash.energy.ChargeKind
 import app.mg4dash.energy.ChargeLog
 import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.energy.EnergyMonitor
+import app.mg4dash.energy.PowerTrace
 import app.mg4dash.energy.InstantCons
 import app.mg4dash.showroom.TyreStatus
 import app.mg4dash.system.Firmware
@@ -226,6 +228,7 @@ internal object ClusterHardware {
         }
         val targetPct = CarProps.targetSocPercent(CarProps.getInt(CarProps.CHRG_TRGT_SOC))
         val chargeDone = !isCharging && (pluggedAc || pluggedDc) && s.chargeStatus == 2
+        if (rawKw != null && !VehicleState.isPlugged(s.chargeStatus)) PowerTrace.seen(SystemClock.elapsedRealtime(), rawKw)
         // Now, else the drive's average
         val per100 = if (rawKw != null && speed != null && speed > 5f) rawKw / speed * 100f else trip.per100
 
@@ -254,7 +257,7 @@ internal object ClusterHardware {
             scale = DriftGaugeMath.PowerScale.of(prefs),
             consPer100 = per100,
             batteryModel = prefs.batteryModel,
-            energy = DriveEnergy.read(context, shownSoc),
+            energy = DriveEnergy.read(),
             driftTheme = spot.theme(s.driveMode),
         )
     }
@@ -289,7 +292,7 @@ internal object ClusterHardware {
             scale = DriftGaugeMath.PowerScale.of(prefs),
             consPer100 = (kw / 82f * 100f).coerceIn(-14f, 38f),
             batteryModel = prefs.batteryModel,
-            energy = DriveEnergy.demo(nowMs, s.batteryPercent?.toFloat() ?: 76f, prefs.batteryKwh, prefs.kwhPrice, DriftGaugeMath::demoKw),
+            energy = DriveEnergy.demo(nowMs, DriftGaugeMath::demoKw),
             driftTheme = spot.theme(mode),
         )
     }

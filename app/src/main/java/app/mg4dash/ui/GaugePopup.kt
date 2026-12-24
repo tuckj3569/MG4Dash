@@ -153,10 +153,10 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         if (g !in gauges) { gauges += g; first()?.let { spot(it).now = g } } else if (gauges.size > 1) gauges -= g
     }
 
-    /** Two dials and a theme. */
+    /** Two gauges, others while there are, and a theme. */
     private fun random() = change {
         turn(true)
-        val two = (Gauge.DIALS - gauges.toSet()).shuffled().take(2)
+        val two = ((Gauge.entries - gauges.toSet()).shuffled() + gauges.shuffled()).take(2)
         gauges = two
         for (p in GaugePlace.entries) spot(p).now = two[0]
         val t = (ColourTheme.entries - look.theme).random()
@@ -166,8 +166,8 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
     /** The colours of [g] alone. */
     private fun one(g: Gauge) {
         kept.part = Part.ONE; kept.gauge = g
-        // Seen on the page as well while they change, when it is one of those chosen
-        if (g in set.gauges && set.places.none { set.spot(it).now == g }) first()?.let { set.spot(it).now = g; ClusterOverlayController.nudge() }
+        // Seen on the page as well while they change, when it is one of those chosen; what the cluster is on stays the driver's
+        if (g in set.gauges && GaugePlace.TYRES in set.places) set.spot(GaugePlace.TYRES).now = g
         refresh()
     }
 
@@ -213,7 +213,12 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
 
     private fun gauges(into: LinearLayout) {
         val ticked = set.gauges
-        Gauge.entries.chunked(COLUMNS).forEachIndexed { i, five -> into.addView(row(6, five.map { g -> card(g, g in ticked) }, COLUMNS), k.lp(-1, 0, 1f, t = if (i > 0) 6 else 0)) }
+        // A row for each group, under its name
+        val groups = Gauge.entries.groupBy { it.group }; val columns = groups.values.maxOf { it.size }
+        for ((group, some) in groups) {
+            into.addView(k.text(s(group.nameRes), 20f).apply { typeface = narrow; maxLines = 1; gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false }, k.lp(-1, k.dp(26), l = 6, t = 2))
+            into.addView(row(6, some.map { g -> card(g, g in ticked) }, columns), k.lp(-1, 0, 1f, t = 2))
+        }
         into.addView(name(s(R.string.sg_hold)).apply { setTextColor(col(R.color.text_sub)) }, k.lp(-1, k.dp(26), t = 6))
     }
 
@@ -247,12 +252,19 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         grid(into, 6, Themes.accentDots(a).mapIndexed { i, c -> swatch(c, i == prefs.themeAccent, "${i + 1}") { change { prefs.themeAccent = i } } })
     }
 
-    /** [g] alone, as it is in each theme: the same as the others first, then one of its own. */
+    /** [g] alone, as it is in each theme: the same as the others first, then one of its own; and the small graph under it, with the drive's peak or not. */
     private fun themes(g: Gauge) {
         box.addView(title(s(g.nameRes), undoChip()) { if (kept.alone) close() else show(Part.GAUGES) }, k.lp(-1, k.dp(58)))
         val its = set.look.of(g, GaugePart.THEME)
         (listOf<ColourTheme?>(null) + ColourTheme.entries).map { t -> look(g, t, its == t?.id) }.chunked(3)
             .forEachIndexed { i, some -> box.addView(row(10, some), k.lp(-1, 0, 1f, t = 10)) }
+        val peak = set.look.peakOf(g)
+        box.addView(k.row().apply {
+            addView(k.text(s(R.string.sg_strip), 20f, R.color.text_sub).apply { typeface = narrow; maxLines = 1; gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false }, k.lp(0, -1, 1f, l = 6))
+            addView(chip(s(R.string.sg_peak_pin), peak) { change { look { withPeak(g, !peak) } } }.apply { typeface = narrow }, k.lp(k.dp(300), -1))
+        }, k.lp(-1, k.dp(54), t = 10))
+        val strip = set.look.stripOf(g)
+        line(54, 6, g.strips.map { p -> chip(s(p.nameRes), p == strip) { change { look { with(g, p) } } }.apply { typeface = narrow } })
     }
 
     private fun look(g: Gauge, t: ColourTheme?, on: Boolean): View = k.column().apply {
@@ -323,7 +335,6 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
     companion object {
         private const val WIDTH = 700
         private const val ROOMY_WIDTH = 1760
-        private const val COLUMNS = 7
         private const val SCRIM = 0x99000000.toInt()
         private const val EXTRA = "gauges"
 
@@ -415,10 +426,10 @@ internal class GaugePictures(private val a: Activity) {
             key.cluster -> tile.bind(key.gauge.onCluster, snap, animateMs = 0L)
             key.gauge.dial -> {
                 dial.powerScale = snap.scale
-                dial.setThemeForTest(key.theme)
-                dial.setSnapshotForTest(DriftGaugeTelemetry(kw = snap.powerKw, volts = snap.packVolts, amps = snap.packAmps, consPer100 = snap.consPer100, tripAvgPer100 = 15.4f, speedKmh = 80f))
+                dial.setThemeForTest(key.theme); dial.energy = snap.energy
+                dial.setSnapshotForTest(DriftGaugeTelemetry(kw = snap.powerKw, amps = snap.packAmps, consPer100 = snap.consPer100, tripAvgPer100 = 15.4f, speedKmh = 80f))
             }
-            else -> { simple.kind = key.gauge.kind; simple.theme = key.theme; simple.maxKw = snap.scale.peakKw; simple.snapshot = snap }
+            else -> { simple.kind = key.gauge.kind; simple.theme = key.theme; simple.snapshot = snap }
         }
         val scale = (if (key.large) LARGE_PX else PX) * a.resources.displayMetrics.density / maxOf(w, h)
         return Bitmap.createBitmap((w * scale).toInt(), (h * scale).toInt(), Bitmap.Config.ARGB_8888).also { b -> v.draw(Canvas(b).apply { scale(scale, scale) }) }

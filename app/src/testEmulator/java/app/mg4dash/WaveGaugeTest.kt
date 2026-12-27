@@ -82,16 +82,16 @@ class WaveGaugeTest {
         val m = at(5f); var was = m.power.height; m.drive(2f, each = { assertTrue(abs(m.power.height - was) < 0.06f); was = m.power.height }) { 160f }; assertEquals(WaveMotion.heightAt(160f, scale), was, 0.01f)
     }
 
-    /** Seen the same whatever the pace the frames come at: the cluster's and a slow screen's too. */
+    /** Seen the same whatever the pace the frames come at. */
     @Test fun theSameAtAnyPace() {
         val runs = listOf(60, 30, 15).map { fps -> at(10f).drive(1.5f, fps = fps, kw = ramp(10f, 120f, 0.8f)) }
         for (m in runs.drop(1)) { assertEquals(runs[0].power.hz, m.power.hz, 0.25f); assertEquals(runs[0].power.height, m.power.height, 0.03f) }
         val long = at(50f); long.step(50f, 30f, scale); assertTrue("after a pause, no jump", long.power.phase < 0.1f)
     }
 
-    private fun view(cluster: Boolean = false) = DriftPowerGaugeView(RuntimeEnvironment.getApplication(), cluster = cluster).apply { val side = View.MeasureSpec.makeMeasureSpec(if (cluster) 260 else 584, View.MeasureSpec.EXACTLY); measure(side, side); layout(0, 0, measuredWidth, measuredHeight) }
+    private fun view() = DriftPowerGaugeView(RuntimeEnvironment.getApplication()).apply { val side = View.MeasureSpec.makeMeasureSpec(584, View.MeasureSpec.EXACTLY); measure(side, side); layout(0, 0, 584, 584) }
     private fun DriftPowerGaugeView.at(kw: Float, look: GaugeLook = GaugeLook(), mode: Int = 3, move: (WaveMotion) -> Unit = {}): Bitmap {
-        setThemeForTest(look.theme(Gauge.WAVES, mode)); setSnapshotForTest(DriftGaugeTelemetry(kw = kw)); move(motion)
+        stillTheme(look.theme(Gauge.WAVES, mode)); stillAt(DriftGaugeTelemetry(kw = kw)); move(motion)
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xFF000000.toInt()); draw(Canvas(it)) }
     }
     private fun blue(p: Int) = (p and 255) - (p shr 16 and 255) > 90 && (p and 255) > (p shr 8 and 255) + 30
@@ -145,17 +145,15 @@ class WaveGaugeTest {
             assertEquals("$c $m", orb.regen, t.regen); assertEquals("$c $m", orb.redline, t.redline); assertTrue("$c $m", apart(t.cruise, t.regen) > 90)
             if (apart(orb.cruise, orb.regen) > 90) { assertEquals("$c $m", orb.cruise, t.cruise); same++ }
         }
-        assertEquals("all but Eco in four themes, and Normal in Emerald", 24, same)
+        assertEquals("all but Eco in Original", 29, same)
     }
 
     /** Red near the peak as the others, the power's wave only, and no longer once the power is gone. */
     @Test fun redNearThePeak() {
         fun red(p: Int) = (p shr 16 and 255) - (p shr 8 and 255) > 90 && (p shr 16 and 255) > (p and 255) + 60
-        for (cluster in listOf(false, true)) {
-            val v = view(cluster); val band = (-20..20).map { WaveDial.BASE + it * WaveDial.WAVE_HEIGHT / 20f }
-            fun seen(kw: Float, on: (Int) -> Boolean) = v.at(kw).let { b -> (0 until 360).count { a -> band.any { b.around(it, a, a + 1, on) > 0 } } }
-            assertTrue(seen(scale.peakKw, ::red) > 340); assertEquals(0, seen(scale.peakKw, ::blue))
-            for (kw in listOf(0f, 60f, -48f)) assertEquals("$kw", 0, seen(kw, ::red))
-        }
+        val v = view(); val band = (-20..20).map { WaveDial.BASE + it * WaveDial.WAVE_HEIGHT / 20f }
+        fun seen(kw: Float, on: (Int) -> Boolean) = v.at(kw).let { b -> (0 until 360).count { a -> band.any { b.around(it, a, a + 1, on) > 0 } } }
+        assertTrue(seen(scale.peakKw, ::red) > 340); assertEquals(0, seen(scale.peakKw, ::blue))
+        for (kw in listOf(0f, 60f, -48f)) assertEquals("$kw", 0, seen(kw, ::red))
     }
 }

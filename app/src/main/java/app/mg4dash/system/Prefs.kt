@@ -33,7 +33,10 @@ class Prefs(context: Context) {
         private val write: SharedPreferences.Editor.(String, T) -> SharedPreferences.Editor,
     ) : ReadWriteProperty<Prefs, T> {
         override fun getValue(thisRef: Prefs, property: KProperty<*>): T = thisRef.sp.read(key, default)
-        override fun setValue(thisRef: Prefs, property: KProperty<*>, value: T) = thisRef.sp.edit().write(key, value).apply()
+        override fun setValue(thisRef: Prefs, property: KProperty<*>, value: T) {
+            if (thisRef.sp.contains(key) && thisRef.sp.read(key, default) == value) return
+            thisRef.sp.edit().write(key, value).apply()
+        }
     }
     private fun bool(key: String, default: Boolean) = Pref(key, default, SharedPreferences::getBoolean, SharedPreferences.Editor::putBoolean)
     private fun int(key: String, default: Int) = Pref(key, default, SharedPreferences::getInt, SharedPreferences.Editor::putInt)
@@ -60,6 +63,8 @@ class Prefs(context: Context) {
 
     /** Vertical bar twice as wide, larger icons (#67). */
     var wideBar by bool("wide_bar", false)
+    /** Long press on dock/bar buttons (stock screens, app list, Android Auto choice). Off: instant switch on ACTION_DOWN. */
+    var dockLongPress by bool("dock_long_press", true)
 
     /** Map layout: without the widget titles (issue #6). */
     /** Consumption widget period: 0 = since the charge, 1 = current trip, 2 = last 1,000 km. */
@@ -126,6 +131,10 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("web_urls", org.json.JSONArray(v.filter { it.isNotBlank() }.distinct()).toString()).apply()
     /** A web page or an app in a card stays awake this long after its last touch, then rests (#98). */
     var webWakeSeconds by int("web_wake_s", 10)
+    /** App card takes touches straight away without resting first, when alone in its place (#259). */
+    var mapDirectTouch by bool("map_direct_touch", false)
+    /** Web app card takes touches straight away without resting first, when alone in its place (#259). */
+    var webDirectTouch by bool("web_direct_touch", false)
     /** Double tap on the web app (trial): false = the fixed full screen (as before), true = a window detached over home. */
     var webFloat by bool("web_float", false)
     /** The web app's window detached over home: it stays so after a rebuild or a new start. */
@@ -548,6 +557,7 @@ class Prefs(context: Context) {
     var phoneLayout by int("phone_layout", 0)
     var energyLayout by int("energy_layout", 0)
     var vehicleLayout by int("vehicle_layout", 0)
+    var radioLayout by int("radio_layout", 0)
 
     fun simpleLayout(choice: Int) = when (choice) { 1 -> true; 2 -> false; else -> homeStyle == 1 }
 
@@ -557,7 +567,7 @@ class Prefs(context: Context) {
     /** Simple home: show heated seats and steering wheel row on the climate card when equipped (default on). */
     var simpleHeating by bool("simple_heating", true)
 
-    /** Vehicle page, Simple: the tab each side was left on, opened again while there are gauges only. The gauges: [app.mg4dash.ui.GaugeSpot]. */
+    /** Vehicle page, Simple: the tab each side was left on, opened again while there are gauges only ([app.mg4dash.ui.GaugeSet]). */
     var simpleGaugeTabDriver by int("simple_gauge_tab_driver", 0)
     var simpleGaugeTabOther by int("simple_gauge_tab_other", 0)
 
@@ -650,8 +660,8 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("log_full", Log.fullByDefault(app.mg4dash.BuildConfig.VERSION_NAME))
         set(v) = sp.edit().putBoolean("log_full", v).apply()
 
-    // ── Standalone 7" instrument cluster gauges (Display #1, Navigation tile takeover) ──
-    /** The 7" cluster's Navigation tile shows the gauges chosen for it ([app.mg4dash.ui.GaugeSpot]). */
+    // ── The 7" instrument cluster ──
+    /** Its Navigation page shows the driver's gauges ([app.mg4dash.ui.GaugeSet]). */
     var clusterNavTakeover by bool("cluster_nav_takeover", false)
 
     val raw: SharedPreferences get() = sp

@@ -20,11 +20,11 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.graphics.ColorUtils
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import app.mg4dash.R
-import app.mg4dash.cluster.ClusterGaugeView
-import app.mg4dash.cluster.ClusterHardware
+import app.mg4dash.car.CarBridge
 import app.mg4dash.cluster.ClusterOverlayController
-import app.mg4dash.cluster.ClusterPolicy
 import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.settings.SettingsActivity
 import app.mg4dash.system.Prefs
@@ -33,21 +33,17 @@ import app.mg4dash.ui.DriftGaugeThemes.ResolvedTheme
 
 /**
  * The gauges' settings, in one window over the Settings: a gauge in a made-up drive on its left, as large as on the Vehicle page, and
- * beside it where they are, which ones, and a theme for them all; the app's own colour is chosen apart. A gauge held gets a theme of
- * its own, the same wherever it is seen. Held on the Vehicle page itself, it is chosen in a small one over the page's middle, the
- * page being the preview.
- * Part of the screen's own window, so that a change of the buttons' colour fades from one to the other with it.
+ * beside it which ones to have, and a theme for them all. A gauge held gets a theme of its own.
+ * Held on the Vehicle page itself, it is chosen in a small one over the page's middle, the page being the preview.
+ * Part of the screen's own window, so that it is still there when the screen is built again.
  */
 @SuppressLint("ViewConstructor")
 internal class GaugePopup private constructor(private val a: Activity) : FrameLayout(a) {
-    private enum class Part { GAUGES, HOME, ONE }
-
     /** What outlives the page, built again for another colour or another side. */
     private class Kept {
         val undo = ArrayDeque<GaugeSet.Saved>()
-        var part = Part.GAUGES
-        /** The gauge whose own theme is being chosen, and whether it was opened for them alone, on the page. */
-        var gauge = Gauge.ARC
+        /** The gauge whose own theme is being chosen, if one is, and whether it was opened for that alone, on the page. */
+        var one: Gauge? = null
         var alone = false
     }
 
@@ -55,9 +51,9 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
     private val set = GaugeSet(prefs)
     private val k = Kit(a)
     /** The page under the small one; null in the settings. */
-    private val page = (a as? VehicleActivity)?.simpleView
-    private val roomy = a !is VehicleActivity
-    /** Whether the Vehicle page has a Tyres tab for them: the cluster only otherwise. */
+    private val page = simpleVehicle(a)
+    private val roomy = a is SettingsActivity
+    /** Whether the Vehicle page has its layout with the Tyres tab, where they are. */
     private val sided = page != null || prefs.simpleLayout(prefs.vehicleLayout)
     private val pictures = GaugePictures(a)
     private val narrow = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
@@ -74,7 +70,14 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         addView(box, k.lp(0, -1, 1f))
     }
     private var live: SimpleDrivingPage? = null
-    private val back = object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = if (kept.part == Part.GAUGES || kept.alone) close() else show(kept.part) }
+    private val hostLifecycle = LifecycleEventObserver { _, event ->
+        when (event) {
+            Lifecycle.Event.ON_STOP -> live?.shown(false)
+            Lifecycle.Event.ON_START -> if (parent != null) live?.shown(true)
+            else -> Unit
+        }
+    }
+    private val back = object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = if (kept.one == null || kept.alone) close() else all() }
 
     private fun s(res: Int) = a.getString(res)
     private fun col(res: Int) = Themes.color(a, res)
@@ -85,6 +88,7 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         addView(window, LayoutParams(if (roomy) Rows.windowWidth(a, ROOMY_WIDTH) else k.dp(WIDTH), -1, Gravity.CENTER_HORIZONTAL).apply { topMargin = k.dp(8); bottomMargin = k.dp(8) })
         a.findViewById<ViewGroup>(android.R.id.content).addView(this, LayoutParams(-1, -1))
         (a as ComponentActivity).onBackPressedDispatcher.addCallback(a, back)
+        (a as ComponentActivity).lifecycle.addObserver(hostLifecycle)
         page?.preview(true) { render() }
         refresh()
     }
@@ -92,6 +96,8 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
     fun close() {
         if (parent == null) return
         kept = Kept()
+        (a as ComponentActivity).lifecycle.removeObserver(hostLifecycle)
+        live?.shown(false)
         back.remove()
         a.intent.removeExtra(EXTRA)
         page?.preview(false)
@@ -99,15 +105,23 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         (a as? SettingsActivity)?.refreshSummaries()
     }
 
+    override fun onDetachedFromWindow() {
+        (a as ComponentActivity).lifecycle.removeObserver(hostLifecycle)
+        live?.shown(false)
+        super.onDetachedFromWindow()
+    }
+
     /** The gauge beside the choices: the one just chosen, or the one whose colours are being chosen. */
     private fun live() {
         if (!roomy) return
-        val place = first() ?: GaugePlace.TYRES
-        if (live?.spot?.place != place) {
-            stage.removeAllViews()
-            live = SimpleDrivingPage(a, place).also { it.demo = true; it.flicked = { render() }; stage.addView(it, LayoutParams(-1, -1)); it.shown(true) }
+        val shown = live ?: SimpleDrivingPage(a).also {
+            live = it; it.demo = true; it.flicked = { render() }
+            // On this window, which is a card itself, its card has the outline of the ones beside it
+            it.card.background = outline(false, R.color.panel); it.card.elevation = 0f
+            stage.addView(it, LayoutParams(-1, -1))
+            if ((a as ComponentActivity).lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) it.shown(true)
         }
-        live?.apply { only = kept.gauge.takeIf { kept.part == Part.ONE }; refreshOptions() }
+        shown.only = kept.one; shown.refreshOptions()
     }
 
     /** The small one is over the page's middle, whichever side the bar is on. */
@@ -121,7 +135,7 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
 
     // ── What each touch does ──
 
-    /** [edit] shown everywhere at once and kept, with the way back. */
+    /** [edit] seen at once and kept, with the way back. */
     private fun change(edit: GaugeSet.() -> Unit) {
         val was = set.all
         set.edit()
@@ -130,52 +144,37 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         applied(was)
     }
 
+    /** What is chosen now, in place of [was]: on the 7" cluster too. */
     private fun applied(was: GaugeSet.Saved) {
-        val now = set.all
-        val cluster = GaugePlace.CLUSTER in now.places
-        if (cluster != GaugePlace.CLUSTER in was.places) ClusterOverlayController.setNavTakeover(a, cluster) else ClusterOverlayController.nudge()
+        if (set.cluster != was.cluster) ClusterOverlayController.setNavTakeover(a, set.cluster) else ClusterOverlayController.nudge()
         refresh()
-        if (was.home != now.home || !roomy && was.places - GaugePlace.CLUSTER != now.places - GaugePlace.CLUSTER) { Themes.publish(a); Themes.recreateSmooth(a) }
     }
 
     private fun undo() {
-        val now = set.all
+        val was = set.all
         set.all = kept.undo.removeLastOrNull() ?: return
-        applied(now)
+        applied(was)
     }
 
-    /** Where a gauge is brought to be seen: the Tyres tab when it has gauges, else the cluster. */
-    private fun first() = set.places.minByOrNull { if (!sided && it == GaugePlace.CLUSTER) -1 else it.ordinal }
-
-    /** One more gauge is seen at once, the other places keep theirs; the last one stays. */
+    /** One more gauge is seen at once; the last one stays. */
     private fun tick(g: Gauge) = change {
-        if (places.isEmpty()) turn(true)
-        if (g !in gauges) { gauges += g; first()?.let { spot(it).now = g } } else if (gauges.size > 1) gauges -= g
+        if (!on && !cluster) on = true
+        if (g !in gauges) { gauges += g; if (on) now = g else clusterNow = g } else if (gauges.size > 1) gauges -= g
     }
 
-    /** Two gauges, others while there are, and a theme. */
-    private fun random() = change {
-        turn(true)
-        val two = ((Gauge.entries - gauges.toSet()).shuffled() + gauges.shuffled()).take(2)
-        gauges = two
-        for (p in GaugePlace.entries) spot(p).now = two[0]
-        val t = (ColourTheme.entries - look.theme).random()
-        look { with(t) }
-    }
+    /** Another theme than the one it is in for [g], and for it alone. */
+    private fun random(g: Gauge) = change { look { with(g, (ColourTheme.entries - themeOf(g)).random()) } }
 
     /** The colours of [g] alone. */
     private fun one(g: Gauge) {
-        kept.part = Part.ONE; kept.gauge = g
-        // Seen on the page as well while they change, when it is one of those chosen; what the cluster is on stays the driver's
-        if (g in set.gauges && GaugePlace.TYRES in set.places) set.spot(GaugePlace.TYRES).now = g
+        kept.one = g
+        // Seen on the page as well while they change, when it is one of those chosen
+        if (set.on && g in set.gauges) set.now = g
         refresh()
     }
 
-    private fun show(part: Part) {
-        // Touched again: the gauges are back
-        kept.part = if (kept.part == part) Part.GAUGES else part
-        refresh()
-    }
+    /** The gauges are back. */
+    private fun all() { kept.one = null; refresh() }
 
     /** The page and the popup as chosen. */
     private fun refresh() {
@@ -188,28 +187,33 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
     private fun render() {
         live()
         box.removeAllViews()
-        if (kept.part == Part.ONE) { themes(kept.gauge); return }
+        kept.one?.let { return themes(it) }
         head()
         val middle = k.column()
-        // How to see them, in each place
-        for (said in listOf(if (sided) R.string.sg_where_tyres else R.string.sg_where_desc, R.string.sg_where_cluster))
-            box.addView(k.text(s(said), 20f, R.color.text_sub).apply { typeface = narrow; maxLines = 1; gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false }, k.lp(-1, k.dp(26), l = 6, t = 2))
+        // How to see them, on the page and on the cluster
+        for (said in listOf(if (sided) R.string.sg_where_tyres else R.string.sg_where_desc, R.string.sg_where_cluster)) box.addView(k.text(s(said), 20f, R.color.text_sub).apply { typeface = narrow; maxLines = 1; gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false }, k.lp(-1, k.dp(26), l = 6, t = 2))
         box.addView(middle, k.lp(-1, 0, 1f, t = 6))
-        if (kept.part == Part.GAUGES) gauges(middle) else home(middle)
+        gauges(middle)
         line(54, 6, ColourTheme.entries.map { theme(it) })
-        line(54, 6, listOf(pill(s(R.string.st_tab_home), listOf(Themes.accentDots(a).getOrElse(prefs.themeAccent) { Themes.select(a) }), kept.part == Part.HOME) { show(Part.HOME) },
-            chip(s(R.string.sr_random), false) { random() }, undoChip()))
     }
 
     private fun undoChip() = chip(s(R.string.sg_undo), false, enabled = kept.undo.isNotEmpty()) { undo() }
 
     private fun head() = box.addView(k.row().apply {
         addView(k.text(s(R.string.sg_gauges), 28f).apply { FitText.apply(this, 28f, 20f) }, k.lp(0, -2, 1f, l = 6, r = 8))
-        val on = set.places
-        for ((p, name) in NAMES) if (sided || p == GaugePlace.CLUSTER)
-            addView(chip(s(name), p in on) { change { places = if (p in on) on - p else on + p } }, k.lp(k.dp(136), -1, r = 6))
+        addView(undoChip(), k.lp(k.dp(136), -1, r = 6))
+        addView(chip(s(R.string.cluster_tile), set.cluster) { change { cluster = !cluster } }, k.lp(k.dp(136), -1, r = 6))
+        addView(switch(), k.lp(-2, -1))
         addView(Rows.closeButton(a) { close() }, k.lp(k.dp(58), k.dp(58), l = 6))
     }, k.lp(-1, k.dp(58)))
+
+    /** On the Vehicle page or not: the same as on their line in the settings. */
+    private fun switch() = FrameLayout(a).apply {
+        val sw = SwitchView(a).apply { on = set.on }
+        setPadding(k.dp(16), 0, k.dp(16), 0); Rows.touchable(this); contentDescription = s(R.string.sg_gauges)
+        addView(sw, LayoutParams(sw.layoutParams.width, sw.layoutParams.height, Gravity.CENTER))
+        setOnClickListener { change { on = !on } }
+    }
 
     private fun gauges(into: LinearLayout) {
         val ticked = set.gauges
@@ -236,25 +240,19 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         touchable(this, hold = { one(g) }) { tick(g) }
     }
 
-    private fun picture(g: Gauge, look: GaugeLook, large: Boolean) = ImageView(a).apply { scaleType = ImageView.ScaleType.FIT_CENTER; pictures.put(this, g, look, !sided, large) }
+    private fun picture(g: Gauge, look: GaugeLook, large: Boolean) = ImageView(a).apply { scaleType = ImageView.ScaleType.FIT_CENTER; pictures.put(this, g, look, large) }
 
-    /** A theme, shaded from the lit power's colour to the first accent. */
+    /** A theme, shaded from the lit power's colour to the first accent; the first one, whose accent is white, to the regeneration's. */
     private fun theme(t: ColourTheme): View {
         val look = GaugeLook().with(t)
-        return pill(s(t.nameRes), listOf(look.colourOf(GaugePart.NORMAL, Gauge.ARC), look.colourOf(GaugePart.NEEDLE_COLOUR, Gauge.ARC)), set.look.theme == t) { change { look { with(t) } } }
+        return pill(s(t.nameRes), listOf(look.colourOf(GaugePart.NORMAL, Gauge.ARC), look.colourOf(if (t == ColourTheme.ORIGINAL) GaugePart.REGEN else GaugePart.NEEDLE_COLOUR, Gauge.ARC)), set.look.theme == t) { change { look { with(t) } } }
     }
 
     private fun GaugeSet.look(edit: GaugeLook.() -> GaugeLook) { look = look.edit() }
 
-    /** The colours for the app's buttons. */
-    private fun home(into: LinearLayout) {
-        into.addView(title(s(R.string.st_theme_accent)) { show(Part.GAUGES) }, k.lp(-1, k.dp(52)))
-        grid(into, 6, Themes.accentDots(a).mapIndexed { i, c -> swatch(c, i == prefs.themeAccent, "${i + 1}") { change { prefs.themeAccent = i } } })
-    }
-
     /** [g] alone, as it is in each theme: the same as the others first, then one of its own; and the small graph under it, with the drive's peak or not. */
     private fun themes(g: Gauge) {
-        box.addView(title(s(g.nameRes), undoChip()) { if (kept.alone) close() else show(Part.GAUGES) }, k.lp(-1, k.dp(58)))
+        box.addView(title(s(g.nameRes), chip(s(R.string.sr_random), false) { random(g) }, undoChip()) { if (kept.alone) close() else all() }, k.lp(-1, k.dp(58)))
         val its = set.look.of(g, GaugePart.THEME)
         (listOf<ColourTheme?>(null) + ColourTheme.entries).map { t -> look(g, t, its == t?.id) }.chunked(3)
             .forEachIndexed { i, some -> box.addView(row(10, some), k.lp(-1, 0, 1f, t = 10)) }
@@ -276,18 +274,10 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         touchable(this) { change { look { with(g, t) } } }
     }
 
-    private fun title(said: String, beside: View? = null, done: () -> Unit) = k.row().apply {
+    private fun title(said: String, vararg beside: View, done: () -> Unit) = k.row().apply {
         addView(k.text(said, 24f).apply { FitText.apply(this, 24f, 20f) }, k.lp(0, -2, 1f, l = 6, r = 8))
-        beside?.let { addView(it, k.lp(k.dp(150), -1, r = 8)) }
-        addView(chip(s(R.string.tu_done), false, click = done), k.lp(k.dp(150), -1))
-    }
-
-    private fun grid(into: LinearLayout, columns: Int, cells: List<View>) = cells.chunked(columns).forEach { into.addView(row(8, it, columns), k.lp(-1, 0, 1f, t = 8)) }
-
-    private fun swatch(c: Int, on: Boolean, said: String, click: () -> Unit) = View(a).apply {
-        background = GradientDrawable().apply { setColor(c); corners(a, k.dp(14).toFloat()); setStroke(k.dp(if (on) 5 else 1), col(if (on) R.color.text_value else R.color.text_sub)) }
-        contentDescription = said; isSelected = on
-        touchable(this, click = click)
+        for (v in beside) addView(v, k.lp(k.dp(136), -1, r = 8))
+        addView(chip(s(R.string.tu_done), false, click = done), k.lp(k.dp(136), -1))
     }
 
     // ── What they are made of ──
@@ -310,8 +300,8 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         }
     }
 
-    private fun outline(on: Boolean) = GradientDrawable().apply {
-        setColor(col(if (on) R.color.panel_raised else R.color.button_idle)); corners(a, k.dp(14).toFloat())
+    private fun outline(on: Boolean, fill: Int = if (on) R.color.panel_raised else R.color.button_idle) = GradientDrawable().apply {
+        setColor(col(fill)); corners(a, k.dp(14).toFloat())
         // The outline says what is chosen, in every theme
         setStroke(k.dp(if (on) 3 else 1), if (on) Themes.select(a) else col(R.color.panel_border))
     }
@@ -338,8 +328,6 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         private const val SCRIM = 0x99000000.toInt()
         private const val EXTRA = "gauges"
 
-        private val NAMES = mapOf(GaugePlace.TYRES to R.string.flow_opt_tyres, GaugePlace.CLUSTER to R.string.cluster_tile)
-
         private var kept = Kept()
 
         /** The popup on [a], if it is open. */
@@ -353,9 +341,15 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
 
         private fun show(a: Activity) { a.intent.putExtra(EXTRA, true); attach(a) }
 
+        private fun simpleVehicle(a: Activity): app.mg4dash.pages.SimpleVehicle? = when (a) {
+            is VehicleActivity -> a.simpleView
+            is app.mg4dash.MainActivity -> a.simpleVehicle
+            else -> null
+        }
+
         /** The colours of [gauge], held: alone when it is on the page. */
         fun colours(a: Activity, gauge: Gauge) {
-            if (on(a) == null) { if (a !is VehicleActivity) return; kept = Kept().apply { alone = true; part = Part.ONE; this.gauge = gauge }; show(a) }
+            if (on(a) == null) { if (simpleVehicle(a) == null) return; kept = Kept().apply { alone = true; one = gauge }; show(a) }
             on(a)?.one(gauge)
         }
 
@@ -381,56 +375,39 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         /** The screen is built, or built again: the popup asked for, or that was there. */
         fun attach(a: Activity) { if (a.intent.hasExtra(EXTRA) && on(a) == null) GaugePopup(a).open() }
 
-        /** The gauges on, where they were, or off. */
-        fun turn(c: Context, on: Boolean) {
-            val set = GaugeSet(Prefs(c)); val was = set.spot(GaugePlace.CLUSTER).on
-            set.turn(on)
-            val now = set.spot(GaugePlace.CLUSTER).on
-            if (now != was) ClusterOverlayController.setNavTakeover(c, now)
-        }
-
-        /** For the line in the settings: the gauges, and where. */
-        fun summary(a: Activity): String {
-            val set = GaugeSet(Prefs(a)); val on = set.places
-            if (on.isEmpty()) return a.getString(R.string.sg_fx_off)
-            return NAMES.filter { it.key in on }.values.joinToString(", ") { a.getString(it) } +
-                " · " + set.gauges.joinToString(", ") { a.getString(it.nameRes) }
-        }
+        /** For their lines in the settings, the page's and the [cluster]'s: which ones, or that they are off. */
+        fun summary(a: Activity, cluster: Boolean = false): String = GaugeSet(Prefs(a)).let { set -> if (if (cluster) set.cluster else set.on) set.gauges.joinToString(", ") { a.getString(it.nameRes) } else a.getString(R.string.st_off) }
     }
 }
 
 /** Small pictures of the gauges, drawn once each by the gauges themselves, one after the other so that the screen stays quick. */
 internal class GaugePictures(private val a: Activity) {
-    private data class Key(val gauge: Gauge, val cluster: Boolean, val theme: ResolvedTheme, val large: Boolean)
+    private data class Key(val gauge: Gauge, val theme: ResolvedTheme, val large: Boolean)
 
     /** The last ones; those of colours tried and left go first. */
-    private val made = object : LinkedHashMap<Key, Bitmap>(64, 0.75f, true) { override fun removeEldestEntry(eldest: Map.Entry<Key, Bitmap>) = size > MOST }
+    private val made = object : LinkedHashMap<Key, Bitmap>(32, 0.75f, true) { override fun removeEldestEntry(eldest: Map.Entry<Key, Bitmap>) = size > MOST }
+    internal val cachedCount: Int get() = made.size
     private val pane = simplePaneSize(a)
     private val dial = DriftPowerGaugeView(a)
     private val simple = SimpleGaugeView(a)
-    private val tile = ClusterGaugeView(a)
 
-    fun put(into: ImageView, gauge: Gauge, look: GaugeLook, cluster: Boolean, large: Boolean) {
-        val key = Key(gauge, cluster, look.theme(gauge, app.mg4dash.car.CarBridge.state.value.driveMode), large)
+    fun put(into: ImageView, gauge: Gauge, look: GaugeLook, large: Boolean) {
+        val key = Key(gauge, look.theme(gauge, CarBridge.state.value.driveMode), large)
         into.tag = key
         made[key]?.let { into.setImageBitmap(it); return }
         a.window.decorView.post { if (into.tag == key) into.setImageBitmap(made.getOrPut(key) { draw(key) }) }
     }
 
     private fun draw(key: Key): Bitmap {
-        val snap = ClusterHardware.demoSnapshot(a, GaugeSpot(Prefs(a), GaugePlace.CLUSTER), SAMPLE_MS).let { it.copy(powerKw = KW, consPer100 = PER_100, energy = it.energy.copy(nowPer100 = PER_100), driftTheme = key.theme) }
-        val v: View = if (key.cluster) tile else if (key.gauge.dial) dial else simple
-        val w = if (key.cluster) ClusterPolicy.SIDE_PX else pane.first; val h = if (key.cluster) ClusterPolicy.SIDE_PX else pane.second
+        val snap = GaugeSnapshot.demo(a, SAMPLE_MS).let { it.copy(powerKw = KW, consPer100 = PER_100, energy = it.energy.copy(nowPer100 = PER_100)) }
+        val v: View = if (key.gauge.dial) dial else simple
+        val (w, h) = pane
         v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h)
-        when {
-            key.cluster -> tile.bind(key.gauge.onCluster, snap, animateMs = 0L)
-            key.gauge.dial -> {
-                dial.powerScale = snap.scale
-                dial.setThemeForTest(key.theme); dial.energy = snap.energy
-                dial.setSnapshotForTest(DriftGaugeTelemetry(kw = snap.powerKw, amps = snap.packAmps, consPer100 = snap.consPer100, tripAvgPer100 = 15.4f, speedKmh = 80f))
-            }
-            else -> { simple.kind = key.gauge.kind; simple.theme = key.theme; simple.snapshot = snap }
-        }
+        if (key.gauge.dial) {
+            dial.powerScale = snap.scale
+            dial.stillTheme(key.theme); dial.energy = snap.energy
+            dial.stillAt(DriftGaugeTelemetry(kw = KW, amps = AMPS, consPer100 = PER_100))
+        } else { simple.kind = key.gauge.kind; simple.theme = key.theme; simple.snapshot = snap }
         val scale = (if (key.large) LARGE_PX else PX) * a.resources.displayMetrics.density / maxOf(w, h)
         return Bitmap.createBitmap((w * scale).toInt(), (h * scale).toInt(), Bitmap.Config.ARGB_8888).also { b -> v.draw(Canvas(b).apply { scale(scale, scale) }) }
     }
@@ -438,8 +415,9 @@ internal class GaugePictures(private val a: Activity) {
     companion object {
         private const val PX = 180f
         private const val LARGE_PX = 300f
-        private const val MOST = 60
+        internal const val MOST = 24
         private const val KW = 64f
+        private const val AMPS = 165f
         private const val PER_100 = 16.2f
         private const val SAMPLE_MS = 4_000L
     }

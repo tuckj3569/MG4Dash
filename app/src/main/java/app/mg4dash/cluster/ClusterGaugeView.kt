@@ -65,33 +65,31 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
 
     private fun bindDial(s: ClusterSnapshot, still: Boolean) {
         if (trip != EnergyMonitor.tripSeq) { if (trip >= 0) dial.resetSessionPeaks(); trip = EnergyMonitor.tripSeq }
-        val theme = s.driftTheme ?: DriftGaugeThemes.design(DriftGaugeThemes.ModeLayout.NORMAL_ARC)
-        val asked = s.scale
+        val g = s.gauge
+        val theme = s.theme ?: DriftGaugeThemes.design(DriftGaugeThemes.ModeLayout.NORMAL_ARC)
+        val asked = g.scale
         if (still || asked != scales) { scales = asked; dial.powerScale = asked }
         val telemetry = DriftGaugeMath.DriftGaugeTelemetry(
-            kw = s.powerKw,
+            kw = g.powerKw,
             amps = s.packAmps,
-            consPer100 = s.consPer100 ?: s.tripAvgPer100,
-            tripAvgPer100 = s.tripAvgPer100,
-            plugged = s.charging || s.chargeDone,
-            charging = s.charging,
-            speedKmh = s.speedKmh,
+            consPer100 = g.consPer100 ?: g.tripAvgPer100,
+            plugged = g.charging || s.chargeDone,
+            charging = g.charging,
         )
-        dial.energy = s.energy
+        dial.energy = g.energy
         if (still) {
-            dial.setThemeForTest(theme)
-            dial.setSnapshotForTest(telemetry, peakDrawKw = (s.powerKw ?: 0f).coerceAtLeast(0f))
+            dial.stillTheme(theme)
+            dial.stillAt(telemetry, peakDrawKw = (g.powerKw ?: 0f).coerceAtLeast(0f))
         } else {
-            dial.staticForTest = false
             dial.setTheme(theme)
             dial.updateTelemetry(telemetry)
         }
     }
 
-    private fun bindSimple(kind: GaugeKind, to: ClusterSnapshot, ms: Long) {
-        val from = simple.snapshot
+    private fun bindSimple(kind: GaugeKind, snap: ClusterSnapshot, ms: Long) {
+        val from = simple.snapshot; val to = snap.gauge
         simple.kind = kind
-        to.driftTheme?.let { simple.theme = it }
+        snap.theme?.let { simple.theme = it }
         if (ms <= 0L) { simple.snapshot = to; return }
         fun mix(a: Float?, b: Float?, k: Float) = if (a == null || b == null) b else a + (b - a) * k
         glide = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -132,17 +130,18 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
 
     private fun drawCharge(c: Canvas, s: ClusterSnapshot) {
         line.color = TRACK; c.drawArc(arc, 145f, 250f, false, line)
-        val charged = ((s.socPercent ?: 0f) / 100f).coerceIn(0f, 1f)
+        val soc = s.gauge.socPercent; val kw = s.gauge.powerKw
+        val charged = ((soc ?: 0f) / 100f).coerceIn(0f, 1f)
         if (charged > 0.005f) { line.color = CHARGE; c.drawArc(arc, 145f, 250f * charged, false, line) }
         fun write(text: String, y: Float, size: Float, colour: Int, face: Typeface) { words.typeface = face; words.textSize = size; words.color = colour; c.drawText(text, 130f, y, words) }
         write(when {
-            s.socPercent == null -> "—"
-            s.socExact -> String.format(locale, "%.1f%%", s.socPercent)
-            else -> "${s.socPercent.roundToInt()}%"
+            soc == null -> "—"
+            s.socExact -> String.format(locale, "%.1f%%", soc)
+            else -> "${soc.roundToInt()}%"
         }, 134f, 38f, Color.WHITE, bold)
         write(when {
             s.chargeDone -> context.getString(R.string.cluster_charge_done)
-            s.powerKw != null -> "+${ClusterPolicy.formatPower(abs(s.powerKw), locale)} kW"
+            kw != null -> "+${ClusterPolicy.formatPower(abs(kw), locale)} kW"
             else -> "—"
         }, 156f, 15f, CHARGE, medium)
         if (!s.chargeDone) s.chargeRemainMin?.let { write(remaining(it), 176f, 13f, Color.WHITE, regular) }
@@ -152,6 +151,18 @@ class ClusterGaugeView(context: Context) : FrameLayout(context) {
         if (minutes >= 60) context.getString(R.string.cluster_dur_hm, minutes / 60, minutes % 60) else context.getString(R.string.cluster_dur_m, minutes)
 
     companion object {
+        /** The side of the pane drawn for the cluster's 260 px: its smallest texts are 14 px high there. */
+        const val PANE = 371f
+
+        /** [draw] on the instruments' black, as in a small pane of [PANE] brought to the square's size: this also hides the car's tile underneath. */
+        internal inline fun pane(c: Canvas, width: Int, height: Int, draw: (side: Float) -> Unit) {
+            c.drawColor(CLUSTER_BG)
+            val side = minOf(width, height); if (side <= 0) return
+            c.save(); c.translate((width - side) / 2f, (height - side) / 2f); c.scale(side / PANE, side / PANE)
+            draw(PANE)
+            c.restore()
+        }
+
         /** The backlit black of the MG4's 7" instruments. */
         const val CLUSTER_BG: Int = 0xFF0C0C0C.toInt()
         private const val TRACK = 0xFF232833.toInt()

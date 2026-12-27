@@ -23,8 +23,10 @@ object PowerTrace {
     private var peak: DrivePeak? = null
 
     @Synchronized fun add(atMs: Long, kw: Float, kmh: Float?, volts: Float? = null) {
+        // Not a number, or without end: no reading (it would stay as the drive's peak)
+        if (!kw.isFinite()) return
         if (readings.isNotEmpty() && atMs < readings.last().atMs) { readings.clear(); newDrive() }
-        readings.addLast(Reading(atMs, kw, volts))
+        readings.addLast(Reading(atMs, kw, volts?.takeIf { it.isFinite() }))
         while (atMs - readings.first().atMs > (SECONDS + 3) * 1000L) readings.removeFirst()
         now = cons.add(atMs, kw, kmh)
         if (kw > top) { top = kw; topAt = atMs }
@@ -34,7 +36,7 @@ object PowerTrace {
 
     /** A power read in between, by a gauge: the peak is often there. While driving only, as [add]. */
     @Synchronized fun seen(atMs: Long, kw: Float) {
-        if (kw <= top || readings.isEmpty() || atMs - readings.last().atMs !in 0L..HOLD_MS) return
+        if (!kw.isFinite() || kw <= top || readings.isEmpty() || atMs - readings.last().atMs !in 0L..HOLD_MS) return
         top = kw; topAt = atMs; peak = pinned(atMs)
     }
 

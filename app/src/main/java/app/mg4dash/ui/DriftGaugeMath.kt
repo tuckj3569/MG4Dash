@@ -6,15 +6,10 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
 
-/**
- * Pure calibration, physics, zone, and formatting math for the Vehicle page's
- * power gauge and optional live HV pack voltage gauge. No Android View dependencies.
- */
+/** The power gauges' scale, the values they are given and how these are written. Pure: no view here. */
 object DriftGaugeMath {
 
-    enum class PowerZone { REGEN, IDLE, CRUISE, BOOST, REDLINE }
-
-    /** Power scale calibrated for the MG4 battery/motor variant, auto-widening if exceeded. */
+    /** How far the gauges go for this car's battery and motor; further once more was seen. */
     data class PowerScale(
         val maxRegenKw: Float,
         val continuousKw: Float,
@@ -30,24 +25,10 @@ object DriftGaugeMath {
             return if (draw == maxDrawKw && regen == maxRegenKw) this else copy(maxRegenKw = regen, maxDrawKw = draw)
         }
 
-        fun zoneFor(kw: Float): PowerZone = when {
-            kw < -0.5f -> PowerZone.REGEN
-            abs(kw) <= 0.5f -> PowerZone.IDLE
-            kw >= peakKw * 0.80f -> PowerZone.REDLINE
-            kw > continuousKw -> PowerZone.BOOST
-            else -> PowerZone.CRUISE
-        }
-
-        /** Maps [-maxRegenKw .. 0 .. +maxDrawKw] into [-1f .. 0f .. +1f]. */
-        fun signedFraction(kw: Float): Float = when {
-            kw >= 0f -> (kw / maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f)
-            else -> -((-kw) / maxRegenKw.coerceAtLeast(1f)).coerceIn(0f, 1f)
-        }
-
         companion object {
             const val DEFAULT_REGEN_KW = 50f
 
-            /** This car's, up to the highest power seen in it: the same on the Vehicle page and on the 7" cluster. */
+            /** This car's, up to the highest power seen in it. */
             fun of(prefs: Prefs) = forModel(prefs.batteryModel, prefs.xpower, prefs.raw.getFloat("power_scale_kw", 0f))
 
             fun forModel(batteryModel: Int, xpower: Boolean, rememberedMaxKw: Float = 0f): PowerScale {
@@ -69,15 +50,13 @@ object DriftGaugeMath {
         }
     }
 
-    /** Latest live electrical telemetry snapshot fed into the gauge view. */
+    /** What a power dial shows, as it was read. */
     data class DriftGaugeTelemetry(
         val kw: Float? = null,
         val amps: Float? = null,
         val consPer100: Float? = null,
-        val tripAvgPer100: Float? = null,
         val plugged: Boolean = false,
         val charging: Boolean = false,
-        val speedKmh: Float? = null,
     )
 
     /** The power to show: while charging what goes into the battery (the car counts it below zero), nothing when only plugged in. */
@@ -94,7 +73,6 @@ object DriftGaugeMath {
     const val MIN_SETTLE_CONS = 0.08f
     private const val KM_PER_MI = 1.609344f
 
-
     fun formatKw(kw: Float, locale: Locale = Locale.getDefault()): String {
         val a = abs(kw)
         return if (a >= 100f) String.format(locale, "%.0f", a) else String.format(locale, "%.1f", a)
@@ -110,6 +88,9 @@ object DriftGaugeMath {
     }
     private const val DEMO_MS = 14_000L
     private val DEMO = listOf(0f to 12f, 0.30f to 27f, 0.46f to 148f, 0.56f to 146f, 0.68f to 6f, 0.78f to -44f, 0.90f to -38f, 1f to 12f)
+
+    /** This reading, or none when it is not a number that can be drawn: a round or a gradient of one throws. */
+    fun Float?.real(): Float? = this?.takeIf { it.isFinite() }
 
     /** The size of a power, without its sign. */
     fun formatPower(kw: Float?, locale: Locale = Locale.getDefault()): String = if (kw == null || !kw.isFinite()) "—" else formatKw(kw, locale)
@@ -141,12 +122,11 @@ class DriftGaugePhysics {
         targetKw = DriftGaugeMath.shownKw(kw, plugged, charging)
         if (!plugged && !charging && targetKw > 0.5f && targetKw > sessionPeakKw) sessionPeakKw = targetKw
 
-
         targetCons = consPer100?.takeIf { it.isFinite() }
         if (targetCons == null || shownCons == null) shownCons = targetCons
     }
 
-    /** Advances needle damping. Returns true while more frames are needed. */
+    /** [dtSec] seconds later; true while they are still on their way. */
     fun step(dtSec: Float): Boolean {
         val dt = dtSec.coerceIn(0f, 0.1f)
         var moving = false

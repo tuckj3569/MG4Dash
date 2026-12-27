@@ -30,11 +30,11 @@ class ChargeCard(private val a: Activity) : FrameLayout(a) {
     /** Each text's size at full scale: first, the texts below fill it while they are built. */
     private val sizes = mutableMapOf<TextView, Float>()
     private val dot = View(a)
-    private val kindText = text(15f, R.color.text_sub).apply { titleSpacing = .14f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
+    private val kindText = text(15f, R.color.text_sub).apply { titleSpacing = .14f; typeface = app.mg4dash.ui.Fonts.medium }
     private val price = chip(a.getString(R.string.chg_price_ask), R.color.accent_action)
     private val action = TextView(a).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f); gravity = Gravity.CENTER; titleSpacing = .06f; isSingleLine = true
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        typeface = app.mg4dash.ui.Fonts.medium
         background = GradientDrawable().apply { corners(a, dp(14f)) }
         setPadding(dp(24f).toInt(), 0, dp(24f).toInt(), 0)
         minWidth = dp(150f).toInt()
@@ -48,6 +48,7 @@ class ChargeCard(private val a: Activity) : FrameLayout(a) {
     private val kwh = text(22f, R.color.text_value)
     private val elapsed = text(17f, R.color.text_sub)
     private val kw = text(64f, R.color.text_value, light = true)
+    private val speed = text(17f, R.color.text_sub)
     private val chart = ChargeChart(a, mini = true)
     private val footLeft = text(16f, R.color.text_sub)
     private val footRight = text(16f, R.color.text_value)
@@ -65,7 +66,7 @@ class ChargeCard(private val a: Activity) : FrameLayout(a) {
     private fun chip(label: String, color: Int) = TextView(a).apply {
         text = label; setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setTextColor(col(color)); gravity = Gravity.CENTER
         titleSpacing = .06f; isSingleLine = true
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        typeface = app.mg4dash.ui.Fonts.medium
         background = GradientDrawable().apply { setColor(col(R.color.button_idle)); corners(a, dp(12f)); edge(a, 1, col(R.color.panel_border)) }
         setPadding(dp(14f).toInt(), 0, dp(14f).toInt(), 0)
         sizes[this] = 15f
@@ -87,7 +88,10 @@ class ChargeCard(private val a: Activity) : FrameLayout(a) {
         val mid = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         mid.addView(kwh); mid.addView(elapsed, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4f).toInt() })
         numbers.addView(mid, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(18f).toInt() })
-        numbers.addView(kw, LinearLayout.LayoutParams(-2, -2))
+        val right = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+        right.addView(kw)
+        right.addView(speed, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2f).toInt() })
+        numbers.addView(right, LinearLayout.LayoutParams(-2, -2))
         col.addView(numbers, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6f).toInt() })
         col.addView(chart, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8f).toInt() })
         foot.orientation = LinearLayout.HORIZONTAL
@@ -136,6 +140,9 @@ class ChargeCard(private val a: Activity) : FrameLayout(a) {
         elapsed.text = ChargeText.duration(a, s.durationMs)
         kw.setTextColor(c)
         kw.text = spanUnit(ChargeText.kw(p?.kw), " kW", .4f)
+        val sp = if (s.kind != ChargeKind.V2L) app.mg4dash.energy.ChargeSpeed.format(a, p?.kw, car, v2l = (s.kind == ChargeKind.V2L)) else null
+        speed.text = sp ?: ""
+        speed.visibility = if (sp != null) View.VISIBLE else View.GONE
         chart.session = s
         chart.live = true
         paintAction(car)
@@ -187,11 +194,11 @@ object ChargeButton {
     private fun v2l(car: VehicleState) = VehicleState.isDischargeMode(car.chargeStatus)
 
     /** The power on: the button stops it. */
-    fun stops(car: VehicleState): Boolean = if (v2l(car)) VehicleState.isDischarging(car) else car.chargeCtrl == 1
+    fun stops(car: VehicleState): Boolean = if (v2l(car)) VehicleState.isDischarging(car) else VehicleState.isChargingActive(car)
 
     fun label(c: android.content.Context, car: VehicleState): String = c.getString(when {
         v2l(car) -> if (VehicleState.isDischarging(car)) R.string.v2l_stop else R.string.v2l_start
-        car.chargeCtrl == 1 -> R.string.stop_btn
+        VehicleState.isChargingActive(car) -> R.string.stop_btn
         else -> R.string.charge_btn
     })
 
@@ -206,7 +213,7 @@ object ChargeButton {
     fun shown(car: VehicleState): Boolean = CarBridge.chargeControl && VehicleState.isPlugged(car.chargeStatus)
 
     /** A charge under way (not V2L) that MG4Dash can stop. */
-    fun canStop(car: VehicleState): Boolean = shown(car) && !v2l(car) && car.chargeCtrl == 1
+    fun canStop(car: VehicleState): Boolean = shown(car) && !v2l(car) && VehicleState.isChargingActive(car)
 
     /** Asks first; the car is read again at the answer, which may come late. */
     fun confirmStop(a: Activity, onStop: () -> Unit = {}) =
@@ -218,7 +225,7 @@ object ChargeButton {
         if (!VehicleState.isPlugged(car.chargeStatus)) return
         when {
             v2l(car) -> if (VehicleState.isDischarging(car)) CarBridge.stopV2L() else CarBridge.startV2L()
-            car.chargeCtrl == 1 -> CarBridge.stopCharge()
+            VehicleState.isChargingActive(car) -> CarBridge.stopCharge()
             else -> CarBridge.startCharge()
         }
     }

@@ -19,7 +19,6 @@ import app.mg4dash.system.Profiles
 import app.mg4dash.ui.DriftGaugeThemes
 import app.mg4dash.ui.Gauge
 import app.mg4dash.ui.GaugeLook
-import app.mg4dash.ui.GaugePlace
 import app.mg4dash.ui.ColourTheme
 import app.mg4dash.ui.GaugeSet
 import app.mg4dash.ui.ShortcutTiles
@@ -45,7 +44,6 @@ class ClusterGaugesTest {
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     private val prefs get() = Prefs(ctx)
     private val set get() = GaugeSet(prefs)
-    private val spot get() = set.spot(GaugePlace.CLUSTER)
 
     @Before fun clean() {
         prefs.raw.edit().clear().commit()
@@ -130,12 +128,36 @@ class ClusterGaugesTest {
     /** Up and down on the wheel's stick: the gauges ticked for the cluster, round and round, and no other. */
     @Test fun theStickGoesThroughTheChosenOnes() {
         assertEquals("nothing chosen, nothing to go through", null, ClusterOverlayController.cycleGauge(ctx, +1))
-        spot.on = true; set.gauges = listOf(Gauge.DRIFT); assertNull("only one", ClusterOverlayController.cycleGauge(ctx, +1))
-        set.gauges = listOf(Gauge.BATTERY, Gauge.DRIFT, Gauge.ARC); spot.now = Gauge.ARC; set.spot(GaugePlace.TYRES).apply { on = true; now = Gauge.DRIFT }
+        set.cluster = true; set.gauges = listOf(Gauge.DRIFT); assertNull("only one", ClusterOverlayController.cycleGauge(ctx, +1))
+        set.gauges = listOf(Gauge.BATTERY, Gauge.DRIFT, Gauge.ARC); set.clusterNow = Gauge.ARC; set.on = true; set.now = Gauge.DRIFT
         assertEquals(listOf(Gauge.DRIFT, Gauge.BATTERY, Gauge.ARC), List(3) { ClusterOverlayController.cycleGauge(ctx, +1) })
         assertEquals(Gauge.BATTERY, ClusterOverlayController.cycleGauge(ctx, -1))
-        assertEquals("the last one is there again", Gauge.BATTERY, spot.now)
-        assertEquals("the Tyres tab is not touched", Gauge.DRIFT, set.spot(GaugePlace.TYRES).now)
+        assertEquals("the last one is there again", Gauge.BATTERY, set.clusterNow)
+        assertEquals("the Tyres tab is not touched", Gauge.DRIFT, set.now)
+    }
+
+    /** What an earlier version saved is found again: the cluster comes back on the gauge it was left on, without a touch. */
+    @Test fun comesBackAsItWasLeft() {
+        prefs.raw.edit().putBoolean("cluster_nav_takeover", true).putString("gauge_set", "arc,waves,live").putString("cluster_now", "live").commit()
+        assertTrue(set.cluster); assertEquals(Gauge.LIVE, set.clusterNow)
+        assertFalse("the Vehicle page has its own switch", set.on)
+        prefs.raw.edit().putString("cluster_now", "gone").commit()
+        assertEquals("one no longer there: the first", Gauge.ARC, set.clusterNow)
+    }
+
+    /** With a cluster display there, the gauge is on it, seen, and goes away when switched off. */
+    @Test fun attachedToTheClusterDisplay() {
+        val id = org.robolectric.shadows.ShadowDisplayManager.addDisplay("w800dp-h480dp-land-mdpi")
+        fun wait() = repeat(40) { Thread.sleep(25); shadowOf(Looper.getMainLooper()).idleFor(50, TimeUnit.MILLISECONDS) }
+        fun shown() = org.robolectric.util.ReflectionHelpers.getField<ClusterGaugeView?>(ClusterOverlayController, "view")
+        set.gauges = listOf(Gauge.BATTERY)
+        ClusterOverlayController.setNavTakeover(ctx, true); wait()
+        val v = shown()
+        assertTrue("on the cluster", v != null); assertEquals(id, v!!.context.getSystemService(android.view.WindowManager::class.java).defaultDisplay.displayId)
+        assertEquals(View.VISIBLE, v.visibility); assertEquals(ClusterGaugeKind.BATTERY, v.gaugeKind)
+        assertTrue(ClusterOverlayController.isGaugeVisible())
+        ClusterOverlayController.setNavTakeover(ctx, false); wait()
+        assertNull(shown())
     }
 
     /** On the instruments' black and nothing else around, whatever the gauge, the colours and the drive mode. */
@@ -151,10 +173,10 @@ class ClusterGaugesTest {
             for ((x, y) in listOf(2 to 2, 257 to 2, 2 to 257, 257 to 257)) assertEquals(at, ClusterGaugeView.CLUSTER_BG, bmp.getPixel(x, y))
             assertTrue("$at: drawn", (0 until 260 step 4).any { x -> (0 until 260 step 4).any { y -> bmp.getPixel(x, y) != ClusterGaugeView.CLUSTER_BG } })
         }
-        val base = ClusterHardware.demoSnapshot(ctx, spot, 0L)
+        val base = ClusterHardware.demoSnapshot(ctx, set, 0L)
         for (kind in ClusterGaugeKind.entries) check(kind, base, "$kind")
         for (g in Gauge.entries) for (c in ColourTheme.entries) for ((mode, kw) in listOf(DriftGaugeThemes.MODE_ECO to -32.4f, DriftGaugeThemes.MODE_SPORT to 148.5f))
-            check(g.onCluster, base.copy(driveMode = mode, powerKw = kw, driftTheme = GaugeLook().with(c).theme(g, mode)), "$g $c $mode $kw")
+            check(g.onCluster, base.copy(gauge = base.gauge.copy(powerKw = kw), theme = GaugeLook().with(c).theme(g, mode)), "$g $c $mode $kw")
         bmp.recycle()
     }
 
@@ -167,7 +189,7 @@ class ClusterGaugesTest {
         ShortcutTiles.act(ctx, ShortcutTiles.Tile.CLUSTER, before)
         shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
         assertTrue(prefs.clusterNavTakeover)
-        assertEquals("the same gauges come back", listOf(Gauge.DRIFT, Gauge.BATTERY), spot.gauges)
+        assertEquals("the same gauges come back", listOf(Gauge.DRIFT, Gauge.BATTERY), set.gauges)
         assertTrue(ShortcutTiles.read(ctx, ShortcutTiles.Tile.CLUSTER).inverted)
 
         val a = Robolectric.buildActivity(Activity::class.java).setup().get()
@@ -175,7 +197,7 @@ class ClusterGaugesTest {
         app.mg4dash.ui.GaugePopup.open(a)
         assertEquals("over the settings", app.mg4dash.settings.SettingsActivity::class.java.name, shadowOf(a).nextStartedActivity.component!!.className)
 
-        spot.now = Gauge.BATTERY
+        set.clusterNow = Gauge.BATTERY
         for (k in prefs.raw.all.keys.filter { it.startsWith("cluster_") } + "cluster_power_learned") {
             assertTrue("key $k must be classified", Profiles.classified(k)); assertFalse("$k: the car's, not the driver's", Profiles.isPersonal(k))
         }

@@ -64,6 +64,28 @@ object RadioDashUpdater {
 
     /** versionCode of Radio Dash, the one of the stock radio it is built from. */
     private const val RADIO_DASH_CODE = 2L
+    private const val CACHE_MS = 30_000L
+
+    private val cacheLock = Any()
+    @Volatile private var cacheGen = 0
+    @Volatile private var installedAt = 0L
+    @Volatile private var installedVal = false
+    @Volatile private var declaredAt = 0L
+    @Volatile private var declaredVal: String? = null
+    @Volatile private var blockerAt = 0L
+    @Volatile private var blockerVal: Int? = null
+
+    private fun fresh(at: Long): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        return at > 0L && now - at in 0 until CACHE_MS
+    }
+
+    internal fun invalidateCache() = synchronized(cacheLock) {
+        cacheGen++
+        installedAt = 0L
+        declaredAt = 0L
+        blockerAt = 0L
+    }
 
     /**
      * Why Android would refuse Radio Dash on this car (string resource), null if nothing is known against it:
@@ -71,22 +93,50 @@ object RadioDashUpdater {
      */
     @Suppress("DEPRECATION")
     fun blocker(context: Context): Int? {
-        if (installed(context)) return null
-        val pm = context.packageManager
-        val radio = try { pm.getPackageInfo(PKG, android.content.pm.PackageManager.GET_SIGNATURES) } catch (_: Exception) { return null }
-        if (radio.longVersionCode > RADIO_DASH_CODE) return app.mg4dash.R.string.st_rd_newer_radio
-        val own = try { pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNATURES).signatures } catch (_: Exception) { null }
-        val theirs = radio.signatures
-        // Unknown on either side: let Android decide
-        if (own.isNullOrEmpty() || theirs.isNullOrEmpty()) return null
-        return if (own.map { it.toCharsString() }.toSet() == theirs.map { it.toCharsString() }.toSet()) null else app.mg4dash.R.string.st_rd_other_key
+        val gen = if (!app.mg4dash.BuildConfig.MOCK) synchronized(cacheLock) {
+            if (fresh(blockerAt)) return blockerVal
+            cacheGen
+        } else 0
+        val res = if (installed(context)) null else {
+            val pm = context.packageManager
+            val radio = try { pm.getPackageInfo(PKG, android.content.pm.PackageManager.GET_SIGNATURES) } catch (_: Exception) { null }
+            if (radio == null) null
+            else if (radio.longVersionCode > RADIO_DASH_CODE) app.mg4dash.R.string.st_rd_newer_radio
+            else {
+                val own = try { pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNATURES).signatures } catch (_: Exception) { null }
+                val theirs = radio.signatures
+                // Unknown on either side: let Android decide
+                if (own.isNullOrEmpty() || theirs.isNullOrEmpty()) null
+                else if (own.map { it.toCharsString() }.toSet() == theirs.map { it.toCharsString() }.toSet()) null else app.mg4dash.R.string.st_rd_other_key
+            }
+        }
+        if (!app.mg4dash.BuildConfig.MOCK) synchronized(cacheLock) {
+            if (gen == cacheGen) {
+                blockerVal = res
+                blockerAt = android.os.SystemClock.elapsedRealtime()
+            }
+        }
+        return res
     }
 
     /** Radio Dash is installed (its dock icons are in the radio app). */
-    fun installed(context: Context): Boolean = declaredVersion(context) != null || try {
-        val res = context.packageManager.getResourcesForApplication(PKG)
-        res.getIdentifier("rd_ic_home", "drawable", PKG) != 0
-    } catch (_: Exception) { false }
+    fun installed(context: Context): Boolean {
+        val gen = if (!app.mg4dash.BuildConfig.MOCK) synchronized(cacheLock) {
+            if (fresh(installedAt)) return installedVal
+            cacheGen
+        } else 0
+        val res = declaredVersion(context) != null || try {
+            val resources = context.packageManager.getResourcesForApplication(PKG)
+            resources.getIdentifier("rd_ic_home", "drawable", PKG) != 0
+        } catch (_: Exception) { false }
+        if (!app.mg4dash.BuildConfig.MOCK) synchronized(cacheLock) {
+            if (gen == cacheGen) {
+                installedVal = res
+                installedAt = android.os.SystemClock.elapsedRealtime()
+            }
+        }
+        return res
+    }
 
     /**
      * Version declared by Radio Dash in its manifest, however it was installed (it keeps the stock radio's
@@ -94,13 +144,26 @@ object RadioDashUpdater {
      */
     fun installedVersion(context: Context): String? = declaredVersion(context) ?: Prefs(context).raw.getString("radio_dash_version", null)
 
-    private fun declaredVersion(context: Context): String? = try {
-        context.packageManager.getApplicationInfo(PKG, android.content.pm.PackageManager.GET_META_DATA)
-            .metaData?.get("radiodash.version")?.toString()
-    } catch (_: Exception) { null }
+    private fun declaredVersion(context: Context): String? {
+        val gen = if (!app.mg4dash.BuildConfig.MOCK) synchronized(cacheLock) {
+            if (fresh(declaredAt)) return declaredVal
+            cacheGen
+        } else 0
+        val res = try {
+            context.packageManager.getApplicationInfo(PKG, android.content.pm.PackageManager.GET_META_DATA)
+                .metaData?.get("radiodash.version")?.toString()
+        } catch (_: Exception) { null }
+        if (!app.mg4dash.BuildConfig.MOCK) synchronized(cacheLock) {
+            if (gen == cacheGen) {
+                declaredVal = res
+                declaredAt = android.os.SystemClock.elapsedRealtime()
+            }
+        }
+        return res
+    }
 
     /** Latest Radio Dash release; pre-releases included if MG4Dash's "beta versions" option is ticked. */
-    fun latest(beta: Boolean): Updater.Release? = Updater.latest(beta, api = API)
+    fun latest(beta: Boolean, maxAgeMs: Long = Updater.CACHE_MS): Updater.Release? = Updater.latest(beta, api = API, maxAgeMs = maxAgeMs)
 
     fun download(context: Context, r: Updater.Release, progress: (Int) -> Unit): File =
         Updater.download(context, r, "radio_dash.apk", progress = progress)
@@ -124,7 +187,7 @@ object RadioDashUpdater {
         Log.i(TAG, "Radio Dash $version install started (session $id)")
     }
 
-    /** Installation result: version kept and reminder to restart the central screen. */
+    /** Installation result: version kept, radio and stock launcher service restarted off the main thread. */
     class Result : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
@@ -132,15 +195,26 @@ object RadioDashUpdater {
             Log.i(TAG, "install result: $status $msg")
             val sp = Prefs(context).raw
             val ok = status == PackageInstaller.STATUS_SUCCESS
-            if (ok) {
-                sp.edit().putString("radio_dash_version", sp.getString("radio_dash_pending", null)).apply()
-                if (intent.getBooleanExtra(EXTRA_RESTART, true)) OldProcess.end(context, PKG)
-                // Its session linked at once, as at start-up: Radio Dash then runs, and puts its bridge in place
-                app.mg4dash.media.MediaHub.radioDashUpdated()
+            invalidateCache()
+            if (!ok) { listener?.invoke(false); return }
+            sp.edit().putString("radio_dash_version", sp.getString("radio_dash_pending", null)).apply()
+            val killRadio = intent.getBooleanExtra(EXTRA_RESTART, true)
+            val pending: PendingResult? = goAsync()
+            val appCtx = context.applicationContext
+            background {
+                try {
+                    OldProcess.restartRadio(appCtx, killRadio) {
+                        // Its session linked at once, as at start-up: Radio Dash then runs, and puts its bridge in place
+                        app.mg4dash.media.MediaHub.radioDashUpdated()
+                    }
+                } catch (e: Exception) { Log.w(TAG, "restart after the update: ${e.message}") }
+                finally { listener?.invoke(true); pending?.finish() }
             }
-            listener?.invoke(ok)
         }
     }
+
+    /** Tests: run at once. */
+    internal var background: (() -> Unit) -> Unit = { Thread(it, "mg4radio-restart").start() }
 
     /** Settings screen open: notified of the result. */
     @Volatile var listener: ((Boolean) -> Unit)? = null

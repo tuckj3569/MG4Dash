@@ -10,6 +10,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.mg4dash.R
@@ -39,6 +40,10 @@ class SimpleHome(private val a: AppCompatActivity) {
 
     val root: LinearLayout = kit.column()
 
+    /** The non-dock content area inside [root] (the three columns, moved by [Dock.mount] when vertical). */
+    internal val content: View
+        get() = (0 until root.childCount).map { root.getChildAt(it) }.first { it.id != R.id.dock }
+
     internal val pane = SimplePane(a)
     internal val header = SimpleHeader(a)
     internal val slot = SimpleSlot(a)
@@ -51,6 +56,10 @@ class SimpleHome(private val a: AppCompatActivity) {
     private lateinit var mediaPlay: ImageButton
     private lateinit var mediaProgress: ProgressBar
     private var mediaStyle: MediaStyle? = null
+    private var shownArtInit = false
+    private var shownArt: android.graphics.Bitmap? = null
+    private var shownArtRadio = false
+    private var shownArtLogo = false
     /** The media card's lyrics button (an option). */
     internal var mediaLyrics: app.mg4dash.cards.MediaLyrics? = null; private set
 
@@ -82,11 +91,17 @@ class SimpleHome(private val a: AppCompatActivity) {
         shortcuts.render()
     }
 
-    fun start() {
-        a.lifecycleScope.launch {
-            a.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    fun start(lifecycleOwner: LifecycleOwner = a) {
+        lifecycleOwner.lifecycleScope.launch {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 pane.shown(true); slot.shown(true)
-                launch { CarBridge.state.collect { pane.render(it); slot.render(it, ChargeLog.live.value); weather() } }
+                launch {
+                    var shown: app.mg4dash.car.VehicleState? = null
+                    CarBridge.state.collect {
+                        val q = it.copy(speedKmh = null, odometerKm = null)
+                        if (q != shown) { shown = q; pane.render(it); slot.render(it, ChargeLog.live.value); weather() }
+                    }
+                }
                 launch { ChargeLog.live.collect { slot.render(CarBridge.state.value, it) } }
                 launch { NavRepo.nav.collect { slot.render(it); pane.render(CarBridge.state.value) } }
                 launch { TripLog.current.collect { pane.render(CarBridge.state.value) } }
@@ -170,21 +185,29 @@ class SimpleHome(private val a: AppCompatActivity) {
 
     internal fun renderMedia(m: MediaHub.NowPlaying) {
         if (!m.available) {
-            mediaSource.text = a.getString(R.string.title_media) + "  ▾"
-            mediaTitle.text = a.getString(R.string.no_media)
-            mediaArtist.text = ""
+            mediaSource.put(a.getString(R.string.title_media) + "  ▾")
+            mediaTitle.put(a.getString(R.string.no_media))
+            mediaArtist.put("")
         } else {
-            mediaSource.text = m.source.ifEmpty { a.getString(R.string.title_media) } + "  ▾"
-            mediaTitle.text = m.title.ifEmpty { m.source }
-            mediaArtist.text = listOf(m.artist, m.album, m.radioText).filter { it.isNotBlank() }.joinToString(" · ")
+            mediaSource.put(m.source.ifEmpty { a.getString(R.string.title_media) } + "  ▾")
+            mediaTitle.put(m.title.ifEmpty { m.source })
+            mediaArtist.put(listOf(m.artist, m.album, m.radioText).filter { it.isNotBlank() }.joinToString(" · "))
         }
         val art = m.art.takeUnless { prefs.mediaHideArt }   // the media card's option (#36)
-        mediaArt.setImageBitmap(art)
-        mediaStyle?.update(art, m.packageName == "com.saicmotor.radio", m.artLogo)
-        mediaPlay.setImageResource(if (m.playing) R.drawable.ic_pause else R.drawable.ic_play)
-        mediaPlay.isEnabled = m.available
-        mediaProgress.visibility = if (m.durationMs > 0) View.VISIBLE else View.GONE
-        if (m.durationMs > 0) mediaProgress.progress = (m.positionMs * 1000 / m.durationMs).toInt()
+        val isRadio = m.packageName == "com.saicmotor.radio"
+        if (!shownArtInit || art !== shownArt || isRadio != shownArtRadio || m.artLogo != shownArtLogo) {
+            shownArtInit = true; shownArt = art; shownArtRadio = isRadio; shownArtLogo = m.artLogo
+            mediaArt.setImageBitmap(art)
+            mediaStyle?.update(art, isRadio, m.artLogo)
+        }
+        mediaPlay.putImage(if (m.playing) R.drawable.ic_pause else R.drawable.ic_play)
+        if (mediaPlay.isEnabled != m.available) mediaPlay.isEnabled = m.available
+        val progVis = if (m.durationMs > 0) View.VISIBLE else View.GONE
+        if (mediaProgress.visibility != progVis) mediaProgress.visibility = progVis
+        if (m.durationMs > 0) {
+            val prog = (m.positionMs * 1000 / m.durationMs).toInt()
+            if (mediaProgress.progress != prog) mediaProgress.progress = prog
+        }
     }
 
     internal companion object {

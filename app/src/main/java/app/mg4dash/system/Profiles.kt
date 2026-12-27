@@ -23,17 +23,14 @@ object Profiles {
     /** The settings that follow the profile, by name. */
     val PERSONAL = setOf(
         // Home: style, layout and cards of each place, the shortcuts card's tiles, the connection bar
-        "climate_layout", "phone_layout", "energy_layout", "vehicle_layout",
-        "home_style", "simple_pages", "simple_start", "simple_heating",
-        "simple_gauge_tab_driver", "simple_gauge_tab_other",
-        "simple_gauge", "simple_gauge_sides", "simple_gauge_driver", "simple_gauge_other",   // before "gauge_"
-        "start_page", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
+        "climate_layout", "phone_layout", "energy_layout", "vehicle_layout", "radio_layout",
+        "home_style", "simple_pages", "simple_start", "simple_heating", "simple_gauge_tab_driver", "simple_gauge_tab_other", "start_page", "home_style_before_big", "home_layout", "home_layout_big", "home_widget", "secondary_widget", "stack_page",
         "stack_auto", "weather_page", "shortcuts_page", "energy_card_power", "conn_icons_hidden", "conn_icons_hidden_simple", "conn_usb_shown", "fav_phone_count",
         // Look: theme, background, colour, transitions, night at sunset, effects and their volume
         "theme_mode", "theme_bg", "theme_accent", "theme_style", "bg_splash", "bg_home_dark", "bg_home_light", "bg_opacity", "theme_smooth", "night_by_sun", "panel_fade", "panel_none", "climate_fx", "climate_fx_mode", "power_fx",
         "fx_sound", "fx_volume", "power_va", "power_fx_on", "instant_cons",
         // Bar: at the bottom or vertical, side, wide, the Android Auto button's app
-        "vertical_dock", "bar_side", "wide_bar", "dock_aa_target", "dock_slot",
+        "vertical_dock", "bar_side", "wide_bar", "dock_aa_target", "dock_slot", "dock_long_press",
         // Shortcuts menu: its tiles and the brightness bar (the menu itself stays shared, for MG's fog button)
         "shortcut_tiles", "shortcuts_brightness",
         // Screen: full screen, top bar during calls, MG4Dash's keyboard; the brightness
@@ -44,7 +41,7 @@ object Profiles {
         "start_source", "start_playback", "pause_out_of_ready", "radio_dash_bands", "radio_dash_am",
         // Map and web
         "map_app", "map_apps_recent", "map_zoom", "map_heading_up", "map_theme", "map_auto_hide", "map_float", "map_float_rect",
-        "map_floating", "map_offline_switch", "map_radar", "map_guidance", "map_zoom_before_radar", "web_url", "web_urls", "web_float", "web_float_rect", "web_floating", "web_wake_s",
+        "map_floating", "map_offline_switch", "map_radar", "map_guidance", "map_zoom_before_radar", "web_url", "web_urls", "web_float", "web_float_rect", "web_floating", "web_wake_s", "map_direct_touch", "web_direct_touch",
         // Services: Home Assistant, the weather's town and model
         "ha_url", "ha_token", "ha_confirm", "weather_city", "weather_lat", "weather_lon", "weather_model",
         // Units, 12 h clock, consumption period
@@ -73,7 +70,7 @@ object Profiles {
         // The shortcuts menu itself (MG's fog button), its aids memory
         "shortcuts_menu", "shortcut_fcw", "shortcut_lane_mode", "towing_tile",
         // The system: updates, ADB, maintenance mode, Settings' tab, the option of the drive mode per profile
-        "update_auto", "update_beta", "update_skipped", "upd_checked_at", "upd_new_app", "upd_new_rd", "radio_dash_pending", "radio_dash_version",
+        "update_auto", "update_beta", "update_skipped", "upd_checked_at", "upd_new_app", "upd_new_rd", "upd_new_aa", "radio_dash_pending", "radio_dash_version",
         "adb_at_start", "saic_log_off", "log_full", "climate_at_start", "climate_restore", "valet_mode", "valet_auto", "settings_tab", "settings_tabs_v2", "settings_tabs_v3", "settings_tabs_v4", "settings_tabs_v5", "settings_tabs_v6", "app_language", "diag_mode", "radar_prepared_at", "defaults_v1", "fell_back", "stock_home", "alive_at",
         "warmup_boot", "conn_migrated", "connection_icons", "connection_off", "last_night", "profiles_drive", "mock_offline",
         // The settings backup's two options (#129)

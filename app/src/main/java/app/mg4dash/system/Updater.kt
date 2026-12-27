@@ -22,9 +22,9 @@ import kotlinx.coroutines.launch
  */
 object Updater {
     private const val TAG = "Update"
-    private const val API = "https://api.github.com/repos/Skittle6938/MG4Dash/releases?per_page=10"
+    private const val API = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases?per_page=10"
     /** Latest non-beta release (GitHub ignores pre-releases and drafts). */
-    private const val API_STABLE = "https://api.github.com/repos/Skittle6938/MG4Dash/releases/latest"
+    private const val API_STABLE = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest"
 
     /** A check gives up after this, whatever the networks (27/11, #137); room for two 10 s name lookups and the 4G (02/12). */
     const val CHECK_MS = 35_000L
@@ -38,16 +38,42 @@ object Updater {
 
     data class Release(val version: String, val url: String, val size: Long, val notes: String)
 
+    private data class Cached(val release: Release?, val at: Long)
+    private val cache = java.util.concurrent.ConcurrentHashMap<Pair<String, Boolean>, Cached>()
+    internal const val CACHE_MS = 10 * 60_000L
+    internal const val MANUAL_CACHE_MS = 2 * 60_000L
+    internal const val DEFAULT_RATE_LIMIT_MS = 5 * 60_000L
+    @Volatile private var rateLimitedUntil = 0L
+
+    internal fun clearCacheForTest() { cache.clear(); rateLimitedUntil = 0L }
+
     /**
      * Latest published release (pre-releases included if [beta]), or null if none. Network: off the main thread.
+     * Results are cached per repository and channel for [maxAgeMs] to avoid unnecessary GitHub requests.
      * When GitHub's API refuses or cannot be reached while github.com answers (#201: a mobile network sharing one
      * address between many users runs out of the 60 checks an hour), the latest one read from its pages, pre-releases
      * included if [beta] (#238).
      */
-    fun latest(beta: Boolean = true, api: String = API): Release? = orFromPage(api, beta) {
+    fun latest(beta: Boolean = true, api: String = API, maxAgeMs: Long = CACHE_MS): Release? {
         val now = System.currentTimeMillis()
-        val tags = tagsDue(api, now)
-        latest(beta, api, tags, ::get).also { if (tags) tagsReadAt[api] = now }
+        val key = api to beta
+        cache[key]?.let { if (now - it.at in 0 until maxAgeMs) return it.release }
+        val limitUntil = rateLimitedUntil
+        if (now < limitUntil) throw RateLimited(limitUntil)
+        val result = try {
+            orFromPage(api, beta) {
+                val ts = System.currentTimeMillis()
+                val tags = tagsDue(api, ts)
+                latest(beta, api, tags, ::get).also { if (tags) tagsReadAt[api] = ts }
+            }
+        } catch (e: RateLimited) {
+            val ts = System.currentTimeMillis()
+            val until = e.resetAt?.takeIf { it > ts } ?: (ts + DEFAULT_RATE_LIMIT_MS)
+            rateLimitedUntil = maxOf(rateLimitedUntil, until)
+            throw e
+        }
+        cache[key] = Cached(result, System.currentTimeMillis())
+        return result
     }
 
     /**
@@ -417,6 +443,24 @@ object Updater {
                     }
                 }) {}
                 _state.value = State.Installing
+                install(app, apk)
+            } catch (e: Throwable) {
+                Log.w(TAG, "failed: ${e.message}")
+                fail(app, message(app, e))
+            }
+        }
+        return true
+    }
+
+    /** Installs an already-downloaded [apk] for [r] without touching the network (used by [UpdateAll]). */
+    fun startLocal(context: Context, r: Release, apk: File): Boolean {
+        if (!InstallGate.allowed(context)) { Log.i(TAG, "update refused: maintenance mode"); return false }
+        if (!begin()) return false
+        val app = context.applicationContext
+        installing = r
+        _state.value = State.Installing
+        work.launch {
+            try {
                 install(app, apk)
             } catch (e: Throwable) {
                 Log.w(TAG, "failed: ${e.message}")

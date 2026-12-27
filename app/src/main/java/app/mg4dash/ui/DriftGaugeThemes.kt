@@ -1,9 +1,10 @@
 package app.mg4dash.ui
 
+import android.graphics.Color
 import androidx.core.graphics.ColorUtils
 
 /**
- * What the power dials are made of, and the look they come with. Pure: no view here.
+ * The looks the gauges are drawn with, and how they are made for the page they are on. Pure: no view here.
  * Each is only a starting point: see [GaugeLook].
  */
 object DriftGaugeThemes {
@@ -14,162 +15,47 @@ object DriftGaugeThemes {
     const val MODE_SPORT = 4
     const val MODE_SNOW = 6
     const val MODE_CUSTOM = 7
-    val MODES = listOf(MODE_ECO, MODE_NORMAL, MODE_SPORT, MODE_SNOW, MODE_CUSTOM)
 
     /** How a power dial is drawn. */
     enum class ModeLayout {
         CUSTOM_DRIFT, NORMAL_ARC, WAVES
     }
 
-    /** Procedural cockpit face texture finish layered inside the dark gauge well. */
-    enum class FaceFinish {
-        CRT_GRID,
-        OLED_PURE
-    }
-
     /** The share of the car's peak where a gauge gets red, and the share of that up to which it does not change. */
     const val RED = 0.8f
     const val CALM = 0.82f
 
-    /** Between two colours by their hue: never through grey. */
-    fun vivid(a: Int, b: Int, k: Float): Int {
-        val x = FloatArray(3); val y = FloatArray(3); val out = FloatArray(3)
-        ColorUtils.colorToHSL(a, x); ColorUtils.colorToHSL(b, y); ColorUtils.blendHSL(x, y, k, out)
-        return ColorUtils.HSLToColor(out)
-    }
+    /** How much the part of a gauge that is not lit stands out of the page. */
+    const val TRACK_SEEN = 1.3
 
-    /** [colour] taken toward white or black, whichever is read best on [back], until the contrast is there. */
-    fun onFace(colour: Int, back: Int, contrast: Double): Int {
-        val b = back or (0xFF shl 24)
-        val end = if (ColorUtils.calculateContrast(0xFFFFFFFF.toInt(), b) >= ColorUtils.calculateContrast(0xFF000000.toInt(), b)) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
-        var c = colour or (0xFF shl 24)
-        if (ColorUtils.calculateContrast(c, b) >= contrast) return c
-        // A colour is first made brighter, so a red stays a red
-        if (end == 0xFFFFFFFF.toInt()) {
-            val hsv = FloatArray(3); android.graphics.Color.colorToHSV(c, hsv)
-            if (hsv[1] > 0.4f) while (hsv[2] < 1f && ColorUtils.calculateContrast(c, b) < contrast) { hsv[2] = (hsv[2] + 0.08f).coerceAtMost(1f); c = android.graphics.Color.HSVToColor(hsv) }
-        }
-        repeat(12) { if (ColorUtils.calculateContrast(c, b) >= contrast) return c; c = ColorUtils.blendARGB(c, end, 0.18f) }
-        return if (ColorUtils.calculateContrast(c, b) >= contrast) c else end
-    }
-
-    /** The look one of the dials comes with. */
-    data class DriftGaugeTheme(
-        val layout: ModeLayout,
-        val wellTop: Int,
-        val wellBottom: Int,
-        val wellAmbient: Int,
-        val accent: Int,
-        val cruise: Int,
-        val boost: Int,
-        val redline: Int,
-        val regen: Int,
-        val hv: Int,
-        val trackOff: Int,
-        val tickMinor: Int,
-        val tickMajor: Int,
-        val textHero: Int,
-        val textSub: Int,
-        val needleCore: Int,
-        val needleGlow: Int,
-        val chipBg: Int,
-        val chipStroke: Int,
-        val chipText: Int,
-        val chipActiveBg: Int,
-        val chipActiveGlow: Int,
-        val bloomStrength: Float,
-        val scanlineAlpha: Float,
-        val gridAlpha: Float,
-        val vignettePulse: Float,
-        val faceFinish: FaceFinish,
-    ) {
-        fun toResolved(): ResolvedTheme = ResolvedTheme(
-            layout = layout,
-            wellTop = wellTop,
-            wellBottom = wellBottom,
-            wellAmbient = wellAmbient,
-            accent = accent,
-            cruise = cruise,
-            boost = boost,
-            redline = redline,
-            regen = regen,
-            hv = hv,
-            trackOff = trackOff,
-            tickMinor = tickMinor,
-            tickMajor = tickMajor,
-            textHero = textHero,
-            textSub = textSub,
-            needleCore = needleCore,
-            needleGlow = needleGlow,
-            chipBg = chipBg,
-            chipStroke = chipStroke,
-            chipText = chipText,
-            chipActiveBg = chipActiveBg,
-            chipActiveGlow = chipActiveGlow,
-            bloomStrength = bloomStrength.coerceIn(0.4f, 1.4f),
-            scanlineAlpha = scanlineAlpha.coerceIn(0f, 0.35f),
-            gridAlpha = gridAlpha.coerceIn(0f, 0.4f),
-            vignettePulse = vignettePulse.coerceIn(0f, 0.8f),
-            faceFinish = faceFinish,
-        )
-    }
-
-    /**
-     * [t] drawn straight on a page of the colour [page]: the looks are made for a dark one. On a light page the background keeps
-     * a trace of its hue, and what is written on it is darkened until it is read.
-     */
-    fun onPage(t: ResolvedTheme, page: Int): ResolvedTheme {
-        val paper = page or (0xFF shl 24)
-        if (ColorUtils.calculateLuminance(paper) < 0.35) return t
-        fun ink(c: Int, contrast: Double = 4.5) = onFace(c, paper, contrast + 0.7)
-        fun shade(k: Float) = ColorUtils.blendARGB(paper, 0xFF000000.toInt(), k)
-        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(t.wellTop, hsv)
-        val tint = ColorUtils.blendARGB(paper, android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], hsv[1] * 0.16f, 1f)), 0.75f)
-        // Near white between two colours says nothing on paper: the cruise's colour, deeper
-        android.graphics.Color.colorToHSV(t.boost, hsv)
-        val boost = if (hsv[1] < 0.2f) ColorUtils.blendARGB(t.cruise, 0xFF000000.toInt(), 0.5f) else t.boost
-        return t.copy(
-            wellTop = tint, wellBottom = tint, wellAmbient = ColorUtils.setAlphaComponent(t.wellAmbient, 24),
-            accent = ink(t.accent), cruise = ink(t.cruise), boost = ink(boost), redline = ink(t.redline), regen = ink(t.regen), hv = ink(t.hv),
-            trackOff = shade(0.13f), tickMinor = shade(0.38f), tickMajor = ink(t.tickMajor), textHero = ink(t.textHero, 9.0), textSub = ink(t.textSub, 5.5),
-            needleCore = ink(t.needleCore), needleGlow = ink(t.needleGlow), chipBg = shade(0.05f), chipText = ink(t.chipText),
-            scanlineAlpha = 0f, faceFinish = FaceFinish.OLED_PURE,
-        )
-    }
-
-    /** Fully resolved theme snapshot ready for cross-fade lerp and rendering. */
+    /** A gauge's look in full. */
     data class ResolvedTheme(
         val layout: ModeLayout,
+        /** The background it is made for; only the glass of the Liquid orb keeps a trace of it. */
         val wellTop: Int,
         val wellBottom: Int,
-        val wellAmbient: Int,
         val accent: Int,
+        /** The lit power: usual, high, near the peak; then the regeneration. */
         val cruise: Int,
         val boost: Int,
         val redline: Int,
         val regen: Int,
+        /** The high-voltage battery's voltage. */
         val hv: Int,
+        /** What is not lit. */
         val trackOff: Int,
         val tickMinor: Int,
-        val tickMajor: Int,
         val textHero: Int,
         val textSub: Int,
         val needleCore: Int,
         val needleGlow: Int,
-        val chipBg: Int,
-        val chipStroke: Int,
-        val chipText: Int,
-        val chipActiveBg: Int,
-        val chipActiveGlow: Int,
         val bloomStrength: Float,
-        val scanlineAlpha: Float,
-        val gridAlpha: Float,
-        val vignettePulse: Float,
-        val faceFinish: FaceFinish,
         /** The small graph under the gauge. */
         val strip: Strip = Strip.OFF,
         /** The drive's highest power is pinned there. */
         val peak: Boolean = false,
+        /** The battery's charge: the theme's own colour. */
+        val charge: Int = regen,
     ) {
         /** Whether the gauge leaves room for something under it. */
         val under: Boolean get() = strip != Strip.OFF || peak
@@ -186,15 +72,10 @@ object DriftGaugeThemes {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // The drawn dials
-    // -------------------------------------------------------------------------
-
-    private val ARC = DriftGaugeTheme(
+    private val ARC = ResolvedTheme(
         layout = ModeLayout.NORMAL_ARC,
         wellTop = 0xFF0B1220.toInt(),
         wellBottom = 0xFF04070E.toInt(),
-        wellAmbient = 0x2E00D9FF,
         accent = 0xFF00D9FF.toInt(),
         cruise = 0xFF42E2FF.toInt(),
         boost = 0xFFEBF9FF.toInt(),
@@ -203,28 +84,17 @@ object DriftGaugeThemes {
         hv = 0xFF75C2FF.toInt(),
         trackOff = 0xFF182436.toInt(),
         tickMinor = 0x618AB0D4,
-        tickMajor = 0xFFF2F8FF.toInt(),
         textHero = 0xFFFFFFFF.toInt(),
         textSub = 0xFFA6C0D8.toInt(),
         needleCore = 0xFFFFFFFF.toInt(),
         needleGlow = 0xFF00D9FF.toInt(),
-        chipBg = 0xFF0F1828.toInt(),
-        chipStroke = 0x8000D9FF.toInt(),
-        chipText = 0xFFE6F4FF.toInt(),
-        chipActiveBg = 0xFF0D415E.toInt(),
-        chipActiveGlow = 0xBF00D9FF.toInt(),
         bloomStrength = 0.85f,
-        scanlineAlpha = 0.0f,
-        gridAlpha = 0.0f,
-        vignettePulse = 0.0f,
-        faceFinish = FaceFinish.OLED_PURE,
     )
 
-    private val DRIFT = DriftGaugeTheme(
+    private val DRIFT = ResolvedTheme(
         layout = ModeLayout.CUSTOM_DRIFT,
         wellTop = 0xFF1B0733.toInt(),
         wellBottom = 0xFF080214.toInt(),
-        wellAmbient = 0x52FF2A9D,
         accent = 0xFFFF2A9D.toInt(),
         cruise = 0xFF00F2FF.toInt(),
         boost = 0xFFFF8C1A.toInt(),
@@ -233,28 +103,17 @@ object DriftGaugeThemes {
         hv = 0xFFC56CFF.toInt(),
         trackOff = 0xFF2B1047.toInt(),
         tickMinor = 0x78D982E6,
-        tickMajor = 0xFFFFF0FA.toInt(),
         textHero = 0xFFFFFFFF.toInt(),
         textSub = 0xFFF2ADEB.toInt(),
         needleCore = 0xFFFFF5FD.toInt(),
         needleGlow = 0xFF00F2FF.toInt(),
-        chipBg = 0xFF200938.toInt(),
-        chipStroke = 0xBFFF2A9D.toInt(),
-        chipText = 0xFFFFE8F9.toInt(),
-        chipActiveBg = 0xFF630E4F.toInt(),
-        chipActiveGlow = 0xE6FF2A9D.toInt(),
         bloomStrength = 1.38f,
-        scanlineAlpha = 0.22f,
-        gridAlpha = 0.30f,
-        vignettePulse = 0.52f,
-        faceFinish = FaceFinish.CRT_GRID,
     )
 
-    private val WAVES = DriftGaugeTheme(
+    private val WAVES = ResolvedTheme(
         layout = ModeLayout.WAVES,
         wellTop = 0xFF090D15.toInt(),
         wellBottom = 0xFF03050A.toInt(),
-        wellAmbient = 0x3C339DFF,
         accent = 0xFF339DFF.toInt(),
         cruise = 0xFF339DFF.toInt(),
         boost = 0xFF7DC0FF.toInt(),
@@ -263,97 +122,91 @@ object DriftGaugeThemes {
         hv = 0xFF75C2FF.toInt(),
         trackOff = 0xFF1B2432.toInt(),
         tickMinor = 0x669FB2CC,
-        tickMajor = 0xFFE8EFF9.toInt(),
         textHero = 0xFFFFFFFF.toInt(),
         textSub = 0xFFA3B2C7.toInt(),
         needleCore = 0xFFFFFFFF.toInt(),
         needleGlow = 0xFF339DFF.toInt(),
-        chipBg = 0xFF111826.toInt(),
-        chipStroke = 0x80339DFF.toInt(),
-        chipText = 0xFFE6F0FF.toInt(),
-        chipActiveBg = 0xFF123A66.toInt(),
-        chipActiveGlow = 0xBF339DFF.toInt(),
         bloomStrength = 1.2f,
-        scanlineAlpha = 0.0f,
-        gridAlpha = 0.0f,
-        vignettePulse = 0.0f,
-        faceFinish = FaceFinish.OLED_PURE,
     )
 
-    private val DRAWN = listOf(ARC, DRIFT, WAVES).associate { it.layout to it.toResolved() }
-
     /** The look [layout] comes with. */
-    fun design(layout: ModeLayout): ResolvedTheme = DRAWN.getValue(layout)
+    fun design(layout: ModeLayout): ResolvedTheme = when (layout) {
+        ModeLayout.NORMAL_ARC -> ARC
+        ModeLayout.CUSTOM_DRIFT -> DRIFT
+        ModeLayout.WAVES -> WAVES
+    }
+
+    /** Between two colours by their hue: never through grey. */
+    fun vivid(a: Int, b: Int, k: Float): Int = if (k <= 0f) a else if (k >= 1f) b else Tone.of(a).to(Tone.of(b), k.toDouble()).colour
+
+    /** [colour] made lighter or darker, whichever is read best on [back], only as far as the contrast needs: a red stays a red. [ink]: words, near grey. */
+    fun onFace(colour: Int, back: Int, contrast: Double, ink: Boolean = false): Int {
+        val b = back or (0xFF shl 24); val c = colour or (0xFF shl 24)
+        fun read(it: Int) = ColorUtils.calculateContrast(it, b) >= contrast
+        if (read(c)) return c
+        val end = if (ColorUtils.calculateContrast(Color.WHITE, b) >= ColorUtils.calculateContrast(Color.BLACK, b)) Color.WHITE else Color.BLACK
+        val from = Tone.of(c); var near = from.l; var far = if (end == Color.WHITE) 1.0 else 0.0; var found = end
+        repeat(9) { val at = (near + far) / 2; val it = from.at(at, ink).colour; if (read(it)) { far = at; found = it } else near = at }
+        return found
+    }
 
     /**
-     * Smoothly interpolates visual colors and float strengths between [a] and [b] at fraction [t].
-     * Discrete layout enums and identity metadata snap from [a] to [b] at `t >= 0.5f`.
+     * [t] drawn straight on a page of the colour [page]: the looks are made for a dark one. What is written is made lighter, or darker
+     * on a light page, until it is read there.
      */
-    fun lerp(a: ResolvedTheme, b: ResolvedTheme, t: Float): ResolvedTheme {
-        val k = t.coerceIn(0f, 1f)
-        if (k <= 0f) return a
-        if (k >= 1f) return b
-        val snap = if (k >= 0.5f) b else a
-        return ResolvedTheme(
-            layout = snap.layout,
-            wellTop = ColorUtils.blendARGB(a.wellTop, b.wellTop, k),
-            wellBottom = ColorUtils.blendARGB(a.wellBottom, b.wellBottom, k),
-            wellAmbient = ColorUtils.blendARGB(a.wellAmbient, b.wellAmbient, k),
-            accent = ColorUtils.blendARGB(a.accent, b.accent, k),
-            cruise = ColorUtils.blendARGB(a.cruise, b.cruise, k),
-            boost = ColorUtils.blendARGB(a.boost, b.boost, k),
-            redline = ColorUtils.blendARGB(a.redline, b.redline, k),
-            regen = ColorUtils.blendARGB(a.regen, b.regen, k),
-            hv = ColorUtils.blendARGB(a.hv, b.hv, k),
-            trackOff = ColorUtils.blendARGB(a.trackOff, b.trackOff, k),
-            tickMinor = ColorUtils.blendARGB(a.tickMinor, b.tickMinor, k),
-            tickMajor = ColorUtils.blendARGB(a.tickMajor, b.tickMajor, k),
-            textHero = ColorUtils.blendARGB(a.textHero, b.textHero, k),
-            textSub = ColorUtils.blendARGB(a.textSub, b.textSub, k),
-            needleCore = ColorUtils.blendARGB(a.needleCore, b.needleCore, k),
-            needleGlow = ColorUtils.blendARGB(a.needleGlow, b.needleGlow, k),
-            chipBg = ColorUtils.blendARGB(a.chipBg, b.chipBg, k),
-            chipStroke = ColorUtils.blendARGB(a.chipStroke, b.chipStroke, k),
-            chipText = ColorUtils.blendARGB(a.chipText, b.chipText, k),
-            chipActiveBg = ColorUtils.blendARGB(a.chipActiveBg, b.chipActiveBg, k),
-            chipActiveGlow = ColorUtils.blendARGB(a.chipActiveGlow, b.chipActiveGlow, k),
-            bloomStrength = a.bloomStrength + (b.bloomStrength - a.bloomStrength) * k,
-            scanlineAlpha = a.scanlineAlpha + (b.scanlineAlpha - a.scanlineAlpha) * k,
-            gridAlpha = a.gridAlpha + (b.gridAlpha - a.gridAlpha) * k,
-            vignettePulse = a.vignettePulse + (b.vignettePulse - a.vignettePulse) * k,
-            faceFinish = snap.faceFinish,
-            strip = b.strip,
-            peak = b.peak,
+    fun onPage(t: ResolvedTheme, page: Int): ResolvedTheme {
+        val paper = page or (0xFF shl 24)
+        // What is not lit stays faint, never lost in the page
+        val off = Tone.of(t.trackOff); val sheet = Tone.of(paper)
+        if (ColorUtils.calculateLuminance(paper) < 0.35) {
+            fun seen(c: Int, contrast: Double = 3.1) = onFace(c, paper, contrast)
+            return t.copy(
+                trackOff = onFace(off.copy(l = off.l.coerceAtLeast(sheet.l)).colour, paper, TRACK_SEEN),
+                accent = seen(t.accent, 4.5), cruise = seen(t.cruise), boost = seen(t.boost), redline = seen(t.redline), regen = seen(t.regen), hv = seen(t.hv), charge = seen(t.charge),
+                textHero = seen(t.textHero, 4.5), textSub = seen(t.textSub, 4.5), needleCore = seen(t.needleCore),
+            )
+        }
+        // What is lit is large: as strong a colour as is still well seen by day. The words need more
+        fun lit(c: Int, contrast: Double = 3.3) = onFace(c, paper, contrast)
+        fun ink(c: Int, contrast: Double) = onFace(c, paper, contrast, ink = true)
+        val hsv = FloatArray(3); Color.colorToHSV(t.wellTop, hsv)
+        val tint = ColorUtils.blendARGB(paper, Color.HSVToColor(floatArrayOf(hsv[0], hsv[1] * 0.16f, 1f)), 0.75f)
+        return t.copy(
+            wellTop = tint, wellBottom = tint,
+            accent = lit(t.accent, 4.5), cruise = lit(t.cruise), boost = lit(t.boost), redline = lit(t.redline), regen = lit(t.regen), hv = lit(t.hv), charge = lit(t.charge),
+            trackOff = onFace(Tone(sheet.l, off.c.coerceAtMost(0.03), off.h).colour, paper, TRACK_SEEN), tickMinor = ColorUtils.blendARGB(paper, Color.BLACK, 0.38f),
+            textHero = ink(t.textHero, 12.0), textSub = ink(t.textSub, 5.6), needleCore = lit(t.needleCore, 4.5), needleGlow = lit(t.needleGlow),
         )
     }
 
-    /** Returns true if [a] and [b] produce identical rendered visuals. */
-    fun sameVisuals(a: ResolvedTheme, b: ResolvedTheme): Boolean =
-        a.layout == b.layout &&
-            a.faceFinish == b.faceFinish &&
-            a.wellTop == b.wellTop &&
-            a.wellBottom == b.wellBottom &&
-            a.wellAmbient == b.wellAmbient &&
-            a.accent == b.accent &&
-            a.cruise == b.cruise &&
-            a.boost == b.boost &&
-            a.redline == b.redline &&
-            a.regen == b.regen &&
-            a.hv == b.hv &&
-            a.trackOff == b.trackOff &&
-            a.tickMinor == b.tickMinor &&
-            a.tickMajor == b.tickMajor &&
-            a.textHero == b.textHero &&
-            a.textSub == b.textSub &&
-            a.needleCore == b.needleCore &&
-            a.needleGlow == b.needleGlow &&
-            a.chipBg == b.chipBg &&
-            a.chipStroke == b.chipStroke &&
-            a.chipText == b.chipText &&
-            a.chipActiveBg == b.chipActiveBg &&
-            a.chipActiveGlow == b.chipActiveGlow &&
-            a.bloomStrength == b.bloomStrength &&
-            a.scanlineAlpha == b.scanlineAlpha &&
-            a.gridAlpha == b.gridAlpha &&
-            a.vignettePulse == b.vignettePulse
+    /** [t] of the way from [a] to [b]: the colours little by little, the dial at half of it, what is under it at once. */
+    fun lerp(a: ResolvedTheme, b: ResolvedTheme, t: Float): ResolvedTheme {
+        if (t <= 0f) return a
+        if (t >= 1f) return b
+        fun mix(of: (ResolvedTheme) -> Int) = ColorUtils.blendARGB(of(a), of(b), t)
+        return ResolvedTheme(
+            layout = if (t >= 0.5f) b.layout else a.layout,
+            wellTop = mix { it.wellTop },
+            wellBottom = mix { it.wellBottom },
+            accent = mix { it.accent },
+            cruise = mix { it.cruise },
+            boost = mix { it.boost },
+            redline = mix { it.redline },
+            regen = mix { it.regen },
+            hv = mix { it.hv },
+            trackOff = mix { it.trackOff },
+            tickMinor = mix { it.tickMinor },
+            textHero = mix { it.textHero },
+            textSub = mix { it.textSub },
+            needleCore = mix { it.needleCore },
+            needleGlow = mix { it.needleGlow },
+            bloomStrength = a.bloomStrength + (b.bloomStrength - a.bloomStrength) * t,
+            strip = b.strip,
+            peak = b.peak,
+            charge = mix { it.charge },
+        )
+    }
+
+    /** Whether the dial itself is drawn the same in [a] and [b], whatever is under it. */
+    fun sameVisuals(a: ResolvedTheme, b: ResolvedTheme): Boolean = a.copy(strip = b.strip, peak = b.peak) == b
 }

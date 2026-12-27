@@ -74,13 +74,15 @@ internal abstract class LiveGauge(protected val v: SimpleGaugeView) {
         v.removeCallbacks(next); if (since < STALE_MS) v.postDelayed(next, FRAME_MS)
     }
 
+    private val said = listOf(R.string.charge_btn, R.string.ch_ready, R.string.sg_regen_short, R.string.ch_power).associateWith { v.text(it).caps(v.context) }
+
     /** What it is doing, the power and its unit, [size] high, in [room]; the words in [word] and [unit]. */
     protected fun figures(c: Canvas, size: Float, room: Float, small: Boolean, word: Int, unit: Int) {
         val kw = v.snapshot.powerKw
-        val said = v.text(if (v.snapshot.charging) R.string.charge_btn else if (kw == null || abs(kw) <= 0.5f) R.string.ch_ready else if (kw < 0f) R.string.sg_regen_short else R.string.ch_power)
-        v.write(c, said, 0f, -size * 0.52f - (if (small) 4 else 8) * d, 20f, word, room * 0.8f, face = v.medium)
+        val doing = if (v.snapshot.charging) R.string.charge_btn else if (kw == null || abs(kw) <= 0.5f) R.string.ch_ready else if (kw < 0f) R.string.sg_regen_short else R.string.ch_power
+        v.write(c, said.getValue(doing), 0f, -size * 0.52f - (if (small) 4 else 8) * d, 20f, word, room * 0.8f, face = v.medium)
         v.write(c, v.power(kw).first.removePrefix("−"), 0f, size * 0.34f, size / v.sp, t.textHero, room, face = v.medium)
-        v.write(c, v.text(R.string.sg_unit_kw), 0f, size * 0.34f + maxOf((if (small) 32 else 42) * d, size * 0.21f + 18 * d), if (small) 20f else 22f, unit, room * 0.7f)
+        v.write(c, "kW", 0f, size * 0.34f + maxOf((if (small) 32 else 42) * d, size * 0.21f + 18 * d), if (small) 20f else 22f, unit, room * 0.7f)
     }
 
     // ── Light ──

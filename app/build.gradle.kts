@@ -15,8 +15,8 @@ android {
         // Targets Android 9 like the rest of the system: no background restrictions
         // or runtime permissions to handle for an app with the system uid.
         targetSdk = 28
-        versionCode = 372
-        versionName = "1.9.3-beta2"
+        versionCode = 378
+        versionName = "1.9.3-beta8"
         // A build made outside GitHub's runners is told apart: 1.9.0-dev, which the updater places just below
         // 1.9.0, so that 1.9.0 itself and every later version are still offered to it (docs/RELEASE.md)
         if (System.getenv("CI") == null) versionNameSuffix = "-dev"
@@ -25,6 +25,9 @@ android {
         // at each start; freezestart: home's main thread blocked before its first frame (freezeboot: only within 5 min of boot); freeze: blocked a minute after
         // it (#193). Empty otherwise.
         buildConfigField("String", "CRASH_TEST", "\"${project.findProperty("crashTest") ?: ""}\"")
+        // Where MG4Dash looks for its updates. A fork's build looks in the fork (-PupdateRepo=owner/name): the original's next
+        // release would otherwise take the place of what the fork adds
+        buildConfigField("String", "UPDATE_REPO", "\"${project.findProperty("updateRepo") ?: "Skittle6938/MG4Dash"}\"")
     }
 
     flavorDimensions += "target"

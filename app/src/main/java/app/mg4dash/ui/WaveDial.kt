@@ -4,8 +4,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import app.mg4dash.ui.DriftGaugeThemes.ResolvedTheme
 import kotlin.math.PI
@@ -22,7 +20,6 @@ import kotlin.math.sin
  */
 internal class WaveDial {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** A closed wave of [crests], drawn at the height [at]. */
     private class Ring(val crests: Int) {
@@ -32,36 +29,7 @@ internal class WaveDial {
     private val power = Ring(CRESTS)
     private val regen = Ring(REGEN_CRESTS)
 
-    private class Glow { var shader: Shader? = null; var colour = 0; var r = 0f }
-    private val well = Glow()
-    private val glows = List(3) { Glow() }
-
     fun radius(w: Float, h: Float) = min(w, h) * RADIUS
-
-    /** The dark behind the figures and the light of the mode in it, both gone before the sides: no edge to hide. */
-    fun background(c: Canvas, w: Float, h: Float, m: WaveMotion, t: ResolvedTheme, lit: Int) {
-        val r = min(w, h) / 2f
-        c.save(); c.translate(w / 2f, h / 2f)
-        fill.alpha = 255; fill.shader = well.of(t.wellTop, r) { RadialGradient(0f, 0f, r, intArrayOf(t.wellTop, t.wellBottom, ColorUtils.setAlphaComponent(t.wellBottom, 0)), floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP) }
-        c.drawCircle(0f, 0f, r, fill)
-        val most = if (ColorUtils.calculateLuminance(t.wellTop or OPAQUE) > 0.35) 30f else 62f
-        val rest = (1f - m.power.lit - m.regen.lit).coerceIn(0f, 1f)
-        for ((i, glow) in glows.withIndex()) {
-            val colour = when (i) { 0 -> lit; 1 -> t.regen; else -> SLATE }
-            val much = when (i) { 0 -> m.power.lit * (0.7f + 0.3f * m.power.height); 1 -> m.regen.lit * (0.7f + 0.3f * m.regen.height); else -> rest * 0.8f }
-            if (much < 0.01f) continue
-            fill.shader = glow.of(colour, r) { RadialGradient(0f, 0f, r, intArrayOf(colour, ColorUtils.setAlphaComponent(colour, 105), ColorUtils.setAlphaComponent(colour, 0)), floatArrayOf(0f, 0.45f, 0.95f), Shader.TileMode.CLAMP) }
-            fill.alpha = (most * much).toInt()
-            c.drawCircle(0f, 0f, r, fill)
-        }
-        fill.shader = null; fill.alpha = 255
-        c.restore()
-    }
-
-    private inline fun Glow.of(colour: Int, r: Float, make: () -> Shader): Shader {
-        if (shader == null || this.colour != colour || this.r != r) { shader = make(); this.colour = colour; this.r = r }
-        return shader!!
-    }
 
     /** [lit]: the colour of the power's wave, red near the peak ([ResolvedTheme.powerAt]). */
     fun loop(c: Canvas, w: Float, h: Float, m: WaveMotion, t: ResolvedTheme, lit: Int) {
@@ -102,7 +70,7 @@ internal class WaveDial {
     }
 
     companion object {
-        /** The gauge's radius, of its side: the same on the page and on the cluster. */
+        /** The gauge's radius, of its side. */
         const val RADIUS = 0.476f
         /** Not as many on each: they cross all around, and never lie one on the other. */
         const val CRESTS = 8
@@ -113,8 +81,6 @@ internal class WaveDial {
         /** What is free for the figures. */
         const val FREE = BASE - WAVE_HEIGHT - 0.03f
         private const val POINTS = 360
-        private const val OPAQUE = 0xFF shl 24
-        private const val SLATE = 0xFF64748B.toInt()
         private val COS = FloatArray(POINTS) { cos(2 * PI * it / POINTS).toFloat() }
         private val SIN = FloatArray(POINTS) { sin(2 * PI * it / POINTS).toFloat() }
 

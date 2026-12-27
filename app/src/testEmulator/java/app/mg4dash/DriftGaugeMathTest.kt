@@ -2,8 +2,8 @@ package app.mg4dash
 
 import app.mg4dash.ui.DriftGaugeMath
 import app.mg4dash.ui.DriftGaugeMath.PowerScale
-import app.mg4dash.ui.DriftGaugeMath.PowerZone
 import app.mg4dash.ui.DriftGaugePhysics
+import app.mg4dash.ui.DriftGaugeThemes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,21 +40,6 @@ class DriftGaugeMathTest {
         assertEquals(75f, widenedRegen.maxRegenKw, 0.01f)
     }
 
-    @Test fun powerZonesAndSignedFraction() {
-        val s = PowerScale.forModel(64, xpower = false)
-        assertEquals(PowerZone.REGEN, s.zoneFor(-15f))
-        assertEquals(PowerZone.IDLE, s.zoneFor(0.2f))
-        assertEquals(PowerZone.CRUISE, s.zoneFor(30f))
-        assertEquals(PowerZone.BOOST, s.zoneFor(90f))
-        assertEquals(PowerZone.REDLINE, s.zoneFor(125f))
-
-        assertEquals(-1f, s.signedFraction(-60f), 0.001f)
-        assertEquals(-0.5f, s.signedFraction(-25f), 0.001f)
-        assertEquals(0f, s.signedFraction(0f), 0.001f)
-        assertEquals(0.5f, s.signedFraction(85f), 0.001f)
-        assertEquals(1f, s.signedFraction(250f), 0.001f)
-    }
-
     @Test fun dampingAndTheHighestPower() {
         val p = DriftGaugePhysics()
         p.update(kw = 120f, consPer100 = 18f)
@@ -76,7 +61,8 @@ class DriftGaugeMathTest {
     /** The previews' drive goes through everything a gauge can show, without a jump, and starts again where it ended. */
     @Test fun theMadeUpDrive() {
         val kws = (0L..14_000L step 100L).map(DriftGaugeMath::demoKw); val scale = PowerScale.forModel(64, xpower = false)
-        assertEquals(setOf(PowerZone.REGEN, PowerZone.CRUISE, PowerZone.BOOST, PowerZone.REDLINE), kws.map(scale::zoneFor).toSet() - PowerZone.IDLE)
+        val red = scale.peakKw * DriftGaugeThemes.RED
+        for (zone in listOf(-50f..-30f, 5f..scale.continuousKw, scale.continuousKw..red, red..scale.maxDrawKw)) assertTrue("$zone", kws.any { it in zone })
         for ((a, b) in kws.zipWithNext()) assertTrue("$a to $b", kotlin.math.abs(a - b) < 15f)
         assertEquals(DriftGaugeMath.demoKw(0L), DriftGaugeMath.demoKw(14_000L), 0.01f)
         assertEquals(DriftGaugeMath.demoKw(3_210L), DriftGaugeMath.demoKw(3_210L + 14_000L * 5), 0.01f)

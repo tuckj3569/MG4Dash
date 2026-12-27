@@ -77,13 +77,16 @@ class ChargeActivity : PageActivity() {
             }
             setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(10))
         }
-        val title: TextView = kit.text("", 13f, R.color.text_title).apply { titleSpacing = .12f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
+        val title: TextView = kit.text("", 13f, R.color.text_title).apply { titleSpacing = .12f; typeface = app.mg4dash.ui.Fonts.medium }
         // A long value ("385 V · 285 A") gets smaller to fit, rather than cut
         val value: TextView = kit.text("—", 32f, light = true).apply {
             isSingleLine = true
             setAutoSizeTextTypeUniformWithConfiguration(16, 32, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
-        val sub: TextView = kit.text("", 14f, R.color.text_sub).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val sub: TextView = kit.text("", 14f, R.color.text_sub).apply {
+            isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END
+            setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
         var accent: Int? = null
             set(v) {
                 field = v
@@ -110,7 +113,7 @@ class ChargeActivity : PageActivity() {
 
     private fun chip(label: String, color: Int = R.color.text_value, onClick: () -> Unit) = kit.text(label, 16f, color).apply {
         gravity = Gravity.CENTER; isSingleLine = true; titleSpacing = .04f
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        typeface = app.mg4dash.ui.Fonts.medium
         background = GradientDrawable().apply { setColor(Soft.idleOnPage(this@ChargeActivity)); corners(this@ChargeActivity, kit.dp(14).toFloat()); edge(this@ChargeActivity, 1, kit.color(R.color.panel_border)) }
         setPadding(kit.dp(18), 0, kit.dp(18), 0)
         setOnClickListener { onClick() }
@@ -172,7 +175,7 @@ class ChargeActivity : PageActivity() {
         // Right: the curve
         val right = kit.panel()
         val top = kit.row()
-        chartTitle = kit.text("", 14f, R.color.text_title).apply { titleSpacing = .12f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
+        chartTitle = kit.text("", 14f, R.color.text_title).apply { titleSpacing = .12f; typeface = app.mg4dash.ui.Fonts.medium }
         top.addView(chartTitle)
         legend = kit.text("", 14f, R.color.text_sub).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }
         top.addView(legend, kit.lp(0, -2, 1f, l = 16))
@@ -327,8 +330,13 @@ class ChargeActivity : PageActivity() {
         val p = s.points.lastOrNull()
         val now = if (live) p?.kw else null
         tiles[0].accent = if (live) c else null
-        tiles[0].set(getString(R.string.chg_t_power), ChargeText.kw(now ?: s.kwAvg) + " kW",
-            if (live) getString(R.string.chg_max_kw, ChargeText.kw(s.kwMax)) else getString(R.string.chg_avg_max, ChargeText.kw(s.kwMax)))
+        val speed = if (live && !v2l && ChargeLog.flowing(s, car) && VehicleState.isCharging(car.chargeStatus)) app.mg4dash.energy.ChargeSpeed.format(this, now, car, v2l = v2l) else null
+        tiles[0].set(
+            getString(R.string.chg_t_power),
+            ChargeText.kw(now ?: s.kwAvg) + " kW",
+            if (live) listOfNotNull(speed, getString(R.string.chg_max_kw, ChargeText.kw(s.kwMax))).joinToString(" · ")
+            else getString(R.string.chg_avg_max, ChargeText.kw(s.kwMax)),
+        )
         val pct = if (live) ChargeLog.socOf(car) ?: s.socEnd else s.socEnd
         // The live page in the % shown (true SOC with its option on); a past charge keeps its recorded % (the car's)
         fun shown(v: Float?) = if (live) v?.let { app.mg4dash.system.TrueSocStore.shown(it) } else v

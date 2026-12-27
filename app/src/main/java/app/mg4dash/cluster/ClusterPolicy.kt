@@ -36,8 +36,6 @@ enum class ClusterGaugeKind(internal val simple: GaugeKind? = null) {
     HISTORY(GaugeKind.HISTORY),
     LIVE(GaugeKind.LIVE),
     ORB(GaugeKind.ORB),
-    /** Not one to choose: the pressures, to be shown by themselves. */
-    TYRES(GaugeKind.TYRES),
     /** Shown by itself while the car charges. */
     CHARGING
 }

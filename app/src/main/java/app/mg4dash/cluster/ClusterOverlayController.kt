@@ -27,8 +27,7 @@ import app.mg4dash.system.Log
 import app.mg4dash.system.Maintenance
 import app.mg4dash.system.Prefs
 import app.mg4dash.ui.Gauge
-import app.mg4dash.ui.GaugePlace
-import app.mg4dash.ui.GaugeSpot
+import app.mg4dash.ui.GaugeSet
 
 @SuppressLint("StaticFieldLeak")
 object ClusterOverlayController {
@@ -127,7 +126,7 @@ object ClusterOverlayController {
     fun cycleGauge(context: Context, step: Int): Gauge? {
         val app = context.applicationContext
         appContext = app
-        val next = GaugeSpot(Prefs(app), GaugePlace.CLUSTER).step(step) ?: return null
+        val next = GaugeSet(Prefs(app)).stepCluster(step) ?: return null
         Log.i(TAG, "cycled gauge: ${next.id}")
         nudge()
         return next
@@ -291,14 +290,21 @@ object ClusterOverlayController {
         override fun run() {
             if (!running) return
             val app = appContext ?: return
+            // One reading that fails is not the end of the gauges, nor of the home screen: the next one is tried
+            val go = try { refresh(app) } catch (e: Exception) { Log.w(TAG, "refresh failed: ${e.javaClass.simpleName}: ${e.message}"); true }
+            if (go) io.postDelayed(this, REFRESH_MS)
+        }
+
+        /** The car read and shown; false when there is no more to show. */
+        private fun refresh(app: Context): Boolean {
             val now = SystemClock.elapsedRealtime()
             val prefs = Prefs(app)
-            val spot = GaugeSpot(prefs, GaugePlace.CLUSTER)
+            val set = GaugeSet(prefs)
 
             if (Maintenance.on(app)) {
                 releaseYield(app)
                 main.post { detach("maintenance") }
-                return
+                return false
             }
 
             val rawTab = ClusterHardware.readClusterTab()
@@ -312,30 +318,30 @@ object ClusterOverlayController {
             val screenOn = power?.isInteractive != false
 
             val rawSnap = if (!BuildConfig.MOCK) {
-                ClusterHardware.readTelemetry(app, spot)
+                ClusterHardware.readTelemetry(app, set)
             } else {
-                ClusterHardware.demoSnapshot(app, spot, now)
+                ClusterHardware.demoSnapshot(app, set, now)
             }
 
             // Smoothed to be read; a power past the scale widens it, here and on the Vehicle page
-            val kw = rawSnap.powerKw
-            var scale = rawSnap.scale
+            val kw = rawSnap.gauge.powerKw
+            var scale = rawSnap.gauge.scale
             if (kw != null && kw.isFinite()) {
                 smoothedKw = ClusterPolicy.smooth(smoothedKw, kw, now - lastKwAtMs)
                 lastKwAtMs = now
-                if (!BuildConfig.MOCK && !rawSnap.charging) scale.widenFor(kw).takeIf { it.maxDrawKw > scale.maxDrawKw }?.let {
+                if (!BuildConfig.MOCK && !rawSnap.gauge.charging) scale.widenFor(kw).takeIf { it.maxDrawKw > scale.maxDrawKw }?.let {
                     scale = scale.copy(maxDrawKw = it.maxDrawKw)
                     prefs.raw.edit().putFloat("power_scale_kw", scale.maxDrawKw).apply()
                 }
             } else if (now - lastKwAtMs > 3_000L) {
                 smoothedKw = null
             }
-            val snap = rawSnap.copy(powerKw = smoothedKw, scale = scale)
+            val snap = rawSnap.copy(gauge = rawSnap.gauge.copy(powerKw = smoothedKw, scale = scale))
 
             val visibleKind = ClusterPolicy.resolveVisibleGauge(
                 on = prefs.clusterNavTakeover,
-                gauge = (spot.now ?: Gauge.ARC).onCluster,
-                charging = snap.charging,
+                gauge = set.clusterNow.onCluster,
+                charging = snap.gauge.charging,
                 tab = tab,
                 gearRaw = gearRaw,
                 screenOn = screenOn,
@@ -367,7 +373,7 @@ object ClusterOverlayController {
                 }
             }
 
-            io.postDelayed(this, REFRESH_MS)
+            return true
         }
     }
 

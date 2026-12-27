@@ -45,8 +45,7 @@ private fun modes(eco: Long, normal: Long, sport: Long, snow: Long, custom: Long
 enum class GaugeGroup(val nameRes: Int) { POWER(R.string.wc_power), ENERGY(R.string.wc_energy) }
 
 /**
- * The gauges to choose from, by [group]: the order of the settings, and of a swipe. [id] is saved: never renamed, and one that is no
- * longer there is left aside.
+ * The gauges to choose from, by [group]: the order of the settings, and of a swipe. [id] is saved: never renamed.
  */
 enum class Gauge(val id: String, val nameRes: Int, val layout: ModeLayout, val kind: GaugeKind, /** Its small graph until the driver chooses. */ val strip: Strip = Strip.OFF) {
     ARC("arc", R.string.sg_t_arc, ModeLayout.NORMAL_ARC, GaugeKind.DIAL),
@@ -74,19 +73,20 @@ enum class Gauge(val id: String, val nameRes: Int, val layout: ModeLayout, val k
 }
 
 /**
- * The gauges' colour themes: the lit power in each drive mode, the accents and what goes with them. The app's own colour is not one
- * of them. The first leaves each gauge its own. [id] is saved: never changed.
+ * The gauges' colour themes: the lit power in each drive mode, the accents and what goes with them. The first
+ * leaves each gauge its own. In the others every drive mode has a shade of the theme, never another theme's colour;
+ * the regeneration's is across from it, and the red zone's one step hotter. [id] is saved: never changed.
  */
 enum class ColourTheme(val id: Int, val nameRes: Int, val parts: Map<GaugePart, Int>) {
-    ORIGINAL(0, R.string.sg_preset, modes(0xFF24E08A, 0xFF339DFF, 0xFFFF3B30, 0xFFA3EBFF, 0xFFFF4FA8)),
-    CRIMSON(7, R.string.sg_c_crimson, colours(0xFFD3DAE4, 0xFFFF2A44, 0xFF101216, 0xFFFF2A44, 0xFF62C9B0) +
-        modes(0xFF62C9B0, 0xFFFF6B6B, 0xFFFF2A44, 0xFFD3DAE4, 0xFFFF8A3D)),
-    AMBER(6, R.string.sg_c_amber, colours(0xFFFFD79A, 0xFFFF6A2B, 0xFF1A0F05, 0xFFFF4632, 0xFFB8D66B) +
-        modes(0xFFB8D66B, 0xFFFFB02E, 0xFFFF5A2B, 0xFFFFE9C2, 0xFFFF8FA0)),
-    EMERALD(3, R.string.sg_c_emerald, colours(0xFFEFFFF7, 0xFFFFC04A, 0xFF062018, 0xFFFF7A2E, 0xFF4FE3C6) +
-        modes(0xFF9BE84F, 0xFF2EE6A0, 0xFFFFC04A, 0xFFB5F5EC, 0xFF5CC8FF)),
-    VIOLET(4, R.string.sg_c_violet, colours(0xFFFFF0FB, 0xFF5CF0FF, 0xFF1D0A38, 0xFFFF3D74, 0xFF3BEFD6) +
-        modes(0xFF3BEFD6, 0xFFB388FF, 0xFFFF3D74, 0xFFC9D6FF, 0xFFFF7BE5));
+    ORIGINAL(0, R.string.br_original, modes(0xFF24E08A, 0xFF339DFF, 0xFFFF3B30, 0xFFA3EBFF, 0xFFFF4FA8)),
+    CRIMSON(7, R.string.sg_c_crimson, colours(0xFFFFF3F4, 0xFFFF8A3D, 0xFF1C080C, 0xFFFFB31A, 0xFF1FD6C0) +
+        modes(0xFFFF8090, 0xFFFF2444, 0xFFFF5A1F, 0xFFFFC9D2, 0xFFFF3FA0)),
+    AMBER(6, R.string.sg_c_amber, colours(0xFFFFF7E8, 0xFFFF6A14, 0xFF1C1004, 0xFFFF2E3D, 0xFF38BDF8) +
+        modes(0xFFFFE14D, 0xFFFFB020, 0xFFFF6A14, 0xFFFFF0CC, 0xFFFF9E80)),
+    EMERALD(3, R.string.sg_c_emerald, colours(0xFFEFFFF7, 0xFFB4FF39, 0xFF051C13, 0xFFFFB31A, 0xFF4DB5FF) +
+        modes(0xFF7FD8A4, 0xFF12DB86, 0xFFB4FF39, 0xFFD5FBEA, 0xFF1FE0D0)),
+    VIOLET(4, R.string.sg_c_violet, colours(0xFFF8F4FF, 0xFFFF5CC8, 0xFF160A2B, 0xFFFF2E63, 0xFF22E3D3) +
+        modes(0xFF7F9CFF, 0xFFA66BFF, 0xFFF04DFF, 0xFFE0D6FF, 0xFFFF6BC7));
 
     companion object { fun of(id: Int?): ColourTheme = entries.firstOrNull { it.id == id } ?: ORIGINAL }
 }
@@ -142,25 +142,27 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
         colour(GaugePart.BACKGROUND)?.let { picked ->
             val back = dark(picked)
             t = t.copy(wellTop = back, wellBottom = ColorUtils.blendARGB(back, Color.BLACK, 0.60f),
-                trackOff = ColorUtils.blendARGB(back, Color.WHITE, 0.13f), chipBg = ColorUtils.blendARGB(back, Color.WHITE, 0.04f))
+                trackOff = ColorUtils.blendARGB(back, Color.WHITE, 0.13f))
         }
         val back = t.wellTop
         val ink = colour(GaugePart.NUMBERS); val hand = colour(GaugePart.NEEDLE_COLOUR)
-        ink?.let { val on = turned(it, back); t = t.copy(textHero = on, textSub = ColorUtils.blendARGB(on, back, 0.22f), tickMajor = on, tickMinor = ColorUtils.setAlphaComponent(on, 0x73)) }
+        ink?.let { val on = turned(it, back); t = t.copy(textHero = on, textSub = ColorUtils.blendARGB(on, back, 0.22f), tickMinor = ColorUtils.setAlphaComponent(on, 0x73)) }
         hand?.let { t = t.copy(needleCore = turned(it, back)) }
-        t = t.copy(redline = colour(GaugePart.REDLINE) ?: t.redline, regen = colour(GaugePart.REGEN) ?: t.regen)
+        t = t.copy(redline = colour(GaugePart.REDLINE) ?: t.redline, regen = colour(GaugePart.REGEN) ?: t.regen).let { it.copy(charge = it.regen) }
+        // A theme is seen on all of a gauge, whatever the drive mode: the battery's charge, its small graph and what is not lit
+        if (themeOf(gauge) != ColourTheme.ORIGINAL) colour(GaugePart.NORMAL)?.let { sign -> t = t.copy(charge = sign, hv = colour(GaugePart.ECO) ?: sign, trackOff = ColorUtils.blendARGB(back, sign, 0.20f)) }
 
         val its = GaugePart.ofMode(mode)
         // The regeneration's wave is always there beside the power's: a mode with the same colour leaves it another one
         val seen = if (gauge != Gauge.WAVES) its else listOf(its, GaugePart.NORMAL, GaugePart.SPORT).firstOrNull { p -> colour(p)?.let { apart(it, t.regen) > WAVES_APART } == true } ?: its
         val lit = colour(seen) ?: Color.WHITE
-        t = t.copy(accent = lit, cruise = lit, boost = ColorUtils.blendARGB(lit, Color.WHITE, 0.30f), needleGlow = lit, wellAmbient = ColorUtils.setAlphaComponent(lit, 60))
+        t = t.copy(accent = lit, cruise = lit, boost = DriftGaugeThemes.vivid(lit, t.redline, 0.45f), needleGlow = lit)
 
         return t.copy(
             strip = stripOf(gauge), peak = peakOf(gauge),
-            textHero = readable(t.textHero, back, 4.5), textSub = readable(t.textSub, back, 4.5), chipText = readable(t.chipText, back, 4.5),
+            textHero = readable(t.textHero, back, 4.5), textSub = readable(t.textSub, back, 4.5),
             accent = readable(t.accent, back, 3.1), cruise = readable(t.cruise, back, 3.1), boost = readable(t.boost, back, 3.1), needleCore = readable(t.needleCore, back, 3.1),
-            redline = readable(t.redline, back, 3.1), regen = readable(t.regen, back, 3.1), hv = readable(t.hv, back, 3.1), tickMajor = readable(t.tickMajor, back, 3.1),
+            redline = readable(t.redline, back, 3.1), regen = readable(t.regen, back, 3.1), hv = readable(t.hv, back, 3.1), charge = readable(t.charge, back, 3.1),
         )
     }
 
@@ -209,11 +211,6 @@ data class GaugeLook(val values: Map<GaugePart, Int> = emptyMap(), val own: Map<
             return if (under > 0.35 && light > 0.35) ColorUtils.blendARGB(c, Color.BLACK, 0.86f) else if (under < 0.18 && light < 0.03) ColorUtils.blendARGB(c, Color.WHITE, 0.86f) else c
         }
 
-        private fun readable(colour: Int, back: Int, contrast: Double): Int {
-            var c = colour or OPAQUE
-            var step = 0
-            while (step++ < 12 && ColorUtils.calculateContrast(c, back or OPAQUE) < contrast) c = ColorUtils.blendARGB(c, Color.WHITE, 0.18f)
-            return c
-        }
+        private fun readable(colour: Int, back: Int, contrast: Double): Int = DriftGaugeThemes.onFace(colour, back, contrast)
     }
 }

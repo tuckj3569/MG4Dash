@@ -6,7 +6,6 @@
  */
 package app.mg4dash.cluster
 
-import android.os.SystemClock
 import android.content.Context
 import android.content.Intent
 import android.hardware.display.DisplayManager
@@ -15,62 +14,20 @@ import app.mg4dash.BuildConfig
 import app.mg4dash.car.CarBridge
 import app.mg4dash.car.CarProps
 import app.mg4dash.car.DriveSettings
-import app.mg4dash.car.VehicleState
-import app.mg4dash.energy.ChargeKind
-import app.mg4dash.energy.ChargeLog
-import app.mg4dash.energy.DriveEnergy
-import app.mg4dash.energy.EnergyMonitor
-import app.mg4dash.energy.PowerTrace
-import app.mg4dash.energy.InstantCons
-import app.mg4dash.showroom.TyreStatus
 import app.mg4dash.system.Firmware
 import app.mg4dash.system.Log
-import app.mg4dash.system.Prefs
-import app.mg4dash.system.TrueSocStore
-import app.mg4dash.system.Units
-import app.mg4dash.ui.DriftGaugeMath
 import app.mg4dash.ui.DriftGaugeThemes
-import app.mg4dash.ui.GaugeSpot
+import app.mg4dash.ui.GaugeSet
+import app.mg4dash.ui.GaugeSnapshot
 
-/** Tyre pressure / sensor alert level exposed publicly for [ClusterGaugeView]. */
-enum class ClusterTyreAlert { NORMAL, WATCH, LOW, SENSOR }
-
-/** One wheel's live TPMS reading for the cluster tyres gauge. */
-data class ClusterTyre(
-    val pressureKpa: Int?,
-    val pressureText: String?,
-    val tempC: Int?,
-    val status: ClusterTyreAlert,
-)
-
-/** Live telemetry snapshot rendered by [ClusterGaugeView]. */
+/** What a [ClusterGaugeView] shows, read all at once: the gauge's own values, and what only the cluster tells. */
 data class ClusterSnapshot(
-    val powerKw: Float? = null,
-    val packVolts: Float? = null,
+    val gauge: GaugeSnapshot = GaugeSnapshot(),
     val packAmps: Float? = null,
-    val battery12V: Float? = null,
-    val speedKmh: Float? = null,
-    val socPercent: Float? = null,
     val socExact: Boolean = false,
-    val rangeKm: Int? = null,
-    val driveMode: Int? = null,
-    val tripAvgPer100: Float? = null,
-    val tripRegenKwh: Float? = null,
-    val tripDistKm: Float? = null,
-    val outsideTempC: Float? = null,
-    val tyres: List<ClusterTyre> = emptyList(),
-    val charging: Boolean = false,
-    val chargeKind: ChargeKind? = null,
     val chargeRemainMin: Int? = null,
-    val chargeTargetPct: Int? = null,
-    val chargeAddedKwh: Float? = null,
     val chargeDone: Boolean = false,
-    val miles: Boolean = false,
-    val scale: DriftGaugeMath.PowerScale = DriftGaugeMath.PowerScale.forModel(64, xpower = false),
-    val consPer100: Float? = null,
-    val batteryModel: Int = 64,
-    val energy: DriveEnergy = DriveEnergy(),
-    val driftTheme: DriftGaugeThemes.ResolvedTheme? = null,
+    val theme: DriftGaugeThemes.ResolvedTheme? = null,
 )
 
 /** Hardware access for the MG4 7" instrument cluster (secondary display, tab, ready signal, telemetry). */
@@ -177,123 +134,31 @@ internal object ClusterHardware {
         }
     }
 
-    /** Reads the car off the main thread, for the gauge [spot] shows. */
-    fun readTelemetry(context: Context, spot: GaugeSpot): ClusterSnapshot {
-        val prefs = Prefs(context)
+    /** Reads the car off the main thread, for the gauge [set] has on the cluster. */
+    fun readTelemetry(context: Context, set: GaugeSet): ClusterSnapshot {
         val s = CarBridge.state.value
-        val miles = Units.miles(context)
-
-        val volts = CarProps.getFloat(CarProps.BMS_PACK_VOL)?.takeIf { it in 100f..900f }
-        val amps = CarProps.getFloat(CarProps.BMS_PACK_CRNT)?.takeIf { it.isFinite() && it in -600f..1200f }
-        val rawKw = if (volts != null && amps != null) volts * amps / 1000f else null
-        val v12 = CarProps.battery12V()
-        val speed = InstantCons.speedNow()?.takeIf { it in 0f..260f }
-
-        val socPrecise = s.socPrecise?.takeIf { v ->
-            s.batteryPercent == null || kotlin.math.abs(v - s.batteryPercent) < 1.5f
-        }
-        val shownSoc = TrueSocStore.shown(s)
-        val socExact = socPrecise != null && shownSoc != null
-
-        val trip = EnergyMonitor.sinceStart.value
-        val outside = s.outsideTemp?.takeIf { it in -50f..70f }
-
-        val tyres = (0..3).map { idx ->
-            val kpa = CarProps.getInt(0x21401553 + idx)?.takeIf { it in 10..600 }
-            val state = CarProps.getInt(0x21401557 + idx)
-            val temp = CarProps.getInt(0x2140155b + idx)?.takeIf { it in -40..120 }
-            val alert = when (TyreStatus.from(kpa, state)) {
-                TyreStatus.NORMAL -> ClusterTyreAlert.NORMAL
-                TyreStatus.WATCH -> ClusterTyreAlert.WATCH
-                TyreStatus.LOW_PRESSURE -> ClusterTyreAlert.LOW
-                TyreStatus.SENSOR_WARNING -> ClusterTyreAlert.SENSOR
-            }
-            ClusterTyre(
-                pressureKpa = kpa,
-                pressureText = kpa?.let { Units.pressureNumber(context, it) },
-                tempC = temp,
-                status = alert,
-            )
-        }
-
-        val liveCharge = ChargeLog.live.value
-        val isCharging = VehicleState.isCharging(s.chargeStatus)
-        val pluggedAc = CarProps.getInt(CarProps.PLUG_AC) == 2
-        val pluggedDc = CarProps.getInt(CarProps.PLUG_DC) == 2
-        val chargeKind = when {
-            liveCharge != null && liveCharge.kind != ChargeKind.V2L -> liveCharge.kind
-            pluggedDc -> ChargeKind.DC
-            pluggedAc -> ChargeKind.AC
-            else -> null
-        }
-        val targetPct = CarProps.targetSocPercent(CarProps.getInt(CarProps.CHRG_TRGT_SOC))
-        val chargeDone = !isCharging && (pluggedAc || pluggedDc) && s.chargeStatus == 2
-        if (rawKw != null && !VehicleState.isPlugged(s.chargeStatus)) PowerTrace.seen(SystemClock.elapsedRealtime(), rawKw)
-        // Now, else the drive's average
-        val per100 = if (rawKw != null && speed != null && speed > 5f) rawKw / speed * 100f else trip.per100
-
+        val gauge = GaugeSnapshot.read(context)
+        val plugged = CarProps.getInt(CarProps.PLUG_AC) == 2 || CarProps.getInt(CarProps.PLUG_DC) == 2
+        val precise = s.socPrecise?.takeIf { v -> s.batteryPercent == null || kotlin.math.abs(v - s.batteryPercent) < 1.5f }
         return ClusterSnapshot(
-            powerKw = rawKw,
-            packVolts = volts,
-            packAmps = amps,
-            battery12V = v12,
-            speedKmh = speed,
-            socPercent = shownSoc,
-            socExact = socExact,
-            rangeKm = s.rangeKm?.takeIf { it >= 0 },
-            driveMode = s.driveMode,
-            tripAvgPer100 = trip.per100,
-            tripRegenKwh = trip.regenKwh.takeIf { it >= 0f },
-            tripDistKm = trip.distKm.takeIf { it > 0f },
-            outsideTempC = outside,
-            tyres = tyres,
-            charging = isCharging,
-            chargeKind = chargeKind,
+            gauge = gauge,
+            packAmps = CarProps.getFloat(CarProps.BMS_PACK_CRNT)?.takeIf { it in -600f..1200f },
+            socExact = precise != null && gauge.socPercent != null,
             chargeRemainMin = s.chargeRemainMin?.takeIf { it > 0 },
-            chargeTargetPct = targetPct,
-            chargeAddedKwh = liveCharge?.kwh?.takeIf { it > 0f },
-            chargeDone = chargeDone,
-            miles = miles,
-            scale = DriftGaugeMath.PowerScale.of(prefs),
-            consPer100 = per100,
-            batteryModel = prefs.batteryModel,
-            energy = DriveEnergy.read(),
-            driftTheme = spot.theme(s.driveMode),
+            chargeDone = !gauge.charging && plugged && s.chargeStatus == 2,
+            theme = set.look.theme(set.clusterNow, s.driveMode),
         )
     }
 
-    /** Made-up values, moving with [nowMs]: the simulated car and the settings' preview only, never what a real car shows. */
-    fun demoSnapshot(context: Context, spot: GaugeSpot, nowMs: Long): ClusterSnapshot {
-        val prefs = Prefs(context)
-        val s = CarBridge.state.value
-        val mode = s.driveMode ?: DriftGaugeThemes.MODE_NORMAL
-        val kw = DriftGaugeMath.demoKw(nowMs)
-        val volts = 372f - kw * 0.16f
+    /** Made-up values, moving with [nowMs]: the simulated car only, never what a real car shows. */
+    fun demoSnapshot(context: Context, set: GaugeSet, nowMs: Long): ClusterSnapshot {
+        val gauge = GaugeSnapshot.demo(context, nowMs); val kw = gauge.powerKw ?: 0f
         return ClusterSnapshot(
-            powerKw = kw,
-            packVolts = volts,
-            packAmps = kw * 1000f / volts,
-            battery12V = 13.4f,
-            speedKmh = 82f,
-            socPercent = s.batteryPercent?.toFloat() ?: 76f,
+            gauge = gauge,
+            packAmps = kw * 1000f / (372f - kw * 0.16f),
             socExact = true,
-            rangeKm = s.rangeKm ?: 278,
-            driveMode = mode,
-            tripAvgPer100 = 15.4f,
-            tripRegenKwh = 1.2f,
-            tripDistKm = 18.6f,
-            outsideTempC = s.outsideTemp ?: 14.0f,
-            tyres = listOf(252, 248, 272, 276).mapIndexed { i, kpa -> ClusterTyre(kpa, Units.pressureNumber(context, kpa), 22 + i % 2, ClusterTyreAlert.NORMAL) },
-            chargeKind = ChargeKind.DC,
             chargeRemainMin = 24,
-            chargeTargetPct = 80,
-            chargeAddedKwh = 14.8f,
-            miles = Units.miles(context),
-            scale = DriftGaugeMath.PowerScale.of(prefs),
-            consPer100 = (kw / 82f * 100f).coerceIn(-14f, 38f),
-            batteryModel = prefs.batteryModel,
-            energy = DriveEnergy.demo(nowMs, DriftGaugeMath::demoKw),
-            driftTheme = spot.theme(mode),
+            theme = set.look.theme(set.clusterNow, CarBridge.state.value.driveMode ?: DriftGaugeThemes.MODE_NORMAL),
         )
     }
 }

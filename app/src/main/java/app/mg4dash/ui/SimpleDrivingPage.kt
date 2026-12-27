@@ -14,7 +14,6 @@ import app.mg4dash.R
 import app.mg4dash.car.CarBridge
 import app.mg4dash.car.CarProps
 import app.mg4dash.car.VehicleState
-import app.mg4dash.cluster.ClusterHardware
 import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.energy.EnergyMonitor
 import app.mg4dash.energy.InstantCons
@@ -32,24 +31,30 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The Tyres tab of the Vehicle page, when the driver chose gauges for it: the [tyres], then each gauge filling the whole pane, the big
- * dial ([DriftPowerGaugeView]) or a [SimpleGaugeView] in its place. A swipe up or down goes to the next one, holding a gauge opens its colours; everything else
- * is in Settings › Car › Gauges ([GaugePopup]), where one of these is the preview, in a made-up drive ([demo]).
+ * The Tyres tab of the Vehicle page, when the driver chose gauges for it: the [tyres], then each gauge on a card filling the whole pane,
+ * a power dial ([DriftPowerGaugeView]) or a [SimpleGaugeView] in its place. A swipe up or down goes to the next one, holding a gauge opens
+ * its colours; everything else is in Settings › Car › Gauges ([GaugePopup]), where one of these, without tyres, is the preview, in a
+ * made-up drive ([demo]).
  */
-class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val tyres: View? = null) : FrameLayout(a) {
+class SimpleDrivingPage(private val a: Activity, private val tyres: View? = null) : FrameLayout(a) {
     /** Its settings are open: a made-up drive. */
     internal var demo = false
     /** Shown in place of the one chosen, while its colours are. */
     internal var only: Gauge? = null
-    private val showing get() = only ?: spot.now ?: spot.set.gauges.firstOrNull() ?: Gauge.ARC
+    private val showing get() = only ?: set.now
     private val madeUp get() = demo || BuildConfig.MOCK && !isRobolectric
     /** The tyres are what is seen. */
-    internal val onTyres get() = tyres != null && spot.onTyres
+    internal val onTyres get() = tyres != null && set.onTyres
     private val prefs = Prefs(a)
-    internal val spot = GaugeSpot(prefs, place)
+    private val set = GaugeSet(prefs)
 
     internal val gauge = DriftPowerGaugeView(a)
     internal val simple = SimpleGaugeView(a)
+    /** What they are on: the same as the other panes', of which this is one ([FadeOutline] gives them all their outline). */
+    internal val card = FrameLayout(a).apply {
+        setBackgroundResource(R.drawable.bg_panel); elevation = Kit(a).dp(6).toFloat()
+        for (v in listOf(gauge, simple)) addView(v, LayoutParams(-1, -1))
+    }
     internal val dots = GaugeDots(a)
     internal var kind = GaugeKind.DIAL; private set
     /** Called when a swipe changed the gauge. */
@@ -63,8 +68,7 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
         addView(SwipeBox(a, horizontal = false) { flick(it) }.apply {
             // Holds the touch, for a swipe to be seen
             tyres?.let { it.isClickable = true; addView(it, LayoutParams(-1, -1)) }
-            addView(gauge, LayoutParams(-1, -1))
-            addView(simple, LayoutParams(-1, -1))
+            addView(card, LayoutParams(-1, -1))
         }, LayoutParams(-1, -1))
         addView(dots, LayoutParams(-2, -2, Gravity.CENTER_VERTICAL or Gravity.END))
         for (v in listOf(gauge, simple)) v.setOnLongClickListener { GaugePopup.colours(a, showing); true }
@@ -73,30 +77,37 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
 
     /** The next gauge (+1) or the one before (−1), round and round, the tyres before the first one. */
     private fun flick(by: Int) {
-        val all = spot.gauges
-        if (tyres != null) {
-            val to = Math.floorMod((if (onTyres) 0 else all.indexOf(spot.now) + 1) + by, all.size + 1)
-            if (to == 0) spot.onTyres = true else spot.now = all[to - 1]
-        } else if (spot.step(by) == null) return
+        val all = steps; if (all.size < 2) return
+        go(all[Math.floorMod(all.indexOf(step) + by, all.size)])
+    }
+
+    fun showTyres() { if (tyres != null && !onTyres) go(null) }
+
+    /** What is gone through, null being the tyres; and the one seen. */
+    private val steps: List<Gauge?> get() = (if (tyres == null) emptyList() else listOf(null)) + set.gauges
+    private val step: Gauge? get() = if (onTyres) null else set.now
+    private fun go(to: Gauge?) {
+        if (to == null) set.onTyres = true else set.now = to
         refreshOptions()
         showDots()
         flicked()
     }
 
-    fun showTyres() { if (!onTyres) { spot.onTyres = true; refreshOptions(); showDots(); flicked() } }
-
-    private fun showDots() = spot.gauges.let { if (tyres == null) dots.show(it.size, it.indexOf(spot.now)) else dots.show(it.size + 1, if (onTyres) 0 else it.indexOf(spot.now) + 1) }
+    private fun showDots() = steps.let { dots.show(it.size, it.indexOf(step)) }
 
     fun render(s: VehicleState = CarBridge.state.value, animate: Boolean = true) {
-        val theme = spot.theme(s.driveMode, showing)
+        val theme = set.look.theme(showing, s.driveMode)
         gauge.setTheme(theme, animate)
         simple.theme = theme
     }
 
     fun refreshOptions() {
         kind = showing.kind
-        val seen = when { onTyres -> tyres; kind == GaugeKind.DIAL -> gauge; else -> simple }
-        for (v in listOfNotNull(tyres, gauge, simple)) v.visibility = if (v === seen) View.VISIBLE else View.GONE
+        // The one that is not seen keeps its size: the page gives its panes their outline once, and only those that have one
+        tyres?.visibility = if (onTyres) View.VISIBLE else View.INVISIBLE
+        card.visibility = if (onTyres) View.INVISIBLE else View.VISIBLE
+        gauge.visibility = if (kind == GaugeKind.DIAL) View.VISIBLE else View.GONE
+        simple.visibility = if (kind == GaugeKind.DIAL) View.GONE else View.VISIBLE
         if (kind != GaugeKind.DIAL) simple.kind = kind
         gauge.powerScale = PowerScale.of(prefs)
         render(animate = false)
@@ -141,14 +152,13 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
     private var lastAmps: Float? = null
     private var energyAt = -SIMPLE_POLL_MS
 
-    /** A simple gauge reads what the 7" cluster's does. */
     private suspend fun pollSimpleOnce() {
-        if (gauge.staticForTest) return
-        simple.snapshot = if (madeUp) ClusterHardware.demoSnapshot(a, spot, SystemClock.elapsedRealtime()) else withContext(Dispatchers.IO) { ClusterHardware.readTelemetry(a, spot) }
+        if (gauge.still) return
+        simple.snapshot = if (madeUp) GaugeSnapshot.demo(a, SystemClock.elapsedRealtime()) else withContext(Dispatchers.IO) { GaugeSnapshot.read(a) }
     }
 
-    private suspend fun pollTelemetryOnce() {
-        if (gauge.staticForTest) return
+    internal suspend fun pollTelemetryOnce() {
+        if (gauge.still) return
         val trip = EnergyMonitor.tripSeq
         if (trip != lastTripSeq) {
             if (lastTripSeq >= 0) gauge.resetSessionPeaks()
@@ -164,13 +174,13 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
         } else {
             withContext(Dispatchers.IO) {
                 val v = CarProps.getFloat(CarProps.BMS_PACK_VOL)?.takeIf { it in 100f..900f }
-                val i = CarProps.getFloat(CarProps.BMS_PACK_CRNT)?.takeIf { it.isFinite() }
+                val i = CarProps.getFloat(CarProps.BMS_PACK_CRNT)?.takeIf { it in -600f..1200f }
                 v to i
             }
         }
         val kw = if (volts != null && amps != null) volts * amps / 1000f else null
 
-        // Remember XPower auto-detection and scale widening just like MainActivity
+        // XPower and a higher power are remembered as on the home (MainActivity)
         val rolling = (state.speedKmh ?: 0f) > 5f && !plugged
         xpowerHits = if (!demo && rolling && kw != null && kw >= PowerBar.XPOWER_DETECT_KW && kw < 400f) xpowerHits + 1 else 0
         if (xpowerHits >= 2 && !prefs.xpower) {
@@ -200,7 +210,7 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
         charging: Boolean = !demo && VehicleState.isCharging(CarBridge.state.value.chargeStatus),
         speedKmh: Float? = CarBridge.state.value.speedKmh,
     ) {
-        if (gauge.staticForTest) return
+        if (gauge.still) return
         val instantVal = if (madeUp) {
             lastKw?.let { (it / 82f * 100f).coerceIn(-14f, 38f) }
         } else if (plugged) {
@@ -215,10 +225,8 @@ class SimpleDrivingPage(private val a: Activity, place: GaugePlace, private val 
                 kw = lastKw,
                 amps = lastAmps,
                 consPer100 = instantVal ?: tripAvg,
-                tripAvgPer100 = tripAvg,
                 plugged = plugged,
                 charging = charging,
-                speedKmh = speedKmh,
             ),
         )
     }

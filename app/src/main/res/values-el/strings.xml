@@ -2080,6 +2080,11 @@
     <string name="sg_gauges">Ενδείξεις</string>
     <string name="sg_where_desc">Καρτέλα Ελαστικά: μόνο στην απλή διάταξη της σελίδας Όχημα.</string>
     <string name="sg_where_tyres">Ελαστικά: στη σελίδα Όχημα, σύρετε πάνω ή κάτω στα ελαστικά.</string>
+    <string name="sg_where_cluster">Πίνακας: ανοίξτε τη σελίδα Πλοήγηση από το τιμόνι· joystick πάνω ή κάτω για άλλη ένδειξη.</string>
+    <string name="cluster_tile">Πίνακας</string>
+    <string name="cluster_charge_done">Ολοκλ.</string>
+    <string name="cluster_dur_hm">%1$dω %2$dλ</string>
+    <string name="cluster_dur_m">%1$d λ</string>
     <string name="sg_cons_instant">Τώρα</string>
     <string name="sg_peak_short">ΑΙΧΜΗ</string>
     <string name="sg_regen_short">ΑΝΑΚΤ</string>

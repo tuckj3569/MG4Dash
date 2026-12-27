@@ -3,6 +3,7 @@ package app.mg4dash.ui
 import android.graphics.Color
 import androidx.core.graphics.ColorUtils
 import app.mg4dash.R
+import app.mg4dash.cluster.ClusterGaugeKind
 import app.mg4dash.ui.DriftGaugeThemes.ModeLayout
 import app.mg4dash.ui.DriftGaugeThemes.ResolvedTheme
 import kotlin.math.abs
@@ -61,6 +62,9 @@ enum class Gauge(val id: String, val nameRes: Int, val layout: ModeLayout, val k
 
     /** The small graphs it can have: its own large one is not among them. */
     val strips: List<Strip> get() = Strip.entries.filter { this != HISTORY || it != Strip.CONSUMPTION }
+
+    /** The same one, drawn for the 7" cluster. */
+    val onCluster: ClusterGaugeKind get() = ClusterGaugeKind.entries.firstOrNull { it.simple == kind } ?: ClusterGaugeKind.DRIFT_POWER
 
     companion object {
         val DIALS = entries.filter { it.dial }

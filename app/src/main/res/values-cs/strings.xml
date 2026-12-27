@@ -2080,6 +2080,11 @@
     <string name="sg_gauges">Ukazatele</string>
     <string name="sg_where_desc">Karta Pneumatiky: jen v rozložení Jednoduché stránky Vozidlo.</string>
     <string name="sg_where_tyres">Pneumatiky: na stránce Vozidlo přejeďte po pneumatikách nahoru nebo dolů.</string>
+    <string name="sg_where_cluster">Displej: z volantu otevřete jeho stránku Navigace; joystick nahoru nebo dolů přepne ukazatel.</string>
+    <string name="cluster_tile">Displej</string>
+    <string name="cluster_charge_done">Dokončeno</string>
+    <string name="cluster_dur_hm">%1$dh %2$dm</string>
+    <string name="cluster_dur_m">%1$d min</string>
     <string name="sg_cons_instant">Nyní</string>
     <string name="sg_peak_short">ŠPIČKA</string>
     <string name="sg_regen_short">REKUP</string>

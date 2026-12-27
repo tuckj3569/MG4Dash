@@ -219,7 +219,7 @@ class SettingsActivity : AppCompatActivity() {
         val initialTab = if (savedInstanceState == null) {
             when (intent.getStringExtra(EXTRA_OPEN)) {
                 OPEN_DATA -> TAB_SYSTEM
-                OPEN_RADAR -> TAB_CAR
+                OPEN_RADAR, OPEN_GAUGES -> TAB_CAR
                 else -> intent.getIntExtra(EXTRA_TAB, -1).takeIf { it in tabs.indices }
                     ?: prefs.raw.getInt("settings_tab", 0).coerceIn(0, tabs.size - 1)
             }
@@ -249,7 +249,7 @@ class SettingsActivity : AppCompatActivity() {
         pendingOpen = what
         when (what) {
             OPEN_DATA -> showTab(TAB_SYSTEM)
-            OPEN_RADAR -> showTab(TAB_CAR)
+            OPEN_RADAR, OPEN_GAUGES -> showTab(TAB_CAR)
             else -> i.getIntExtra(EXTRA_TAB, -1).takeIf { it in tabs.indices }?.let { showTab(it) }
         }
         if (pendingOpen != null && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) &&
@@ -292,6 +292,7 @@ class SettingsActivity : AppCompatActivity() {
         when (what) {
             OPEN_DATA -> dataWindow()
             OPEN_RADAR -> showRadarPopup()
+            OPEN_GAUGES -> app.mg4dash.ui.GaugePopup.open(this)
         }
     }
 
@@ -548,6 +549,9 @@ class SettingsActivity : AppCompatActivity() {
         val gauges = app.mg4dash.ui.GaugeSet(prefs)
         switchDoor(comfort, R.drawable.ic_gauge, getString(R.string.sg_gauges), { app.mg4dash.ui.GaugePopup.summary(this) },
             { gauges.on }, { gauges.on = it; closed(); if (it) app.mg4dash.ui.GaugePopup.open(this) }) { app.mg4dash.ui.GaugePopup.open(this) }
+        // The same ones on the 7" cluster
+        switchDoor(comfort, R.drawable.ic_cluster_gauge, "${getString(R.string.sg_gauges)} · ${getString(R.string.cluster_tile)}", { app.mg4dash.ui.GaugePopup.summary(this, cluster = true) },
+            { gauges.cluster }, { app.mg4dash.cluster.ClusterOverlayController.setNavTakeover(this, it); closed(); if (it) app.mg4dash.ui.GaugePopup.open(this) }) { app.mg4dash.ui.GaugePopup.open(this) }
 
         val services = panel(tab.right, getString(R.string.st_energy_services))
         door(services, R.drawable.ic_bolt, getString(R.string.st_energy_charging), { getString(R.string.sm_energy, onOff(prefs.chargeHistory), onOff(prefs.v2lAuto)) }) {
@@ -855,6 +859,7 @@ class SettingsActivity : AppCompatActivity() {
         const val EXTRA_FINISH_ONLY = "finish_only"
         const val OPEN_DATA = "data"
         const val OPEN_RADAR = "radar"
+        const val OPEN_GAUGES = "gauges"
 
         private const val TAB_HEIGHT_DP = 64
         /** 24 px in the page's context: a row's summary, the notes, the counter. */

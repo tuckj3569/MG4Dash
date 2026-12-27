@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.view.View
 import androidx.core.graphics.ColorUtils
 import app.mg4dash.R
+import app.mg4dash.cluster.ClusterGaugeView
 import app.mg4dash.energy.DriveEnergy
 import app.mg4dash.system.Units
 import app.mg4dash.ui.DriftGaugeMath.DriftGaugeTelemetry
@@ -33,8 +34,9 @@ import kotlin.math.sin
  *  - [ModeLayout.WAVES]: the power in large figures inside two waves ([WaveDial]), which turn by themselves
  *
  * Nothing moves in the others but the values. Each is drawn straight on its card: no background of its own.
+ * The same ones on the 7" [cluster], in its small square and on the instruments' own black: what would be too small there is left out.
  */
-class DriftPowerGaugeView(context: Context) : View(context) {
+class DriftPowerGaugeView(context: Context, private val cluster: Boolean = false) : View(context) {
 
     var powerScale: PowerScale = PowerScale.forModel(64, false)
         set(v) { if (field != v) { field = v; invalidate() } }
@@ -57,12 +59,12 @@ class DriftPowerGaugeView(context: Context) : View(context) {
     private var themeAnimating = false
 
     /** The colour of the card it is drawn on, and the look made for it. */
-    private val page = simplePaneColour(context)
+    private val page = if (cluster) ClusterGaugeView.CLUSTER_BG else simplePaneColour(context)
     private var seatedFrom: ResolvedTheme? = null
     private lateinit var seatedTheme: ResolvedTheme
 
-    private val d = resources.displayMetrics.density
-    private val sp = resources.displayMetrics.scaledDensity
+    private val d = if (cluster) 1f else resources.displayMetrics.density
+    private val sp = if (cluster) 1f else resources.displayMetrics.scaledDensity
     private val strip = GaugeStrip(context, d, sp)
     private val waves = WaveDial()
     private val heroFont: Typeface = Themes.valueFont(context)
@@ -197,10 +199,13 @@ class DriftPowerGaugeView(context: Context) : View(context) {
 
     // ── Words and colours ──
 
-    /** [txt] at the smallest size allowed, never made smaller: cut with an ellipsis when wider than [maxW]. */
+    /**
+     * [txt] at the smallest size allowed, never made smaller: cut with an ellipsis when wider than [maxW]. On the cluster half a word
+     * is worse than none: it is left out, its place, its unit and its colour say as much.
+     */
     private fun small(txt: String, maxW: Float): String {
         textP.textSize = MIN_TEXT_SP * sp
-        return if (textP.measureText(txt) <= maxW) txt
+        return if (textP.measureText(txt) <= maxW) txt else if (cluster) ""
         else android.text.TextUtils.ellipsize(txt, android.text.TextPaint(textP), maxW, android.text.TextUtils.TruncateAt.END).toString()
     }
 
@@ -269,9 +274,10 @@ class DriftPowerGaugeView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         if (width <= 1 || height <= 1) return
-        val w = width.toFloat()
-        val h = height.toFloat()
+        if (cluster) ClusterGaugeView.pane(canvas, width, height) { side -> gauge(canvas, side, side) } else gauge(canvas, width.toFloat(), height.toFloat())
+    }
 
+    private fun gauge(canvas: Canvas, w: Float, h: Float) {
         val now = SystemClock.uptimeMillis()
         var keepAnimating = false
         if (!still) {
@@ -294,14 +300,14 @@ class DriftPowerGaugeView(context: Context) : View(context) {
 
         val theme = seated(activeTheme)
         // What the small graph leaves for the gauge
-        val free = h - GaugeStrip.room(theme, d)
+        val free = h - GaugeStrip.room(theme, d, cluster)
         val kw = physics.shownKw
         when (theme.layout) {
             ModeLayout.NORMAL_ARC -> drawNormalArc(canvas, w, free, kw, physics.shownCons, theme)
             ModeLayout.CUSTOM_DRIFT -> drawCustomDrift(canvas, w, free, kw, physics.shownCons, theme)
             ModeLayout.WAVES -> drawWaves(canvas, w, free, kw, theme)
         }
-        if (free < h) strip.draw(canvas, w, free + GaugeStrip.above(d), h - GaugeStrip.under(d), energy, if (telemetry.kw == null) null else signedKw(), theme, still = still)
+        if (free < h) strip.draw(canvas, w, free + GaugeStrip.above(d), h - GaugeStrip.under(d, cluster), energy, if (telemetry.kw == null) null else signedKw(), theme, still = still)
 
         // Drawn again only while a value or the look is still on its way; the waves always, at half the pace while they
         // are calm, those of both sides in the same frame
@@ -517,8 +523,8 @@ class DriftPowerGaugeView(context: Context) : View(context) {
         val barW = (w * 0.036f).coerceIn(18f * d, 28f * d)
         val slant = (w * 0.028f).coerceIn(12f * d, 24f * d)
         val side = 24f * d
-        drawBar(c, true, side, side + slant, h * 0.31f, h * 0.65f, barW, if (kw < -0.3f) (-kw / powerScale.maxRegenKw.coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f, theme)
-        drawBar(c, false, w - side - barW, w - side - barW - slant, h * 0.31f, h * 0.65f, barW, if (kw > 0.3f) (kw / powerScale.maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f, theme)
+        drawBar(c, w, true, side, side + slant, h * 0.31f, h * 0.65f, barW, if (kw < -0.3f) (-kw / powerScale.maxRegenKw.coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f, theme)
+        drawBar(c, w, false, w - side - barW, w - side - barW - slant, h * 0.31f, h * 0.65f, barW, if (kw > 0.3f) (kw / powerScale.maxDrawKw.coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f, theme)
 
         // Between them, what it is doing, the power and its unit
         val middle = h * 0.52f
@@ -556,7 +562,7 @@ class DriftPowerGaugeView(context: Context) : View(context) {
     }
 
     /** A bar in twelve steps, slanting from [xBot] to [xTop], [full] of it lit, its name under it. */
-    private fun drawBar(c: Canvas, left: Boolean, xBot: Float, xTop: Float, yTop: Float, yBot: Float, barW: Float, full: Float, theme: ResolvedTheme) {
+    private fun drawBar(c: Canvas, w: Float, left: Boolean, xBot: Float, xTop: Float, yTop: Float, yBot: Float, barW: Float, full: Float, theme: ResolvedTheme) {
         val lit = (full * BAR_STEPS).roundToInt()
         val step = (yBot - yTop) / BAR_STEPS
         for (i in 0 until BAR_STEPS) {
@@ -584,7 +590,7 @@ class DriftPowerGaugeView(context: Context) : View(context) {
         textP.typeface = boldFont
         textP.textAlign = if (left) Paint.Align.LEFT else Paint.Align.RIGHT
         textP.color = if (left) theme.regen else theme.accent
-        c.drawText(small(if (left) sRegen else sPower, width * 0.24f), if (left) xBot - 6f * d else xBot + barW + 6f * d, yBot + 22f * d, textP)
+        c.drawText(small(if (left) sRegen else sPower, w * if (cluster) 0.42f else 0.24f), if (left) xBot - 6f * d else xBot + barW + 6f * d, yBot + 22f * d, textP)
     }
 
     /** One of the figures at the bottom: a line of its colour, its name, the value, its unit. */
@@ -598,12 +604,15 @@ class DriftPowerGaugeView(context: Context) : View(context) {
         textP.textAlign = Paint.Align.CENTER
         textP.typeface = boldFont
         textP.color = colour
-        c.drawText(small(title, w - 12f * d), cx, t + 24f * d, textP)
+        c.drawText(if (cluster) fitting(w - 6f * d, title) else small(title, w - 12f * d), cx, t + 24f * d, textP)
 
         textP.typeface = heroFont
         textP.textSize = ((b - t) * 0.40f).coerceIn(MIN_TEXT_SP * sp, 29f * sp)
         textP.color = theme.textHero
-        c.drawText(value, cx, t + 24f * d + (b - t - 32f * d) * 0.52f, textP)
+        // On the cluster a low one, over a small graph, has no room for the unit
+        val alone = cluster && b - t < 80f * d
+        c.drawText(value, cx, if (alone) b - 12f * d else t + 24f * d + (b - t - 32f * d) * 0.52f, textP)
+        if (alone) return
 
         textP.typeface = medFont
         textP.color = theme.textSub

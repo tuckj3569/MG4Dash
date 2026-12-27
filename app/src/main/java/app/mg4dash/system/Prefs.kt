@@ -660,5 +660,9 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("log_full", Log.fullByDefault(app.mg4dash.BuildConfig.VERSION_NAME))
         set(v) = sp.edit().putBoolean("log_full", v).apply()
 
+    // ── The 7" instrument cluster ──
+    /** Its Navigation page shows the driver's gauges ([app.mg4dash.ui.GaugeSet]). */
+    var clusterNavTakeover by bool("cluster_nav_takeover", false)
+
     val raw: SharedPreferences get() = sp
 }

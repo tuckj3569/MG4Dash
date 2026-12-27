@@ -2080,6 +2080,11 @@
     <string name="sg_gauges">Indicatori</string>
     <string name="sg_where_desc">Scheda Pneumatici: solo con la disposizione Semplice della pagina Veicolo.</string>
     <string name="sg_where_tyres">Pneumatici: nella pagina Veicolo, scorri su o giù sugli pneumatici.</string>
+    <string name="sg_where_cluster">Quadro: apri la sua pagina Navigazione dal volante; joystick su o giù per cambiare indicatore.</string>
+    <string name="cluster_tile">Quadro</string>
+    <string name="cluster_charge_done">Completa</string>
+    <string name="cluster_dur_hm">%1$dh %2$dm</string>
+    <string name="cluster_dur_m">%1$d min</string>
     <string name="sg_cons_instant">Ora</string>
     <string name="sg_peak_short">PICCO</string>
     <string name="sg_regen_short">RECUP</string>

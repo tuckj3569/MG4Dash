@@ -2080,6 +2080,11 @@
     <string name="sg_gauges">Meters</string>
     <string name="sg_where_desc">Tabblad Banden: alleen in de indeling Eenvoudig van de voertuigpagina.</string>
     <string name="sg_where_tyres">Banden: veeg op de voertuigpagina omhoog of omlaag over de banden.</string>
+    <string name="sg_where_cluster">Scherm: open de pagina Navigatie met het stuur; joystick omhoog of omlaag voor de volgende meter.</string>
+    <string name="cluster_tile">Scherm</string>
+    <string name="cluster_charge_done">Voltooid</string>
+    <string name="cluster_dur_hm">%1$du %2$dm</string>
+    <string name="cluster_dur_m">%1$d min</string>
     <string name="sg_cons_instant">Nu</string>
     <string name="sg_peak_short">PIEK</string>
     <string name="sg_regen_short">REGEN</string>

@@ -32,12 +32,12 @@ internal class LiveRing(v: SimpleGaugeView) : LiveGauge(v) {
     private var haloR = 0f
     private var halo: Shader? = null
 
-    override fun top(c: Canvas, radius: Float, kw: Float?, colour: Int) {
-        lightning(c, radius, kw, colour)
-        figures(c, radius * 0.52f, radius * 1.22f, word = if (abs(v.snapshot.powerKw ?: 0f) <= 0.5f) t.textSub else colour, unit = t.textSub)
+    override fun top(c: Canvas, radius: Float, kw: Float?, colour: Int, small: Boolean) {
+        lightning(c, radius, kw, colour, small)
+        figures(c, radius * 0.52f, radius * 1.22f, small, word = if (abs(v.snapshot.powerKw ?: 0f) <= 0.5f) t.textSub else colour, unit = t.textSub)
     }
 
-    private fun lightning(c: Canvas, radius: Float, kw: Float?, colour: Int) {
+    private fun lightning(c: Canvas, radius: Float, kw: Float?, colour: Int, small: Boolean) {
         val light = ColorUtils.calculateLuminance(v.page or OPAQUE) > 0.35
         val load = load(kw)
         val rough = rough()
@@ -51,10 +51,10 @@ internal class LiveRing(v: SimpleGaugeView) : LiveGauge(v) {
 
         // Hot in the middle; on a light page the colour itself is what is seen
         val hot = if (light) colour else ColorUtils.blendARGB(colour, Color.WHITE, 0.65f); val warm = if (light) colour else ColorUtils.blendARGB(colour, Color.WHITE, 0.22f)
-        val thin = radius * 0.007f
+        val thin = radius * (if (small) 0.010f else 0.007f)
         for (strand in STRANDS - 1 downTo 0) {
             strand(radius * BASE, wild * if (strand == 0) 0.55f else 1f, strand)
-            if (strand == 0) light(c, colour, hot, radius * 0.015f, 255) else light(c, colour, warm, thin, (125 + 90 * load).toInt())
+            if (strand == 0) light(c, colour, hot, radius * (if (small) 0.020f else 0.015f), 255) else light(c, colour, warm, thin, (125 + 90 * load).toInt())
         }
         if (kw == null) return
         // The sparks: away from the loop, or into it

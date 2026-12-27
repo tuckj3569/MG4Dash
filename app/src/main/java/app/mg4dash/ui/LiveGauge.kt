@@ -19,7 +19,7 @@ import kotlin.math.min
  */
 internal abstract class LiveGauge(protected val v: SimpleGaugeView) {
     /** The power, around the middle, [radius] free on each side; [kw] is on its way to the one read. */
-    protected abstract fun top(c: Canvas, radius: Float, kw: Float?, colour: Int)
+    protected abstract fun top(c: Canvas, radius: Float, kw: Float?, colour: Int, small: Boolean)
     /** [dt] seconds later. */
     protected abstract fun moved(dt: Float)
 
@@ -52,7 +52,7 @@ internal abstract class LiveGauge(protected val v: SimpleGaugeView) {
 
     fun reset() { kw = null; movedAt = 0L; shown = null }
 
-    fun draw(c: Canvas, w: Float, h: Float) {
+    fun draw(c: Canvas, w: Float, h: Float, small: Boolean) {
         val ms = SystemClock.uptimeMillis()
         if (shown !== v.snapshot.energy) { shown = v.snapshot.energy; shownAt = ms }
         since = ms - shownAt
@@ -61,7 +61,7 @@ internal abstract class LiveGauge(protected val v: SimpleGaugeView) {
         move(kw ?: 0f, ms)
 
         c.save(); c.translate(w / 2, h / 2)
-        top(c, min(w, h) * RADIUS, kw, colour)
+        top(c, min(w, h) * RADIUS, kw, colour, small)
         c.restore()
     }
 
@@ -77,12 +77,12 @@ internal abstract class LiveGauge(protected val v: SimpleGaugeView) {
     private val said = listOf(R.string.charge_btn, R.string.ch_ready, R.string.sg_regen_short, R.string.ch_power).associateWith { v.text(it).caps(v.context) }
 
     /** What it is doing, the power and its unit, [size] high, in [room]; the words in [word] and [unit]. */
-    protected fun figures(c: Canvas, size: Float, room: Float, word: Int, unit: Int) {
+    protected fun figures(c: Canvas, size: Float, room: Float, small: Boolean, word: Int, unit: Int) {
         val kw = v.snapshot.powerKw
         val doing = if (v.snapshot.charging) R.string.charge_btn else if (kw == null || abs(kw) <= 0.5f) R.string.ch_ready else if (kw < 0f) R.string.sg_regen_short else R.string.ch_power
-        v.write(c, said.getValue(doing), 0f, -size * 0.52f - 8 * d, 20f, word, room * 0.8f, face = v.medium)
+        v.write(c, said.getValue(doing), 0f, -size * 0.52f - (if (small) 4 else 8) * d, 20f, word, room * 0.8f, face = v.medium)
         v.write(c, v.power(kw).first.removePrefix("−"), 0f, size * 0.34f, size / v.sp, t.textHero, room, face = v.medium)
-        v.write(c, "kW", 0f, size * 0.34f + maxOf(42 * d, size * 0.21f + 18 * d), 22f, unit, room * 0.7f)
+        v.write(c, "kW", 0f, size * 0.34f + maxOf((if (small) 32 else 42) * d, size * 0.21f + 18 * d), if (small) 20f else 22f, unit, room * 0.7f)
     }
 
     // ── Light ──

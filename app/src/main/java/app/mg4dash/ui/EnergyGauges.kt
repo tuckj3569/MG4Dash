@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 
 /**
  * The gauges of the drive's energy, drawn for [SimpleGaugeView] in its colours: the last km as bars under what is used now;
- * the power now ([LiveRing], [LiveOrb]).
+ * the power now ([LiveRing], [LiveOrb]). In the 7" cluster's small square, only what is read at a glance.
  */
 internal class EnergyGauges(private val v: SimpleGaugeView) {
     private val d = v.d
@@ -32,9 +32,9 @@ internal class EnergyGauges(private val v: SimpleGaugeView) {
     val kw: Float? get() = when (v.kind) { GaugeKind.LIVE -> ring.kw; GaugeKind.ORB -> orb.kw; else -> null }
 
     fun draw(c: Canvas, w: Float, h: Float) = when (v.kind) {
-        GaugeKind.HISTORY -> history(c, w, h)
-        GaugeKind.LIVE -> ring.draw(c, w, h)
-        else -> orb.draw(c, w, h)
+        GaugeKind.HISTORY -> history(c, w, h, v.cluster)
+        GaugeKind.LIVE -> ring.draw(c, w, h, v.cluster)
+        else -> orb.draw(c, w, h, v.cluster)
     }
 
     /** What it says, in words. */
@@ -44,21 +44,21 @@ internal class EnergyGauges(private val v: SimpleGaugeView) {
     }
 
     /** What is used now, or the trip's average while the car stands: which one is said under it. */
-    private fun now(c: Canvas, x: Float, base: Float, room: Float) {
+    private fun now(c: Canvas, x: Float, base: Float, small: Boolean, room: Float) {
         val now = e.nowPer100
-        v.write(c, v.cons(now ?: e.tripPer100), x, base, 110f, if (now != null && now < 0f) t.regen else t.textHero, room, face = v.medium)
-        v.write(c, v.text(if (now != null) R.string.sg_cons_instant else R.string.sg_trip) + " · " + Units.consUnit(v.context), x, base + 40 * d, 22f, t.textSub, room)
+        v.write(c, v.cons(now ?: e.tripPer100), x, base, if (small) 62f else 110f, if (now != null && now < 0f) t.regen else t.textHero, room, face = v.medium)
+        v.write(c, v.text(if (now != null) R.string.sg_cons_instant else R.string.sg_trip) + " · " + Units.consUnit(v.context), x, base + (if (small) 28 else 40) * d, if (small) 20f else 22f, t.textSub, room)
     }
 
     // ── The last km ──
 
     /** A bar for each km, what is over the trip's average in the red zone's colour; the trips before are fainter. */
-    private fun history(c: Canvas, w: Float, h: Float) {
-        val base = 100 * d
-        now(c, w / 2, base, w * 0.9f)
-        val n = DriveEnergy.KMS
+    private fun history(c: Canvas, w: Float, h: Float, small: Boolean) {
+        val base = (if (small) 56 else 100) * d
+        now(c, w / 2, base, small, w * 0.9f)
+        val n = if (small) DriveEnergy.KMS / 2 else DriveEnergy.KMS
         val kms = e.lastKms.takeLast(n); val average = e.tripPer100
-        val left = 20 * d; val right = w - left; val top = base + 60 * d; val bottom = h - 44 * d
+        val left = 20 * d; val right = w - left; val top = base + (if (small) 42 else 60) * d; val bottom = h - 44 * d
         val full = maxOf(CONS_LEAST, (kms.maxOrNull() ?: 0f) * 1.05f, (average ?: 0f) * 1.4f)
         fun y(per100: Float) = bottom - (bottom - top) * (per100 / full).coerceIn(0f, 1f)
         val slot = (right - left) / n; val wide = slot * 0.7f; val round = minOf(5 * d, wide / 3)

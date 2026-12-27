@@ -210,8 +210,9 @@ class GaugeLooksTest {
         assertEquals("what another version adds is left aside", GaugeLook().with(Gauge.ORB, ColourTheme.EMERALD), GaugeLook.decode("red=4;new=3;needle=5;m3=8;fx=1;ndl=x;orb.regen=2;orb.needle=1;orb.set=3;round.set=4;arc.set=99;later.red=1;.red=2;;"))
         assertEquals(GaugeLook(), GaugeLook.decode(null)); assertEquals("and a set not known", ColourTheme.ORIGINAL, GaugeLook.decode("set=99").theme)
         prefs.raw.edit().putString("gauge_set", "arc,later,orb").commit(); assertEquals(listOf(Gauge.ARC, Gauge.ORB), set.gauges)
-        set.all = GaugeSet.Saved(true, listOf(Gauge.ARC, Gauge.ORB), Gauge.ORB, look)
-        val keys = prefs.raw.all.keys
+        set.all = GaugeSet.Saved(true, false, listOf(Gauge.ARC, Gauge.ORB), Gauge.ORB, Gauge.ORB, look)
+        // The cluster is the car's, whoever drives: ClusterGaugesTest
+        val keys = prefs.raw.all.keys.filterNot { it.startsWith("cluster_") }.toSet()
         for (key in keys) assertTrue("$key: they follow the driver", Profiles.classified(key) && Profiles.isPersonal(key))
         assertEquals(setOf("gauge_set", "gauge_look", "gauge_other_on", "gauge_other_now", "gauge_on_tyres"), keys)
         for (ids in listOf(Gauge.entries.map { it.id }, ColourTheme.entries.map { it.id }, GaugePart.entries.map { it.key })) assertEquals("ids saved", ids.size, ids.toSet().size)

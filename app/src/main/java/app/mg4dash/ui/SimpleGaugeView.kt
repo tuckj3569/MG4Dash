@@ -7,6 +7,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.View
 import app.mg4dash.R
+import app.mg4dash.cluster.ClusterGaugeView
 import app.mg4dash.system.Units
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -24,17 +25,18 @@ enum class GaugeKind(val titleRes: Int, val energy: Boolean = false) {
 /**
  * The simple gauges of the Vehicle page: one arc, one big value and two facts under it, or those of the drive's energy ([EnergyGauges]).
  * In the colours of the gauges' look ([GaugeLook]), straight on their card; nothing written under 20 sp, and only the value moves.
+ * The same ones on the 7" [cluster], in its small square and straight on the instruments' own black.
  */
-class SimpleGaugeView(context: Context) : View(context) {
+class SimpleGaugeView(context: Context, internal val cluster: Boolean = false) : View(context) {
     /** The colour it is drawn on, its card's, and the look as given, before it was made for it. */
-    internal val page = simplePaneColour(context)
+    internal val page = if (cluster) ClusterGaugeView.CLUSTER_BG else simplePaneColour(context)
     private var asked: DriftGaugeThemes.ResolvedTheme? = null
     var kind = GaugeKind.CONSUMPTION; set(v) { if (field != v) { field = v; energy.reset(); describe(); invalidate() } }
     var theme = DriftGaugeThemes.onPage(GaugeLook().theme(Gauge.CONSUMPTION, null), page); set(v) { if (asked != v) { asked = v; field = DriftGaugeThemes.onPage(v, page); invalidate() } }
     var snapshot = GaugeSnapshot(); set(v) { if (field != v) { field = v; describe(); invalidate() } }
 
-    internal val d = resources.displayMetrics.density
-    internal val sp = resources.displayMetrics.scaledDensity
+    internal val d = if (cluster) 1f else resources.displayMetrics.density
+    internal val sp = if (cluster) 1f else resources.displayMetrics.scaledDensity
     internal val locale: Locale get() = resources.configuration.locales[0]
     internal val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     internal val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
@@ -84,10 +86,15 @@ class SimpleGaugeView(context: Context) : View(context) {
     }
 
     override fun onDraw(c: Canvas) {
+        if (cluster) return ClusterGaugeView.pane(c, width, height) { side -> gauge(c, side, side) }
         val w = width.toFloat(); val h = height.toFloat(); if (w < 40 * d || h < 40 * d) return
-        val free = h - GaugeStrip.room(theme, d)
+        gauge(c, w, h)
+    }
+
+    private fun gauge(c: Canvas, w: Float, h: Float) {
+        val free = h - GaugeStrip.room(theme, d, cluster)
         if (kind.energy) energy.draw(c, w, free) else arc(c, w, free, shown())
-        if (free < h) strip.draw(c, w, free + GaugeStrip.above(d), h - GaugeStrip.under(d), snapshot.energy, energy.kw ?: snapshot.powerKw, theme, still = !isAttachedToWindow)
+        if (free < h) strip.draw(c, w, free + GaugeStrip.above(d), h - GaugeStrip.under(d, cluster), snapshot.energy, energy.kw ?: snapshot.powerKw, theme, still = !isAttachedToWindow)
     }
 
     private fun arc(c: Canvas, w: Float, h: Float, s: Shown) {
@@ -112,6 +119,7 @@ class SimpleGaugeView(context: Context) : View(context) {
     }
 
     private fun describe() {
+        if (cluster) return   // the instruments are not touched, and their values change all the time
         contentDescription = "${text(kind.titleRes)}: " + if (kind.energy) energy.said() else shown().let { "${it.value} ${it.unit}" }
     }
 

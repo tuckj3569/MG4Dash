@@ -34,9 +34,9 @@ internal class LiveOrb(v: SimpleGaugeView) : LiveGauge(v) {
     private lateinit var front: Shader
     private lateinit var back: Shader
 
-    override fun top(c: Canvas, radius: Float, kw: Float?, colour: Int) {
+    override fun top(c: Canvas, radius: Float, kw: Float?, colour: Int, small: Boolean) {
         ball(c, radius, kw, colour)
-        figures(c, radius * 0.60f, radius * 1.45f, word = t.textHero, unit = t.textHero)
+        figures(c, radius * (if (small) 0.56f else 0.60f), radius * 1.45f, small, word = t.textHero, unit = t.textHero)
     }
 
     private fun ball(c: Canvas, radius: Float, kw: Float?, colour: Int) {

@@ -2080,6 +2080,11 @@
     <string name="sg_gauges">Jauges</string>
     <string name="sg_where_desc">Onglet Pneus : seulement avec la présentation Épuré de la page Véhicule.</string>
     <string name="sg_where_tyres">Pneus : page Véhicule, glissez vers le haut ou le bas sur les pneus.</string>
+    <string name="sg_where_cluster">Combiné : ouvrez sa page Navigation depuis le volant ; joystick haut ou bas pour changer de jauge.</string>
+    <string name="cluster_tile">Combiné</string>
+    <string name="cluster_charge_done">Terminée</string>
+    <string name="cluster_dur_hm">%1$dh %2$dm</string>
+    <string name="cluster_dur_m">%1$d min</string>
     <string name="sg_cons_instant">Actuelle</string>
     <string name="sg_peak_short">PIC</string>
     <string name="sg_regen_short">RÉCUP</string>

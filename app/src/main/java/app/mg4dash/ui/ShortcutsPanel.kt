@@ -518,6 +518,11 @@ object ShortcutsPanel : Application.ActivityLifecycleCallbacks {
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 return
             }
+            if (tile == Tile.CLUSTER) {
+                close(now = false)
+                GaugePopup.open(activity ?: ctx)
+                return
+            }
             ShortcutTiles.settingsAction(tile)?.let { action ->
                 // Android's page, else the car's own settings
                 val opened = try { ctx.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true }

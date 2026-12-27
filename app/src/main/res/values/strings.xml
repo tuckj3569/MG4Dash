@@ -2080,6 +2080,11 @@
     <string name="sg_gauges">Gauges</string>
     <string name="sg_where_desc">Tyres tab: with the Simple layout of the Vehicle page only.</string>
     <string name="sg_where_tyres">Tyres: on the Vehicle page, swipe up or down on the tyres.</string>
+    <string name="sg_where_cluster">Cluster: open its Navigation page with the steering wheel; joystick up or down for the next gauge.</string>
+    <string name="cluster_tile">Cluster</string>
+    <string name="cluster_charge_done">Complete</string>
+    <string name="cluster_dur_hm">%1$dh %2$dm</string>
+    <string name="cluster_dur_m">%1$d min</string>
     <string name="sg_cons_instant">Now</string>
     <string name="sg_peak_short">PEAK</string>
     <string name="sg_regen_short">REGEN</string>

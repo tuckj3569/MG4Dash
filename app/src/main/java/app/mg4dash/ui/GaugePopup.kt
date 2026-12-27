@@ -2,6 +2,8 @@ package app.mg4dash.ui
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -22,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import app.mg4dash.R
 import app.mg4dash.car.CarBridge
+import app.mg4dash.cluster.ClusterOverlayController
 import app.mg4dash.pages.VehicleActivity
 import app.mg4dash.settings.SettingsActivity
 import app.mg4dash.system.Prefs
@@ -138,18 +141,25 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         set.edit()
         if (set.all == was) return
         kept.undo.addLast(was)
+        applied(was)
+    }
+
+    /** What is chosen now, in place of [was]: on the 7" cluster too. */
+    private fun applied(was: GaugeSet.Saved) {
+        if (set.cluster != was.cluster) ClusterOverlayController.setNavTakeover(a, set.cluster) else ClusterOverlayController.nudge()
         refresh()
     }
 
     private fun undo() {
+        val was = set.all
         set.all = kept.undo.removeLastOrNull() ?: return
-        refresh()
+        applied(was)
     }
 
     /** One more gauge is seen at once; the last one stays. */
     private fun tick(g: Gauge) = change {
-        if (!on) on = true
-        if (g !in gauges) { gauges += g; now = g } else if (gauges.size > 1) gauges -= g
+        if (!on && !cluster) on = true
+        if (g !in gauges) { gauges += g; if (on) now = g else clusterNow = g } else if (gauges.size > 1) gauges -= g
     }
 
     /** Another theme than the one it is in for [g], and for it alone. */
@@ -180,8 +190,8 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         kept.one?.let { return themes(it) }
         head()
         val middle = k.column()
-        // How to see them
-        box.addView(k.text(s(if (sided) R.string.sg_where_tyres else R.string.sg_where_desc), 20f, R.color.text_sub).apply { typeface = narrow; maxLines = 1; gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false }, k.lp(-1, k.dp(26), l = 6, t = 2))
+        // How to see them, on the page and on the cluster
+        for (said in listOf(if (sided) R.string.sg_where_tyres else R.string.sg_where_desc, R.string.sg_where_cluster)) box.addView(k.text(s(said), 20f, R.color.text_sub).apply { typeface = narrow; maxLines = 1; gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false }, k.lp(-1, k.dp(26), l = 6, t = 2))
         box.addView(middle, k.lp(-1, 0, 1f, t = 6))
         gauges(middle)
         line(54, 6, ColourTheme.entries.map { theme(it) })
@@ -192,6 +202,7 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
     private fun head() = box.addView(k.row().apply {
         addView(k.text(s(R.string.sg_gauges), 28f).apply { FitText.apply(this, 28f, 20f) }, k.lp(0, -2, 1f, l = 6, r = 8))
         addView(undoChip(), k.lp(k.dp(136), -1, r = 6))
+        addView(chip(s(R.string.cluster_tile), set.cluster) { change { cluster = !cluster } }, k.lp(k.dp(136), -1, r = 6))
         addView(switch(), k.lp(-2, -1))
         addView(Rows.closeButton(a) { close() }, k.lp(k.dp(58), k.dp(58), l = 6))
     }, k.lp(-1, k.dp(58)))
@@ -322,8 +333,11 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         /** The popup on [a], if it is open. */
         fun on(a: Activity): GaugePopup? = a.findViewById<ViewGroup>(android.R.id.content)?.let { c -> (0 until c.childCount).firstNotNullOfOrNull { c.getChildAt(it) as? GaugePopup } }
 
-        /** Opened over the settings. */
-        fun open(a: SettingsActivity) { if (on(a) == null) { kept = Kept(); show(a) } }
+        /** Opened over the settings, from wherever. */
+        fun open(c: Context) {
+            if (c is SettingsActivity) { if (on(c) == null) { kept = Kept(); show(c) }; return }
+            c.startActivity(Intent(c, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_OPEN, SettingsActivity.OPEN_GAUGES).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+        }
 
         private fun show(a: Activity) { a.intent.putExtra(EXTRA, true); attach(a) }
 
@@ -361,8 +375,8 @@ internal class GaugePopup private constructor(private val a: Activity) : FrameLa
         /** The screen is built, or built again: the popup asked for, or that was there. */
         fun attach(a: Activity) { if (a.intent.hasExtra(EXTRA) && on(a) == null) GaugePopup(a).open() }
 
-        /** For their line in the settings: which ones, or that they are off. */
-        fun summary(a: Activity): String = GaugeSet(Prefs(a)).let { set -> if (set.on) set.gauges.joinToString(", ") { a.getString(it.nameRes) } else a.getString(R.string.st_off) }
+        /** For their lines in the settings, the page's and the [cluster]'s: which ones, or that they are off. */
+        fun summary(a: Activity, cluster: Boolean = false): String = GaugeSet(Prefs(a)).let { set -> if (if (cluster) set.cluster else set.on) set.gauges.joinToString(", ") { a.getString(it.nameRes) } else a.getString(R.string.st_off) }
     }
 }
 

@@ -2080,6 +2080,11 @@
     <string name="sg_gauges">Anzeigen</string>
     <string name="sg_where_desc">Tab Reifen: nur im Layout Schlicht der Fahrzeugseite.</string>
     <string name="sg_where_tyres">Reifen: auf der Fahrzeugseite über die Reifen nach oben oder unten wischen.</string>
+    <string name="sg_where_cluster">Display: per Lenkrad seine Seite Navigation öffnen; Joystick hoch oder runter wechselt die Anzeige.</string>
+    <string name="cluster_tile">Display</string>
+    <string name="cluster_charge_done">Fertig</string>
+    <string name="cluster_dur_hm">%1$d Std. %2$d Min.</string>
+    <string name="cluster_dur_m">%1$d Min.</string>
     <string name="sg_cons_instant">Jetzt</string>
     <string name="sg_peak_short">SPITZE</string>
     <string name="sg_regen_short">REKUP</string>

@@ -111,6 +111,26 @@ class PowerGaugeShots {
     @Test fun colours() { for (light in listOf(false, true)) sheet("3-colours", light, Gauge.entries.size, ColourTheme.entries.flatMap { t -> Gauge.entries.map { it to GaugeLook().with(t) } }) }
     @Test fun graphs() { for (light in listOf(false, true)) sheet("4-graphs", light, Gauge.entries.size, Strip.entries.flatMap { s -> listOf(false, true).flatMap { p -> Gauge.entries.map { it to GaugeLook().with(it, if (s in it.strips) s else it.strip).withPeak(it, p) } } }) }
 
+    /** Every gauge as the 7" cluster shows it, pixel for pixel: in each theme, then with each small graph, with the drive's peak or not. */
+    @Test fun cluster() {
+        val a = Robolectric.buildActivity(SettingsActivity::class.java.also { prefs(false) }).setup().get()
+        val side = app.mg4dash.cluster.ClusterPolicy.SIDE_PX; val exact = View.MeasureSpec.makeMeasureSpec(side, View.MeasureSpec.EXACTLY)
+        val tile = app.mg4dash.cluster.ClusterGaugeView(a).apply { measure(exact, exact); layout(0, 0, side, side) }
+        fun sheet(name: String, looks: List<(Gauge) -> GaugeLook>) {
+            val b = Bitmap.createBitmap((side + 8) * Gauge.entries.size, (side + 8) * looks.size, Bitmap.Config.ARGB_8888); val on = Canvas(b); on.drawColor(0xFF444444.toInt())
+            for ((y, look) in looks.withIndex()) for ((x, g) in Gauge.entries.withIndex()) {
+                val s = PowerGaugeTextTest.sample(64f)
+                val energy = s.energy.copy(power = List(120, ::drive), volts = List(120) { 392f - drive(it) * 0.16f }, powerAgeMs = 0, peak = app.mg4dash.energy.DrivePeak(148f, List(17) { drive(60 + it) }))
+                on.save(); on.translate((side + 8f) * x + 4, (side + 8f) * y + 4); on.clipRect(0, 0, side, side)
+                tile.bind(g.onCluster, app.mg4dash.cluster.ClusterSnapshot(s.copy(energy = energy), packAmps = 171f, theme = look(g).theme(g, DriftGaugeThemes.MODE_NORMAL)), animateMs = 0L)
+                tile.draw(on); on.restore()
+            }
+            save(name, b)
+        }
+        sheet("7-cluster-colours", ColourTheme.entries.map { t -> { _: Gauge -> GaugeLook().with(t) } })
+        sheet("7-cluster-graphs", Strip.entries.flatMap { s -> listOf(false, true).map { p -> { g: Gauge -> GaugeLook().with(g, if (s in g.strips) s else g.strip).withPeak(g, p) } } })
+    }
+
     /** The window over the settings: the gauges, then one of them; the other layout of the page; held on the page itself. */
     @Test fun popup() {
         for (light in listOf(false, true)) {

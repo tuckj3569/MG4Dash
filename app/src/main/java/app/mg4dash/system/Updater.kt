@@ -22,9 +22,9 @@ import kotlinx.coroutines.launch
  */
 object Updater {
     private const val TAG = "Update"
-    private const val API = "https://api.github.com/repos/Skittle6938/MG4Dash/releases?per_page=10"
+    private const val API = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases?per_page=10"
     /** Latest non-beta release (GitHub ignores pre-releases and drafts). */
-    private const val API_STABLE = "https://api.github.com/repos/Skittle6938/MG4Dash/releases/latest"
+    private const val API_STABLE = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest"
 
     /** A check gives up after this, whatever the networks (27/11, #137); room for two 10 s name lookups and the 4G (02/12). */
     const val CHECK_MS = 35_000L

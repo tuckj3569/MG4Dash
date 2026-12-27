@@ -199,15 +199,15 @@ internal class GaugeStrip(context: Context, private val d: Float, private val sp
 
     companion object {
         /** Its height, and what is free above and under it: in all, what the gauge leaves. */
-        private const val HEIGHT = 38f; private const val HEIGHT_TEXT = 22f
+        private const val HEIGHT = 38f; private const val HEIGHT_CLUSTER = 30f; private const val HEIGHT_TEXT = 22f
         /** More of it for a peak, to be seen as one. */
-        private const val HIGHER = 24f
+        private const val HIGHER = 24f; private const val HIGHER_CLUSTER = 12f
         private const val PEAK_SP = 24f
         /** Its light, then its line: how wide, how strong. */
         private val GLOW = listOf(9f to 40, 5.5f to 80, 2.5f to 255)
         /** How far its colour is at least from the line that moves, of 765. */
         private const val APART = 160
-        private const val ABOVE = 8f; private const val UNDER = 14f
+        private const val ABOVE = 8f; private const val UNDER = 14f; private const val UNDER_CLUSTER = 8f
         /** What is free on each side of the graph, of the gauge's width; and between it and what is written there. */
         private const val SIDE = 0.25f
         private const val BESIDE = 8f
@@ -219,10 +219,11 @@ internal class GaugeStrip(context: Context, private val d: Float, private val sp
         private const val FAR = 10_000f
         private const val OPAQUE = 0xFF shl 24
 
-        /** The height taken from a gauge in the look [t]: a graph's, or one line of text's. */
-        fun room(t: ResolvedTheme, d: Float): Float = if (!t.under) 0f else
-            (ABOVE + (if (t.strip == Strip.OFF) HEIGHT_TEXT else HEIGHT) + (if (t.peak && t.strip == Strip.POWER) HIGHER else 0f) + UNDER) * d
-        fun under(d: Float) = UNDER * d
+        /** The height taken from a gauge in the look [t]: a graph's, or one line of text's; less on the 7" [cluster]. */
+        fun room(t: ResolvedTheme, d: Float, cluster: Boolean = false): Float = if (!t.under) 0f else
+            (ABOVE + (if (t.strip == Strip.OFF) HEIGHT_TEXT else if (cluster) HEIGHT_CLUSTER else HEIGHT) +
+                (if (t.peak && t.strip == Strip.POWER) (if (cluster) HIGHER_CLUSTER else HIGHER) else 0f)) * d + under(d, cluster)
+        fun under(d: Float, cluster: Boolean = false) = (if (cluster) UNDER_CLUSTER else UNDER) * d
         fun above(d: Float) = ABOVE * d
     }
 }

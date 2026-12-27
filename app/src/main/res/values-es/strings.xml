@@ -2080,6 +2080,11 @@
     <string name="sg_gauges">Indicadores</string>
     <string name="sg_where_desc">Pestaña Neumáticos: solo en la presentación Sencillo de la página Vehículo.</string>
     <string name="sg_where_tyres">Neumáticos: en la página Vehículo, desliza arriba o abajo sobre los neumáticos.</string>
+    <string name="sg_where_cluster">Cuadro: abre su página Navegación desde el volante; joystick arriba o abajo para cambiar de indicador.</string>
+    <string name="cluster_tile">Cuadro</string>
+    <string name="cluster_charge_done">Completa</string>
+    <string name="cluster_dur_hm">%1$dh %2$dm</string>
+    <string name="cluster_dur_m">%1$d min</string>
     <string name="sg_cons_instant">Ahora</string>
     <string name="sg_peak_short">PICO</string>
     <string name="sg_regen_short">RECUP</string>

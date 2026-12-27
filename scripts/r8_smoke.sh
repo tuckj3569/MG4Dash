@@ -26,8 +26,6 @@ prefs=$(adb shell find /data -name mg4launcher.xml 2>/dev/null | tr -d '\r' | gr
 [ -n "$prefs" ] || { echo "FAIL gauges: settings not found"; fail=1; }
 ids="arc waves live orb drift consumption history battery"
 [ -z "$prefs" ] || for strip in 0 1 2 3; do for g in $ids; do
-  adb shell am force-stop "$PKG"
-  sleep 1   # its last settings written, before they are changed
   look=$(for i in $ids; do printf '%s.strip=%s;%s.peak=1;' "$i" "$strip" "$i"; done)
   adb pull "$prefs" /tmp/gauges.xml >/dev/null 2>&1
   sed -i -E '/name="(home_style|gauge_set|gauge_look|gauge_other_on|gauge_other_now|gauge_on_tyres|cluster_nav_takeover|cluster_now|tutorial_shortcuts_seen)"/d; s#</map>##' /tmp/gauges.xml
@@ -38,10 +36,15 @@ ids="arc waves live orb drift consumption history battery"
 <boolean name="cluster_nav_takeover" value="true" /><string name="cluster_now">$g</string>
 </map>
 EOF
-  adb shell "cat > $prefs" < /tmp/gauges.xml
+  adb push /tmp/gauges.xml /data/local/tmp/gauges.xml >/dev/null 2>&1
+  # In one go: it is a home screen, started again by Android as soon as it is stopped, and must find these settings, not the last ones
+  adb shell "am force-stop $PKG; cat /data/local/tmp/gauges.xml > $prefs"
   adb shell am start -W -n "$PKG/app.mg4dash.pages.VehicleActivity" >/dev/null 2>&1; sleep 4
   adb shell dumpsys window windows | grep -q "MG4Dash cluster" || { sleep 6; adb shell dumpsys window windows | grep -q "MG4Dash cluster"; } ||
     { echo "FAIL gauge $g, graph $strip: not on the cluster"; fail=1; }
+  case $g in live|orb|consumption|history|battery) kind=$(echo "$g" | tr a-z A-Z);; *) kind=DRIFT_POWER;; esac
+  on=$(adb logcat -d | grep -o "gauge=[A-Za-z_]*" | tail -1)
+  [ "$on" = "gauge=$kind" ] || { echo "FAIL gauge $g, graph $strip: the cluster has $on"; fail=1; }
   if ! adb shell pidof "$PKG" >/dev/null; then echo "FAIL gauge $g, graph $strip: process gone"; fail=1; else echo "ok gauge $g, graph $strip"; fi
   adb pull "$prefs" /tmp/gauges.xml >/dev/null 2>&1
   grep -q "gauge_other_now\">$g<" /tmp/gauges.xml || { echo "FAIL gauge $g: not the one chosen"; fail=1; }
